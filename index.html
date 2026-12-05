@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef0eb" id="themeColorMeta" />
   <title>Jacob Banker — Senior Full Stack Developer</title>
   <meta name="description" content="Jacob Banker — Senior Full Stack Developer. Building reliable, high-performance web applications and scalable systems." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2324472d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='26' fill='%23f7f8f5'%3EJB%3C/text%3E%3C/svg%3E" />
@@ -13,6 +14,8 @@
         var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
         document.documentElement.dataset.theme = theme;
+        var meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0d0b' : '#eef0eb');
       } catch (e) {}
     })();
   </script>
@@ -78,6 +81,10 @@
       --avatar-border: rgba(214, 232, 216, 0.16);
     }
 
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -94,9 +101,26 @@
       min-height: 100dvh;
       display: grid;
       place-items: center;
-      padding: 1.25rem;
+      padding:
+        max(1.25rem, env(safe-area-inset-top))
+        max(1.25rem, env(safe-area-inset-right))
+        max(1.25rem, env(safe-area-inset-bottom))
+        max(1.25rem, env(safe-area-inset-left));
+      overflow-x: clip;
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    a,
+    button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--role-color);
+      outline-offset: 2px;
     }
 
     .card {
@@ -124,6 +148,10 @@
       display: flex;
       align-items: center;
       gap: 1rem;
+      min-width: 0;
+    }
+
+    .identity-text {
       min-width: 0;
     }
 
@@ -173,7 +201,7 @@
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .handle:hover {
+    .handle:active {
       background: var(--sage-hover);
       border-color: var(--border-strong);
     }
@@ -181,8 +209,8 @@
     /* Slick Sun / Moon Toggle */
     .theme-toggle {
       position: relative;
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       border-radius: 999px;
       background: var(--surface-btn);
       border: 1px solid var(--border);
@@ -194,11 +222,11 @@
       transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
     }
 
-    .theme-toggle:hover {
+    .theme-toggle:active {
+      transform: scale(0.94);
       background: var(--sage-bg);
       border-color: var(--border-strong);
       color: var(--role-color);
-      transform: translateY(-1px);
     }
 
     .theme-toggle svg {
@@ -250,6 +278,12 @@
       border-bottom: 1px solid var(--border);
       padding-bottom: 0.6rem;
       overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .cat-tabs::-webkit-scrollbar {
+      display: none;
     }
 
     .cat-btn {
@@ -259,15 +293,15 @@
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.73rem;
       font-weight: 500;
-      padding: 0.25rem 0.6rem;
+      padding: 0.3rem 0.62rem;
       border-radius: 7px;
       cursor: pointer;
       transition: all 0.14s ease;
       white-space: nowrap;
     }
 
-    .cat-btn:hover {
-      color: var(--ink);
+    .cat-btn:active {
+      transform: scale(0.97);
     }
 
     .cat-btn.active {
@@ -331,11 +365,33 @@
       transition: all 0.15s ease;
     }
 
-    .dock-item:hover {
+    .dock-item:active {
       background: var(--sage-bg);
       border-color: var(--border-strong);
       color: var(--lit-ink);
-      transform: translateY(-1px);
+      transform: scale(0.98);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .handle:hover {
+        background: var(--sage-hover);
+        border-color: var(--border-strong);
+      }
+      .theme-toggle:hover {
+        background: var(--sage-bg);
+        border-color: var(--border-strong);
+        color: var(--role-color);
+        transform: translateY(-1px);
+      }
+      .cat-btn:hover {
+        color: var(--ink);
+      }
+      .dock-item:hover {
+        background: var(--sage-bg);
+        border-color: var(--border-strong);
+        color: var(--lit-ink);
+        transform: translateY(-1px);
+      }
     }
 
     .dock-item.copied {
@@ -351,14 +407,113 @@
     }
 
     @media (max-width: 520px) {
-      .card {
-        padding: 1.5rem 1.35rem;
+      body {
+        padding:
+          max(0.85rem, env(safe-area-inset-top))
+          max(0.85rem, env(safe-area-inset-right))
+          max(0.85rem, env(safe-area-inset-bottom))
+          max(0.85rem, env(safe-area-inset-left));
       }
-      .dock {
-        grid-template-columns: repeat(2, 1fr);
+      .card {
+        padding: 1.35rem 1.15rem;
+        border-radius: 18px;
+        gap: 1.15rem;
+      }
+      .top {
+        gap: 0.75rem;
+      }
+      .identity {
+        gap: 0.8rem;
+      }
+      .avatar {
+        width: 54px;
+        height: 54px;
+        border-radius: 12px;
+      }
+      h1 {
+        font-size: 1.18rem;
+        line-height: 1.2;
+      }
+      .role {
+        font-size: 0.72rem;
+        line-height: 1.35;
+      }
+      .theme-toggle {
+        width: 40px;
+        height: 40px;
+      }
+      .theme-toggle svg {
+        width: 17px;
+        height: 17px;
       }
       .handle {
         display: none;
+      }
+      .bio {
+        font-size: 0.9rem;
+        line-height: 1.58;
+      }
+      .stack-box {
+        padding: 0.85rem;
+        gap: 0.7rem;
+      }
+      .cat-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        gap: 0.35rem;
+        padding-bottom: 0.65rem;
+      }
+      .cat-btn {
+        min-height: 36px;
+        padding: 0.4rem 0.72rem;
+        font-size: 0.74rem;
+      }
+      .chips {
+        gap: 0.4rem;
+      }
+      .chip {
+        font-size: 0.73rem;
+        padding: 0.28rem 0.56rem;
+      }
+      .dock {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.55rem;
+      }
+      .dock-item {
+        min-height: 44px;
+        padding: 0.7rem 0.65rem;
+        font-size: 0.84rem;
+      }
+      .dock-item svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      body {
+        padding:
+          max(0.6rem, env(safe-area-inset-top))
+          max(0.6rem, env(safe-area-inset-right))
+          max(0.6rem, env(safe-area-inset-bottom))
+          max(0.6rem, env(safe-area-inset-left));
+      }
+      .card {
+        padding: 1.15rem 1rem;
+      }
+      .avatar {
+        width: 48px;
+        height: 48px;
+      }
+      h1 {
+        font-size: 1.1rem;
+      }
+      .role {
+        font-size: 0.68rem;
+      }
+      .dock-item {
+        font-size: 0.8rem;
+        gap: 0.38rem;
       }
     }
   </style>
@@ -368,7 +523,7 @@
     <header class="top">
       <div class="identity">
         <img class="avatar" src="profile/profile.jpeg" alt="Jacob Banker" />
-        <div>
+        <div class="identity-text">
           <h1>Jacob Banker</h1>
           <div class="role">Senior Full Stack Developer</div>
         </div>
@@ -401,11 +556,11 @@
 
     <section class="stack-box" aria-label="Technical Skills">
       <div class="cat-tabs" role="tablist" aria-label="Skill categories">
-        <button class="cat-btn active" type="button" data-cat="all">All</button>
-        <button class="cat-btn" type="button" data-cat="lang">Languages &amp; Core</button>
-        <button class="cat-btn" type="button" data-cat="web">Web</button>
-        <button class="cat-btn" type="button" data-cat="data">Databases</button>
-        <button class="cat-btn" type="button" data-cat="cloud">Cloud</button>
+        <button class="cat-btn active" type="button" role="tab" aria-selected="true" data-cat="all">All</button>
+        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="lang">Languages &amp; Core</button>
+        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="web">Web</button>
+        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="data">Databases</button>
+        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="cloud">Cloud</button>
       </div>
       <div class="chips" id="chips">
         <span class="chip" data-cat="lang">TypeScript</span>
@@ -455,11 +610,19 @@
   <script>
     const root = document.documentElement;
     const themeToggle = document.getElementById('themeToggle');
+    const themeColorMeta = document.getElementById('themeColorMeta');
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function applyTheme(theme) {
+      root.dataset.theme = theme;
+      if (themeColorMeta) {
+        themeColorMeta.setAttribute('content', theme === 'dark' ? '#0a0d0b' : '#eef0eb');
+      }
+    }
 
     themeToggle.addEventListener('click', () => {
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      root.dataset.theme = next;
+      applyTheme(next);
       try {
         const systemTheme = mediaQuery.matches ? 'dark' : 'light';
         if (next === systemTheme) {
@@ -473,10 +636,10 @@
     mediaQuery.addEventListener('change', (e) => {
       try {
         if (!localStorage.getItem('theme')) {
-          root.dataset.theme = e.matches ? 'dark' : 'light';
+          applyTheme(e.matches ? 'dark' : 'light');
         }
       } catch (err) {
-        root.dataset.theme = e.matches ? 'dark' : 'light';
+        applyTheme(e.matches ? 'dark' : 'light');
       }
     });
 
@@ -485,8 +648,12 @@
 
     catBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        catBtns.forEach((b) => b.classList.remove('active'));
+        catBtns.forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
         btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
         const cat = btn.dataset.cat;
         chips.forEach((c) => {
           if (cat === 'all') {
@@ -504,12 +671,14 @@
 
     const copyMail = document.getElementById('copyMail');
     const mailText = document.getElementById('mailText');
+    let copyResetTimer;
     copyMail.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText('j4username@gmail.com');
         copyMail.classList.add('copied');
         mailText.textContent = 'Copied!';
-        setTimeout(() => {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
           copyMail.classList.remove('copied');
           mailText.textContent = 'Email';
         }, 1600);
