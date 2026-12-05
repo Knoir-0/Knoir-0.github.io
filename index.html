@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jacob Banker — Senior Full Stack Developer</title>
+  <meta name="description" content="Jacob Banker — Senior Full Stack Developer. Building reliable, high-performance web applications and scalable systems." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2324472d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='26' fill='%23f7f8f5'%3EJB%3C/text%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root,
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #eef0eb;
+      --glow-top: rgba(109, 146, 105, 0.13);
+      --glow-bottom: #f8f9f6;
+      --card: #fbfbf9;
+      --card-highlight: #ffffff;
+      --card-shadow:
+        inset 0 1px 0 var(--card-highlight),
+        0 1px 2px rgba(24, 35, 26, 0.04),
+        0 22px 46px -12px rgba(24, 35, 26, 0.09);
+      --well: #f2f4ef;
+      --surface-btn: #ffffff;
+      --border: #dce2d8;
+      --border-strong: #b8c8b4;
+      --ink: #18231a;
+      --muted: #4f5e51;
+      --subtle: #6e7d70;
+      --pine: #24472d;
+      --pine-fg: #f7f9f6;
+      --role-color: #24472d;
+      --sage-bg: #e7efe5;
+      --sage-hover: #dce8d9;
+      --sage-border: #c5d6c1;
+      --lit-border: #8eb089;
+      --lit-ink: #1b3722;
+      --avatar-border: #c5d6c1;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0a0d0b;
+      --glow-top: rgba(74, 138, 86, 0.14);
+      --glow-bottom: rgba(18, 26, 20, 0.65);
+      --card: #111613;
+      --card-highlight: rgba(255, 255, 255, 0.06);
+      --card-shadow:
+        inset 0 1px 0 var(--card-highlight),
+        0 24px 52px -12px rgba(0, 0, 0, 0.72);
+      --well: #161c18;
+      --surface-btn: rgba(255, 255, 255, 0.03);
+      --border: rgba(214, 232, 216, 0.09);
+      --border-strong: rgba(142, 192, 148, 0.34);
+      --ink: #ecf1ed;
+      --muted: #98a89b;
+      --subtle: #6d7d70;
+      --pine: #2c5938;
+      --pine-fg: #f2f7f3;
+      --role-color: #84b88d;
+      --sage-bg: rgba(74, 138, 86, 0.15);
+      --sage-hover: rgba(74, 138, 86, 0.24);
+      --sage-border: rgba(132, 184, 141, 0.26);
+      --lit-border: rgba(132, 184, 141, 0.5);
+      --lit-ink: #d9ecdc;
+      --avatar-border: rgba(214, 232, 216, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(650px circle at 50% 0%, var(--glow-top), transparent 70%),
+        radial-gradient(900px circle at 50% 100%, var(--glow-bottom), transparent 75%);
+      color: var(--ink);
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 1.25rem;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 580px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
+      border-radius: 20px;
+      padding: 2rem 2.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.4rem;
+      transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .identity {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 62px;
+      height: 62px;
+      border-radius: 14px;
+      object-fit: cover;
+      object-position: center 20%;
+      border: 1.5px solid var(--avatar-border);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      flex-shrink: 0;
+      transition: border-color 0.25s ease;
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .role {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--role-color);
+      margin-top: 0.2rem;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .handle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--role-color);
+      background: var(--sage-bg);
+      border: 1px solid var(--sage-border);
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .handle:hover {
+      background: var(--sage-hover);
+      border-color: var(--border-strong);
+    }
+
+    /* Slick Sun / Moon Toggle */
+    .theme-toggle {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--surface-btn);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+
+    .theme-toggle:hover {
+      background: var(--sage-bg);
+      border-color: var(--border-strong);
+      color: var(--role-color);
+      transform: translateY(-1px);
+    }
+
+    .theme-toggle svg {
+      width: 15px;
+      height: 15px;
+      position: absolute;
+      transition: opacity 0.22s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Show moon in light mode (click to switch to dark), sun in dark mode (click to switch to light) */
+    html[data-theme="light"] .icon-sun {
+      opacity: 0;
+      transform: rotate(-75deg) scale(0.6);
+    }
+    html[data-theme="light"] .icon-moon {
+      opacity: 1;
+      transform: rotate(0deg) scale(1);
+    }
+    html[data-theme="dark"] .icon-sun {
+      opacity: 1;
+      transform: rotate(0deg) scale(1);
+    }
+    html[data-theme="dark"] .icon-moon {
+      opacity: 0;
+      transform: rotate(75deg) scale(0.6);
+    }
+
+    .bio {
+      font-size: 0.93rem;
+      line-height: 1.62;
+      color: var(--muted);
+    }
+
+    /* Interactive Stack Box */
+    .stack-box {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.95rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .cat-tabs {
+      display: flex;
+      gap: 0.35rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.6rem;
+      overflow-x: auto;
+    }
+
+    .cat-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--subtle);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.73rem;
+      font-weight: 500;
+      padding: 0.25rem 0.6rem;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .cat-btn:hover {
+      color: var(--ink);
+    }
+
+    .cat-btn.active {
+      background: var(--pine);
+      color: var(--pine-fg);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+    }
+
+    .chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      padding: 0.24rem 0.58rem;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .chip.dim {
+      opacity: 0.26;
+    }
+
+    .chip.lit {
+      background: var(--sage-bg);
+      border-color: var(--lit-border);
+      color: var(--lit-ink);
+      font-weight: 500;
+    }
+
+    /* Bottom Link Dock */
+    .dock {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+    }
+
+    .dock-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.62rem 0.5rem;
+      border-radius: 10px;
+      background: var(--surface-btn);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.81rem;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      transition: all 0.15s ease;
+    }
+
+    .dock-item:hover {
+      background: var(--sage-bg);
+      border-color: var(--border-strong);
+      color: var(--lit-ink);
+      transform: translateY(-1px);
+    }
+
+    .dock-item.copied {
+      background: var(--pine);
+      border-color: var(--pine);
+      color: var(--pine-fg);
+    }
+
+    .dock-item svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 520px) {
+      .card {
+        padding: 1.5rem 1.35rem;
+      }
+      .dock {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .handle {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header class="top">
+      <div class="identity">
+        <img class="avatar" src="profile/profile.jpeg" alt="Jacob Banker" />
+        <div>
+          <h1>Jacob Banker</h1>
+          <div class="role">Senior Full Stack Developer</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <a class="handle" href="https://github.com/Knoir-0" target="_blank" rel="noopener">@Knoir-0</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme" title="Toggle light / dark theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <p class="bio">
+      Experienced in building reliable, high-performance web applications at scale. Skilled at architecting efficient systems and ensuring infrastructure runs smoothly.
+    </p>
+
+    <section class="stack-box" aria-label="Technical Skills">
+      <div class="cat-tabs" role="tablist" aria-label="Skill categories">
+        <button class="cat-btn active" type="button" data-cat="all">All</button>
+        <button class="cat-btn" type="button" data-cat="lang">Languages &amp; Core</button>
+        <button class="cat-btn" type="button" data-cat="web">Web</button>
+        <button class="cat-btn" type="button" data-cat="data">Databases</button>
+        <button class="cat-btn" type="button" data-cat="cloud">Cloud</button>
+      </div>
+      <div class="chips" id="chips">
+        <span class="chip" data-cat="lang">TypeScript</span>
+        <span class="chip" data-cat="lang">Java / Spring Boot</span>
+        <span class="chip" data-cat="lang">Kotlin</span>
+        <span class="chip" data-cat="lang">Python</span>
+        <span class="chip" data-cat="lang">Rust</span>
+        <span class="chip" data-cat="lang">C++</span>
+        <span class="chip" data-cat="web">React</span>
+        <span class="chip" data-cat="web">Mantine</span>
+        <span class="chip" data-cat="web">GraphQL</span>
+        <span class="chip" data-cat="web">Angular</span>
+        <span class="chip" data-cat="web">Node.js</span>
+        <span class="chip" data-cat="data">PostgreSQL</span>
+        <span class="chip" data-cat="data">MySQL</span>
+        <span class="chip" data-cat="data">MongoDB</span>
+        <span class="chip" data-cat="data">SQL Server</span>
+        <span class="chip" data-cat="data">DB2</span>
+        <span class="chip" data-cat="cloud">AWS</span>
+        <span class="chip" data-cat="cloud">GCP</span>
+        <span class="chip" data-cat="cloud">Azure</span>
+        <span class="chip" data-cat="cloud">IBM Cloud</span>
+        <span class="chip" data-cat="cloud">Stripe</span>
+      </div>
+    </section>
+
+    <nav class="dock" aria-label="External Links">
+      <a class="dock-item" href="https://github.com/Knoir-0" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"/></svg>
+        GitHub
+      </a>
+      <a class="dock-item" href="https://www.linkedin.com/in/jacob-banker-77a94197/" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 11l0 5"/><path d="M8 8l0 .01"/><path d="M12 16l0 -5"/><path d="M16 16v-3a2 2 0 0 0 -4 0"/></svg>
+        LinkedIn
+      </a>
+      <a class="dock-item" href="https://www.printables.com/@knoir_4400065/models" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"/><path d="M12 12l8 -4.5"/><path d="M12 12l0 9"/><path d="M12 12l-8 -4.5"/></svg>
+        Printables
+      </a>
+      <button class="dock-item" id="copyMail" type="button" title="Copy j4username@gmail.com">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/></svg>
+        <span id="mailText">Email</span>
+      </button>
+    </nav>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    themeToggle.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      try {
+        const systemTheme = mediaQuery.matches ? 'dark' : 'light';
+        if (next === systemTheme) {
+          localStorage.removeItem('theme');
+        } else {
+          localStorage.setItem('theme', next);
+        }
+      } catch (e) {}
+    });
+
+    mediaQuery.addEventListener('change', (e) => {
+      try {
+        if (!localStorage.getItem('theme')) {
+          root.dataset.theme = e.matches ? 'dark' : 'light';
+        }
+      } catch (err) {
+        root.dataset.theme = e.matches ? 'dark' : 'light';
+      }
+    });
+
+    const catBtns = document.querySelectorAll('.cat-btn');
+    const chips = document.querySelectorAll('.chip');
+
+    catBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        catBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const cat = btn.dataset.cat;
+        chips.forEach((c) => {
+          if (cat === 'all') {
+            c.classList.remove('dim', 'lit');
+          } else if (c.dataset.cat === cat) {
+            c.classList.remove('dim');
+            c.classList.add('lit');
+          } else {
+            c.classList.remove('lit');
+            c.classList.add('dim');
+          }
+        });
+      });
+    });
+
+    const copyMail = document.getElementById('copyMail');
+    const mailText = document.getElementById('mailText');
+    copyMail.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('j4username@gmail.com');
+        copyMail.classList.add('copied');
+        mailText.textContent = 'Copied!';
+        setTimeout(() => {
+          copyMail.classList.remove('copied');
+          mailText.textContent = 'Email';
+        }, 1600);
+      } catch {
+        window.location.href = 'mailto:j4username@gmail.com';
+      }
+    });
+  </script>
+</body>
+</html>
