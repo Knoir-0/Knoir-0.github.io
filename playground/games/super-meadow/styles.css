@@ -1,0 +1,363 @@
+/* ==========================================================================
+   Super Meadow — styles.css
+   Retro platformer theme matching the Playground Arcade look.
+   ========================================================================== */
+
+:root {
+  --color-void:        #05060f;
+  --color-space:       #0b0e21;
+  --color-nebula:      #141a3a;
+  --color-panel:       rgba(20, 26, 58, 0.72);
+  --color-panel-edge:  rgba(120, 140, 255, 0.25);
+
+  --color-leaf:        #58d858;
+  --color-sun:         #ffd86b;
+  --color-sky:         #4de3ff;
+  --color-berry:       #ff5d8f;
+
+  --color-text:        #e8ecff;
+  --color-text-dim:    #8a93c4;
+
+  --glow-cyan:  0 0 12px rgba(77, 227, 255, 0.6);
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --speed-fast: 120ms;
+  --speed-med:  250ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(88, 216, 88, 0.08), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
+    var(--color-void);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --------------------------------------------------------------------------
+   Layout
+   -------------------------------------------------------------------------- */
+.game-container {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* --------------------------------------------------------------------------
+   Top bar
+   -------------------------------------------------------------------------- */
+.game-topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.back-link {
+  color: var(--color-sky);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease;
+}
+
+.back-link:hover {
+  border-color: var(--color-sky);
+  box-shadow: var(--glow-cyan);
+}
+
+.game-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(135deg, var(--color-leaf), var(--color-sun));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-right: auto;
+}
+
+.score-group {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.score-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 72px;
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius-md);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+}
+
+.score-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.score-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-sun);
+}
+
+/* --------------------------------------------------------------------------
+   Board + overlay
+   -------------------------------------------------------------------------- */
+.main-area {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.board-wrap {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--color-panel-edge);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  line-height: 0;
+}
+
+#board {
+  width: 100%;
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
+  background: #6ec6ff;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+  padding: 1.5rem;
+  background: rgba(5, 6, 15, 0.82);
+  backdrop-filter: blur(3px);
+  line-height: 1.5;
+  transition: opacity var(--speed-med) ease;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.overlay-title {
+  font-size: clamp(1.6rem, 5vw, 2.6rem);
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--color-leaf), var(--color-sky));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.overlay-text {
+  max-width: 560px;
+  color: var(--color-text-dim);
+  font-size: 0.95rem;
+}
+
+.overlay-text strong {
+  color: var(--color-text);
+}
+
+.overlay-button {
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-leaf), var(--color-sky));
+  border: none;
+  border-radius: 999px;
+  padding: 0.75rem 2.2rem;
+  cursor: pointer;
+  transition: transform var(--speed-fast) var(--ease-out-back),
+              box-shadow var(--speed-med) ease;
+}
+
+.overlay-button:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 6px 24px rgba(88, 216, 88, 0.35);
+}
+
+.overlay-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* --------------------------------------------------------------------------
+   HUD
+   -------------------------------------------------------------------------- */
+.hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.lives {
+  display: flex;
+  gap: 0.35rem;
+  font-size: 1.2rem;
+  min-height: 1.4rem;
+}
+
+.lives .life {
+  filter: drop-shadow(0 0 6px rgba(255, 93, 143, 0.7));
+}
+
+.timer-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+}
+
+.timer-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.timer-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-sky);
+}
+
+.timer-value.low {
+  color: var(--color-berry);
+  animation: pulse 0.8s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.45; }
+}
+
+/* --------------------------------------------------------------------------
+   Controls hint
+   -------------------------------------------------------------------------- */
+.controls-hint {
+  text-align: center;
+  color: var(--color-text-dim);
+  font-size: 0.82rem;
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-panel-edge);
+  background: var(--color-nebula);
+  font-family: inherit;
+  font-size: 0.78rem;
+  color: var(--color-text);
+}
+
+/* --------------------------------------------------------------------------
+   Touch controls
+   -------------------------------------------------------------------------- */
+.touch-controls {
+  display: none;
+  gap: 0.75rem;
+  justify-content: center;
+  padding: 0.25rem 0 0.5rem;
+}
+
+.touch-controls--platformer {
+  justify-content: space-between;
+}
+
+.touch-btn {
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.4rem;
+  min-width: 72px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.touch-btn:active {
+  background: var(--color-nebula);
+  border-color: var(--color-sky);
+}
+
+.touch-jump {
+  margin-left: auto;
+  background: linear-gradient(135deg, rgba(88, 216, 88, 0.35), rgba(77, 227, 255, 0.35));
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touch-controls {
+    display: flex;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .game-topbar {
+    justify-content: center;
+  }
+
+  .game-title {
+    margin-right: 0;
+    width: 100%;
+    text-align: center;
+  }
+
+  .score-group {
+    justify-content: center;
+    width: 100%;
+  }
+}

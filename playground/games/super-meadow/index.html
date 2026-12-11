@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Super Meadow - a Mario-style side-scroller platformer. Stomp goombles, grab coins, and reach the flag across 9 handcrafted levels.">
+  <title>Super Meadow</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="game-container">
+    <!-- ===== Top Bar ===== -->
+    <header class="game-topbar">
+      <a class="back-link" href="../../index.html" aria-label="Back to game launcher">&larr; Arcade</a>
+      <h1 class="game-title">Super Meadow</h1>
+      <div class="score-group">
+        <div class="score-box">
+          <span class="score-label">Score</span>
+          <span class="score-value" id="score">0</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Coins</span>
+          <span class="score-value" id="coins">0</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Level</span>
+          <span class="score-value" id="level">1</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Best</span>
+          <span class="score-value" id="high-score">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===== Main Play Area ===== -->
+    <main class="main-area">
+      <div class="board-wrap">
+        <canvas id="board" width="960" height="480" aria-label="Super Meadow game screen" role="img"></canvas>
+
+        <!-- Overlay: start / level intro / game over / victory -->
+        <div class="overlay" id="overlay">
+          <h2 class="overlay-title" id="overlay-title">Super Meadow</h2>
+          <p class="overlay-text" id="overlay-text">
+            Run and jump across <strong>9 levels</strong> of meadows, caverns, and skies.<br>
+            <strong>&larr;</strong> <strong>&rarr;</strong> to move &middot;
+            <strong>Space</strong> / <strong>&uarr;</strong> to jump &middot;
+            stomp goombles, grab coins, and reach the flag!
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+        </div>
+      </div>
+
+      <!-- HUD: lives + timer -->
+      <div class="hud">
+        <div class="lives" id="lives" aria-label="Lives remaining"></div>
+        <div class="timer-wrap">
+          <span class="timer-label">Time</span>
+          <span class="timer-value" id="timer">300</span>
+        </div>
+      </div>
+
+      <p class="controls-hint">
+        <kbd>&larr;</kbd><kbd>&rarr;</kbd> or <kbd>A</kbd><kbd>D</kbd> to move &middot;
+        <kbd>Space</kbd>/<kbd>&uarr;</kbd>/<kbd>W</kbd> to jump &middot;
+        <kbd>P</kbd> to pause
+      </p>
+
+      <!-- Touch controls (shown on small screens) -->
+      <div class="touch-controls touch-controls--platformer" aria-label="Touch controls">
+        <button class="touch-btn touch-left" data-act="left" type="button" aria-label="Move left">&larr;</button>
+        <button class="touch-btn touch-right" data-act="right" type="button" aria-label="Move right">&rarr;</button>
+        <button class="touch-btn touch-jump" data-act="jump" type="button" aria-label="Jump">JUMP</button>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

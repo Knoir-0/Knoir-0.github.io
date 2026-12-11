@@ -1,0 +1,733 @@
+/* ==========================================================================
+   Cosmic Clicker — styles.css
+   A space-themed idle/clicker game stylesheet
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Theme Variables
+   -------------------------------------------------------------------------- */
+:root {
+  /* Core palette */
+  --color-void:        #05060f;
+  --color-space:       #0b0e21;
+  --color-nebula:      #141a3a;
+  --color-panel:       rgba(20, 26, 58, 0.72);
+  --color-panel-edge:  rgba(120, 140, 255, 0.25);
+
+  /* Accents */
+  --color-star:        #ffd86b;
+  --color-star-hot:    #fff3c4;
+  --color-glow:        #ffb347;
+  --color-cyan:        #4de3ff;
+  --color-violet:      #9b6bff;
+  --color-success:     #5dffa0;
+  --color-danger:      #ff5d7a;
+
+  /* Text */
+  --color-text:        #e8ecff;
+  --color-text-dim:    #8a93c4;
+  --color-text-faint:  #565f8f;
+
+  /* Effects */
+  --glow-star:  0 0 20px rgba(255, 216, 107, 0.8),
+                0 0 60px rgba(255, 179, 71, 0.5),
+                0 0 120px rgba(255, 179, 71, 0.25);
+  --glow-cyan:  0 0 12px rgba(77, 227, 255, 0.6);
+
+  /* Layout */
+  --sidebar-width: 340px;
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+
+  /* Motion */
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --speed-fast: 120ms;
+  --speed-med:  250ms;
+  --speed-slow: 500ms;
+}
+
+/* --------------------------------------------------------------------------
+   2. Reset & Base
+   -------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  background-color: var(--color-void);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   3. Game Container + Starfield Background
+   -------------------------------------------------------------------------- */
+.game-container {
+  position: relative;
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+
+  /* Deep-space gradient base */
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.12), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
+}
+
+/* Starfield: three pseudo-layers of tiny "stars" via radial gradients,
+   each drifting at a different speed for a subtle parallax feel. */
+.game-container::before,
+.game-container::after {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+
+.game-container::before {
+  background-image:
+    radial-gradient(1px 1px at 25px 35px,  #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 110px 90px, #cdd6ff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 200px 160px, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 300px 60px,  #ffe9b0 50%, transparent 51%),
+    radial-gradient(1px 1px at 380px 220px, #ffffff 50%, transparent 51%),
+    radial-gradient(2px 2px at 160px 280px, #b0e6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 420px 340px, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 60px 400px,  #d8c8ff 50%, transparent 51%);
+  background-size: 460px 460px;
+  opacity: 0.9;
+  animation: starDrift 180s linear infinite;
+}
+
+.game-container::after {
+  background-image:
+    radial-gradient(1px 1px at 70px 120px,  rgba(255, 255, 255, 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 240px 40px,  rgba(255, 255, 255, 0.6) 50%, transparent 51%),
+    radial-gradient(1px 1px at 330px 250px, rgba(200, 220, 255, 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 150px 330px, rgba(255, 255, 255, 0.5) 50%, transparent 51%);
+  background-size: 380px 380px;
+  opacity: 0.6;
+  animation: starDrift 90s linear infinite reverse,
+             twinkle 4s ease-in-out infinite alternate;
+}
+
+@keyframes starDrift {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(460px, 460px, 0); }
+}
+
+@keyframes twinkle {
+  from { opacity: 0.35; }
+  to   { opacity: 0.75; }
+}
+
+/* --------------------------------------------------------------------------
+   3.5 Top Bar (back to launcher)
+   -------------------------------------------------------------------------- */
+.game-topbar {
+  position: absolute;
+  top: 1rem;
+  left: 1.25rem;
+  z-index: 6;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--color-text-dim);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: color var(--speed-med) ease,
+              border-color var(--speed-med) ease,
+              transform var(--speed-fast) var(--ease-out-back);
+}
+
+.back-link:hover {
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+  transform: translateX(-2px);
+}
+
+/* --------------------------------------------------------------------------
+   4. Main Area (click zone)
+   -------------------------------------------------------------------------- */
+.main-area {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: 2rem;
+  z-index: 1;
+}
+
+/* Big score readout above the star */
+.main-area .score-display {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-star-hot);
+  text-shadow: 0 0 24px rgba(255, 216, 107, 0.5);
+  transition: transform var(--speed-fast) var(--ease-out-back);
+}
+
+/* Pop animation applied via JS when the number changes */
+.main-area .score-display.bump {
+  transform: scale(1.08);
+}
+
+.main-area .per-second {
+  font-size: 1rem;
+  color: var(--color-text-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* --------------------------------------------------------------------------
+   5. The Clickable Star
+   -------------------------------------------------------------------------- */
+.clickable-star {
+  position: relative;
+  width: clamp(160px, 24vw, 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: pointer;
+  border: none;
+
+  background:
+    radial-gradient(circle at 35% 30%, var(--color-star-hot) 0%, var(--color-star) 40%, var(--color-glow) 75%, #e07b1f 100%);
+
+  box-shadow: var(--glow-star);
+  animation: starPulse 2.4s ease-in-out infinite;
+  transition: transform var(--speed-fast) var(--ease-out-back),
+              box-shadow var(--speed-med) ease;
+  will-change: transform;
+}
+
+/* Corona ring */
+.clickable-star::before {
+  content: "";
+  position: absolute;
+  inset: -14%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 179, 71, 0.28) 40%, transparent 70%);
+  animation: coronaSpin 14s linear infinite;
+  pointer-events: none;
+}
+
+/* Specular highlight */
+.clickable-star::after {
+  content: "";
+  position: absolute;
+  top: 14%;
+  left: 20%;
+  width: 30%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.85), transparent 70%);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.clickable-star:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 30px rgba(255, 216, 107, 0.9),
+              0 0 80px rgba(255, 179, 71, 0.6),
+              0 0 150px rgba(255, 179, 71, 0.35);
+}
+
+.clickable-star:active,
+.clickable-star.clicked {
+  transform: scale(0.92);
+  animation-play-state: paused;
+}
+
+@keyframes starPulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(255, 216, 107, 0.8),
+                0 0 60px rgba(255, 179, 71, 0.5),
+                0 0 120px rgba(255, 179, 71, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(255, 216, 107, 1),
+                0 0 90px rgba(255, 179, 71, 0.7),
+                0 0 160px rgba(255, 179, 71, 0.4);
+  }
+}
+
+@keyframes coronaSpin {
+  from { transform: rotate(0deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(1.06); }
+  to   { transform: rotate(360deg) scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   6. Floating "+1" Click Feedback
+   -------------------------------------------------------------------------- */
+.float-text {
+  position: absolute;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--color-star-hot);
+  text-shadow: 0 0 10px rgba(255, 216, 107, 0.8);
+  pointer-events: none;
+  z-index: 10;
+  animation: floatUp 900ms ease-out forwards;
+  will-change: transform, opacity;
+}
+
+/* Variant for passive income ticks */
+.float-text.passive {
+  color: var(--color-cyan);
+  text-shadow: var(--glow-cyan);
+  font-size: 1.1rem;
+}
+
+@keyframes floatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -12px) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -90px) scale(0.9);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. Sidebar
+   -------------------------------------------------------------------------- */
+.sidebar {
+  position: relative;
+  z-index: 2;
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--color-panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-left: 1px solid var(--color-panel-edge);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-nebula) transparent;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: var(--color-nebula);
+  border-radius: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   8. Stats Panel
+   -------------------------------------------------------------------------- */
+.stats-panel {
+  background: rgba(11, 14, 33, 0.6);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+}
+
+.stats-panel h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--color-cyan);
+  margin-bottom: 0.75rem;
+}
+
+.stats-panel .stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.35rem 0;
+  font-size: 0.9rem;
+  border-bottom: 1px solid rgba(120, 140, 255, 0.08);
+}
+
+.stats-panel .stat-row:last-child {
+  border-bottom: none;
+}
+
+.stats-panel .stat-label {
+  color: var(--color-text-dim);
+}
+
+.stats-panel .stat-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--color-text);
+  transition: color var(--speed-med) ease, transform var(--speed-fast) var(--ease-out-back);
+}
+
+/* Highlight flash when a stat updates */
+.stats-panel .stat-value.updated {
+  color: var(--color-success);
+  transform: scale(1.05);
+}
+
+/* --------------------------------------------------------------------------
+   9. Shop Panel & Upgrade Cards
+   -------------------------------------------------------------------------- */
+.shop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.shop-panel h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--color-violet);
+  margin-bottom: 0.25rem;
+}
+
+.upgrade-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(30, 38, 82, 0.9), rgba(18, 23, 52, 0.9));
+  border: 1px solid var(--color-panel-edge);
+  transition: transform var(--speed-fast) var(--ease-out-back),
+              border-color var(--speed-med) ease,
+              box-shadow var(--speed-med) ease,
+              opacity var(--speed-med) ease,
+              filter var(--speed-med) ease;
+  overflow: hidden;
+}
+
+.upgrade-card .upgrade-icon {
+  font-size: 1.6rem;
+  width: 2.6rem;
+  height: 2.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: rgba(155, 107, 255, 0.15);
+  flex-shrink: 0;
+}
+
+.upgrade-card .upgrade-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.upgrade-card .upgrade-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: block;
+}
+
+.upgrade-card .upgrade-desc {
+  font-size: 0.78rem;
+  color: var(--color-text-dim);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upgrade-card .upgrade-cost {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--color-star);
+  flex-shrink: 0;
+  transition: color var(--speed-med) ease;
+}
+
+.upgrade-card .upgrade-owned {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-text-faint);
+}
+
+/* --- Affordable hover state --- */
+.upgrade-card:not(.disabled):not(.purchased):hover {
+  transform: translateY(-2px) scale(1.02);
+  border-color: var(--color-cyan);
+  box-shadow: 0 4px 20px rgba(77, 227, 255, 0.2), var(--glow-cyan);
+}
+
+.upgrade-card:not(.disabled):not(.purchased):hover .upgrade-cost {
+  color: var(--color-star-hot);
+}
+
+.upgrade-card:not(.disabled):not(.purchased):active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* --- Unaffordable / disabled state --- */
+.upgrade-card.disabled {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+  cursor: not-allowed;
+}
+
+.upgrade-card.disabled .upgrade-cost {
+  color: var(--color-danger);
+}
+
+/* --- Purchased / maxed state --- */
+.upgrade-card.purchased {
+  cursor: default;
+  border-color: rgba(93, 255, 160, 0.4);
+  background: linear-gradient(135deg, rgba(20, 60, 42, 0.7), rgba(14, 34, 26, 0.8));
+}
+
+.upgrade-card.purchased .upgrade-cost {
+  color: var(--color-success);
+}
+
+.upgrade-card.purchased::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 3rem;
+  color: rgba(93, 255, 160, 0.15);
+  pointer-events: none;
+}
+
+/* Purchase flash animation (added briefly by JS) */
+.upgrade-card.just-bought {
+  animation: purchaseFlash 500ms ease-out;
+}
+
+@keyframes purchaseFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(93, 255, 160, 0.7);
+    border-color: var(--color-success);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(93, 255, 160, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Prestige Button
+   -------------------------------------------------------------------------- */
+.prestige-button {
+  position: relative;
+  padding: 0.9rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-violet), var(--color-cyan));
+  box-shadow: 0 0 18px rgba(155, 107, 255, 0.4);
+  transition: transform var(--speed-fast) var(--ease-out-back),
+              box-shadow var(--speed-med) ease,
+              filter var(--speed-med) ease;
+  overflow: hidden;
+}
+
+/* Shimmer sweep */
+.prestige-button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: skewX(-20deg);
+  animation: shimmer 3s ease-in-out infinite;
+}
+
+.prestige-button:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 0 30px rgba(155, 107, 255, 0.7), 0 0 60px rgba(77, 227, 255, 0.3);
+}
+
+.prestige-button:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.prestige-button:disabled,
+.prestige-button.disabled {
+  filter: grayscale(0.8) brightness(0.6);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.prestige-button:disabled::before,
+.prestige-button.disabled::before {
+  animation: none;
+}
+
+@keyframes shimmer {
+  0%   { left: -80%; }
+  60%, 100% { left: 130%; }
+}
+
+/* --------------------------------------------------------------------------
+   11. Save Indicator
+   -------------------------------------------------------------------------- */
+.save-indicator {
+  position: absolute;
+  bottom: 1rem;
+  left: 1.25rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+  opacity: 0.6;
+  transition: opacity var(--speed-med) ease, color var(--speed-med) ease;
+}
+
+.save-indicator::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-faint);
+  transition: background var(--speed-med) ease, box-shadow var(--speed-med) ease;
+}
+
+.save-indicator.saving {
+  opacity: 1;
+  color: var(--color-cyan);
+}
+
+.save-indicator.saving::before {
+  background: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+  animation: saveBlink 600ms ease-in-out infinite alternate;
+}
+
+.save-indicator.saved {
+  opacity: 1;
+  color: var(--color-success);
+}
+
+.save-indicator.saved::before {
+  background: var(--color-success);
+  box-shadow: 0 0 10px rgba(93, 255, 160, 0.8);
+}
+
+@keyframes saveBlink {
+  from { opacity: 0.4; }
+  to   { opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   12. Utility Classes
+   -------------------------------------------------------------------------- */
+.pulse {
+  animation: pulseAnim 150ms ease-out;
+}
+
+@keyframes pulseAnim {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.click-hint {
+  font-size: 0.9rem;
+  color: var(--color-text-dim);
+  text-align: center;
+}
+
+.click-feedback {
+  min-height: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--color-cyan);
+  text-align: center;
+}
+
+.prestige-hint {
+  font-size: 0.75rem;
+  color: var(--color-text-faint);
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------------------
+   13. Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .game-container {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .sidebar {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--color-panel-edge);
+    max-height: 50vh;
+  }
+
+  .main-area {
+    padding: 1.5rem;
+    gap: 1.5rem;
+  }
+
+  .clickable-star {
+    width: clamp(140px, 40vw, 200px);
+  }
+}

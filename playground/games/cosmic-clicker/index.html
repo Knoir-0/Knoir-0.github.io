@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Cosmic Clicker - an idle clicker game set in deep space. Click the star, harvest stardust, and ascend through prestige levels.">
+  <title>Cosmic Clicker</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="game-container">
+    <!-- ===== Top Bar ===== -->
+    <header class="game-topbar">
+      <a class="back-link" href="../../index.html" aria-label="Back to game launcher">&larr; Arcade</a>
+    </header>
+
+    <!-- ===== Main Clicker Area ===== -->
+    <main class="main-area">
+      <div class="score-display" id="stardust-count">0</div>
+      <div class="per-second" id="stardust-per-second">0 stardust / sec</div>
+
+      <button id="star-button" class="clickable-star" type="button" aria-label="Click the star to earn stardust">
+        <span class="star-core" aria-hidden="true">☀</span>
+        <span class="star-glow" aria-hidden="true"></span>
+      </button>
+
+      <p class="click-hint">Click the star to collect <strong>stardust</strong>!</p>
+      <p id="click-feedback" class="click-feedback" aria-live="polite"></p>
+    </main>
+
+    <!-- ===== Sidebar ===== -->
+    <aside class="sidebar">
+      <section class="stats-panel" aria-label="Player statistics">
+        <h2>Statistics</h2>
+        <div class="stat-row">
+          <span class="stat-label">Total Clicks</span>
+          <span class="stat-value" id="total-clicks">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Lifetime Stardust</span>
+          <span class="stat-value" id="lifetime-stardust">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Clicks / Second</span>
+          <span class="stat-value" id="clicks-per-second">0.0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Prestige Level</span>
+          <span class="stat-value" id="prestige-level">0</span>
+        </div>
+      </section>
+
+      <section class="shop-panel" aria-label="Upgrade shop">
+        <h2>Cosmic Shop</h2>
+        <div id="shop"></div>
+      </section>
+
+      <button id="prestige-button" class="prestige-button" type="button" disabled>
+        Prestige
+      </button>
+      <p class="prestige-hint">Reset progress for a permanent production multiplier.</p>
+    </aside>
+
+    <!-- ===== Save Indicator ===== -->
+    <div id="save-indicator" class="save-indicator" role="status" aria-live="polite">
+      <span id="save-status-text">Not saved yet</span>
+    </div>
+  </div>
+</body>
+</html>

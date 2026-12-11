@@ -1,0 +1,290 @@
+/* ==========================================================================
+   Playground Arcade — Snake
+   Retro-neon theme that matches the arcade launcher.
+   ========================================================================== */
+
+:root {
+  --color-void:        #05060f;
+  --color-space:       #0b0e21;
+  --color-nebula:      #141a3a;
+  --color-panel:       rgba(20, 26, 58, 0.72);
+  --color-panel-edge:  rgba(120, 140, 255, 0.25);
+
+  --color-snake:       #4dff88;
+  --color-snake-head:  #b6ffd2;
+  --color-food:        #ff5d7a;
+  --color-cyan:        #4de3ff;
+  --color-star:        #ffd86b;
+
+  --color-text:        #e8ecff;
+  --color-text-dim:    #8a93c4;
+  --color-text-faint:  #565f8f;
+
+  --glow-green: 0 0 14px rgba(77, 255, 136, 0.55);
+  --glow-cyan:  0 0 12px rgba(77, 227, 255, 0.6);
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.12), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 255, 136, 0.07), transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
+}
+
+/* --------------------------------------------------------------------------
+   Layout
+   -------------------------------------------------------------------------- */
+.game-container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.game-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.back-link {
+  color: var(--color-cyan);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.back-link:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.game-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, var(--color-snake), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.score-group {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.score-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 76px;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+}
+
+.score-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.score-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-star);
+}
+
+/* --------------------------------------------------------------------------
+   Board
+   -------------------------------------------------------------------------- */
+.main-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.board-wrap {
+  position: relative;
+  width: min(480px, 92vw);
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-panel-edge);
+  background: linear-gradient(135deg, rgba(30, 38, 82, 0.9), rgba(18, 23, 52, 0.9));
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+#board {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* --------------------------------------------------------------------------
+   Overlay (start / pause / game over)
+   -------------------------------------------------------------------------- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+  padding: 1.5rem;
+  background: rgba(5, 6, 15, 0.82);
+  backdrop-filter: blur(3px);
+  transition: opacity 200ms ease;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.overlay-title {
+  font-size: 2rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--color-snake), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.overlay-title--danger {
+  background: linear-gradient(135deg, var(--color-food), var(--color-star));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.overlay-text {
+  color: var(--color-text-dim);
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.overlay-text strong {
+  color: var(--color-text);
+}
+
+.overlay-button {
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-snake), var(--color-cyan));
+  border: none;
+  border-radius: 999px;
+  padding: 0.7rem 2rem;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 200ms ease;
+}
+
+.overlay-button:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--glow-green);
+}
+
+.overlay-button:active {
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   Hints + touch controls
+   -------------------------------------------------------------------------- */
+.controls-hint {
+  font-size: 0.8rem;
+  color: var(--color-text-faint);
+  letter-spacing: 0.04em;
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 5px;
+  border: 1px solid var(--color-panel-edge);
+  background: var(--color-panel);
+  font-family: inherit;
+  font-size: 0.75rem;
+  color: var(--color-text-dim);
+}
+
+.touch-controls {
+  display: none;
+  grid-template-areas:
+    ".    up    ."
+    "left down  right";
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.touch-btn {
+  width: 64px;
+  height: 64px;
+  font-size: 1.5rem;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-btn:active {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.touch-up    { grid-area: up; }
+.touch-left  { grid-area: left; }
+.touch-down  { grid-area: down; }
+.touch-right { grid-area: right; }
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px), (pointer: coarse) {
+  .touch-controls {
+    display: grid;
+  }
+
+  .controls-hint {
+    display: none;
+  }
+}

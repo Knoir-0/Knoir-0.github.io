@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Playground Arcade — a launcher for browser games. Pick a game and play.">
+  <title>Playground Arcade</title>
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <div class="arcade">
+    <nav class="arcade-nav" aria-label="Site navigation">
+      <a class="back-link" href="../index.html" aria-label="Back to Jacob Banker's resume">&larr; Back to Resume</a>
+    </nav>
+
+    <header class="arcade-header">
+      <h1 class="arcade-title">Playground <span class="arcade-title-accent">Arcade</span></h1>
+      <p class="arcade-tagline">Pick a game and play. More coming soon.</p>
+    </header>
+
+    <main class="game-grid" aria-label="Available games">
+      <!-- ===== Cosmic Clicker ===== -->
+      <a class="game-card" href="games/cosmic-clicker/index.html">
+        <div class="game-card-art game-card-art--cosmic" aria-hidden="true">
+          <span class="game-card-icon">☀</span>
+        </div>
+        <div class="game-card-body">
+          <h2 class="game-card-title">Cosmic Clicker</h2>
+          <p class="game-card-desc">
+            An idle clicker set in deep space. Click the star, harvest stardust,
+            buy cosmic upgrades, and prestige for permanent multipliers.
+          </p>
+          <span class="game-card-cta">Play &rarr;</span>
+        </div>
+        <span class="game-card-badge">Idle</span>
+      </a>
+
+      <!-- ===== Snake ===== -->
+      <a class="game-card" href="games/snake/index.html">
+        <div class="game-card-art game-card-art--snake" aria-hidden="true">
+          <span class="game-card-icon">🐍</span>
+        </div>
+        <div class="game-card-body">
+          <h2 class="game-card-title">Snake</h2>
+          <p class="game-card-desc">
+            The classic arcade snake. Eat the glowing food, grow longer,
+            and chase the high score — without hitting the walls or yourself.
+          </p>
+          <span class="game-card-cta">Play &rarr;</span>
+        </div>
+        <span class="game-card-badge">Arcade</span>
+      </a>
+
+      <!-- ===== Neon Invaders ===== -->
+      <a class="game-card" href="games/neon-invaders/index.html">
+        <div class="game-card-art game-card-art--invaders" aria-hidden="true">
+          <span class="game-card-icon">👾</span>
+        </div>
+        <div class="game-card-body">
+          <h2 class="game-card-title">Neon Invaders</h2>
+          <p class="game-card-desc">
+            A synthwave space shooter. Defend the grid against descending
+            swarms, chain kills for combo multipliers, and bank your score
+            before it decays.
+          </p>
+          <span class="game-card-cta">Play &rarr;</span>
+        </div>
+        <span class="game-card-badge">Shooter</span>
+      </a>
+
+      <!-- ===== Super Meadow ===== -->
+      <a class="game-card" href="games/super-meadow/index.html">
+        <div class="game-card-art game-card-art--meadow" aria-hidden="true">
+          <span class="game-card-icon">🌼</span>
+        </div>
+        <div class="game-card-body">
+          <h2 class="game-card-title">Super Meadow</h2>
+          <p class="game-card-desc">
+            A Mario-style side-scroller platformer. Stomp goombles, grab coins,
+            and reach the flag across 9 handcrafted levels.
+          </p>
+          <span class="game-card-cta">Play &rarr;</span>
+        </div>
+        <span class="game-card-badge">Platformer</span>
+      </a>
+
+      <!-- ===== Coming soon placeholder ===== -->
+      <div class="game-card game-card--soon" aria-hidden="true">
+        <div class="game-card-art">
+          <span class="game-card-icon">?</span>
+        </div>
+        <div class="game-card-body">
+          <h2 class="game-card-title">Coming Soon</h2>
+          <p class="game-card-desc">A new game is in the works. Check back soon.</p>
+        </div>
+      </div>
+    </main>
+
+    <footer class="arcade-footer">
+      <p>Playground Arcade &middot; vanilla HTML/CSS/JS</p>
+    </footer>
+  </div>
+</body>
+</html>

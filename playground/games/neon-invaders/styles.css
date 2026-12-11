@@ -1,0 +1,377 @@
+/* ==========================================================================
+   Neon Invaders — styles.css
+   Synthwave / retro-neon theme matching the Playground Arcade look.
+   ========================================================================== */
+
+:root {
+  --color-void:        #05060f;
+  --color-space:       #0b0e21;
+  --color-nebula:      #141a3a;
+  --color-panel:       rgba(20, 26, 58, 0.72);
+  --color-panel-edge:  rgba(120, 140, 255, 0.25);
+
+  --color-pink:        #ff4dd8;
+  --color-cyan:        #4de3ff;
+  --color-violet:      #9b6bff;
+  --color-lime:        #4dff88;
+  --color-amber:       #ffd86b;
+  --color-danger:      #ff5470;
+
+  --color-text:        #e8ecff;
+  --color-text-dim:    #8a93c4;
+  --color-text-faint:  #565f8f;
+
+  --glow-cyan:  0 0 12px rgba(77, 227, 255, 0.6);
+  --glow-pink:  0 0 12px rgba(255, 77, 216, 0.6);
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --speed-fast: 120ms;
+  --speed-med:  250ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(255, 77, 216, 0.10), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --------------------------------------------------------------------------
+   Layout
+   -------------------------------------------------------------------------- */
+.game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.5rem 1rem 2.5rem;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* --------------------------------------------------------------------------
+   Top bar
+   -------------------------------------------------------------------------- */
+.game-topbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.back-link {
+  color: var(--color-cyan);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease;
+}
+
+.back-link:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.game-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, var(--color-pink), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  flex: 1;
+}
+
+.score-group {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.score-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.35rem 0.9rem;
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  min-width: 70px;
+}
+
+.score-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+
+.score-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-amber);
+  text-shadow: 0 0 10px rgba(255, 216, 107, 0.5);
+}
+
+/* --------------------------------------------------------------------------
+   Board + overlay
+   -------------------------------------------------------------------------- */
+.main-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.board-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--color-panel-edge);
+  box-shadow: 0 0 40px rgba(155, 107, 255, 0.18), inset 0 0 60px rgba(5, 6, 15, 0.6);
+}
+
+#board {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--color-void);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+  padding: 2rem;
+  background: rgba(5, 6, 15, 0.82);
+  backdrop-filter: blur(4px);
+  transition: opacity var(--speed-med) ease;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.overlay-title {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: linear-gradient(135deg, var(--color-pink), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.overlay-text {
+  color: var(--color-text-dim);
+  line-height: 1.6;
+  font-size: 0.92rem;
+}
+
+.overlay-text strong {
+  color: var(--color-text);
+}
+
+.overlay-button {
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-pink), var(--color-violet));
+  border: none;
+  border-radius: 999px;
+  padding: 0.75rem 2.2rem;
+  cursor: pointer;
+  box-shadow: var(--glow-pink);
+  transition: transform var(--speed-fast) var(--ease-out-back), box-shadow var(--speed-med) ease;
+}
+
+.overlay-button:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 0 24px rgba(255, 77, 216, 0.8);
+}
+
+.overlay-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* --------------------------------------------------------------------------
+   HUD: lives + combo meter
+   -------------------------------------------------------------------------- */
+.hud {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.lives {
+  display: flex;
+  gap: 0.35rem;
+  font-size: 1.1rem;
+  min-height: 1.4rem;
+}
+
+.lives .life {
+  color: var(--color-pink);
+  text-shadow: var(--glow-pink);
+  transition: opacity var(--speed-med) ease;
+}
+
+.lives .life.lost {
+  opacity: 0.15;
+  text-shadow: none;
+}
+
+.combo-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1;
+  max-width: 260px;
+}
+
+.combo-meter {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(20, 26, 58, 0.9);
+  border: 1px solid var(--color-panel-edge);
+  overflow: hidden;
+}
+
+.combo-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-cyan), var(--color-pink));
+  box-shadow: var(--glow-cyan);
+  transition: width 120ms linear;
+}
+
+.combo-label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--color-cyan);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.combo-label.hot {
+  color: var(--color-pink);
+  text-shadow: var(--glow-pink);
+}
+
+/* --------------------------------------------------------------------------
+   Controls hint + touch controls
+   -------------------------------------------------------------------------- */
+.controls-hint {
+  font-size: 0.78rem;
+  color: var(--color-text-faint);
+  text-align: center;
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-panel-edge);
+  background: var(--color-nebula);
+  color: var(--color-text-dim);
+  font-family: inherit;
+  font-size: 0.72rem;
+}
+
+.touch-controls {
+  display: none;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 480px;
+}
+
+.touch-controls--shooter {
+  grid-template-columns: 1fr 1.3fr 1.3fr 1fr;
+}
+
+.touch-btn {
+  font: inherit;
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.touch-btn:active {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.touch-fire {
+  color: var(--color-pink);
+}
+
+.touch-bank {
+  color: var(--color-lime);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touch-controls {
+    display: grid;
+  }
+  .controls-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .game-topbar {
+    justify-content: center;
+  }
+  .game-title {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}

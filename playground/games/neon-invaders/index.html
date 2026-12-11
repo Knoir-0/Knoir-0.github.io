@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Neon Invaders - a synthwave space shooter. Defend the grid, destroy the swarm, chain combos, and bank your score.">
+  <title>Neon Invaders</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="game-container">
+    <!-- ===== Top Bar ===== -->
+    <header class="game-topbar">
+      <a class="back-link" href="../../index.html" aria-label="Back to game launcher">&larr; Arcade</a>
+      <h1 class="game-title">Neon Invaders</h1>
+      <div class="score-group">
+        <div class="score-box">
+          <span class="score-label">Score</span>
+          <span class="score-value" id="score">0</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Wave</span>
+          <span class="score-value" id="wave">1</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Best</span>
+          <span class="score-value" id="high-score">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===== Main Play Area ===== -->
+    <main class="main-area">
+      <div class="board-wrap">
+        <canvas id="board" width="480" height="600" aria-label="Neon Invaders game board" role="img"></canvas>
+
+        <!-- Overlay: start / pause / game over -->
+        <div class="overlay" id="overlay">
+          <h2 class="overlay-title" id="overlay-title">Neon Invaders</h2>
+          <p class="overlay-text" id="overlay-text">
+            The grid is under attack. Hold <strong>&larr;</strong> <strong>&rarr;</strong> to move,
+            <strong>Space</strong> to fire.<br>
+            Chain kills for combo multipliers &mdash; but don't get greedy:
+            press <strong>B</strong> to <em>bank</em> your combo before it decays.
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+        </div>
+      </div>
+
+      <!-- HUD: lives + combo meter -->
+      <div class="hud">
+        <div class="lives" id="lives" aria-label="Lives remaining"></div>
+        <div class="combo-wrap">
+          <div class="combo-meter" aria-hidden="true"><div class="combo-fill" id="combo-fill"></div></div>
+          <span class="combo-label" id="combo-label">Combo &times;1</span>
+        </div>
+      </div>
+
+      <p class="controls-hint">
+        <kbd>&larr;</kbd><kbd>&rarr;</kbd> or <kbd>A</kbd><kbd>D</kbd> to move &middot;
+        <kbd>Space</kbd> to fire &middot;
+        <kbd>B</kbd> to bank combo &middot;
+        <kbd>P</kbd> to pause
+      </p>
+
+      <!-- Touch controls (shown on small screens) -->
+      <div class="touch-controls touch-controls--shooter" aria-label="Touch controls">
+        <button class="touch-btn touch-left" data-act="left" type="button" aria-label="Move left">&larr;</button>
+        <button class="touch-btn touch-fire" data-act="fire" type="button" aria-label="Fire">FIRE</button>
+        <button class="touch-btn touch-bank" data-act="bank" type="button" aria-label="Bank combo">BANK</button>
+        <button class="touch-btn touch-right" data-act="right" type="button" aria-label="Move right">&rarr;</button>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
