@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="2048 - slide the tiles, merge matching numbers, and chase the 2048 tile. A simple keyboard-driven puzzle.">
+  <title>2048</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="game-container">
+    <!-- ===== Top Bar ===== -->
+    <header class="game-topbar">
+      <a class="back-link" href="../../index.html" aria-label="Back to game launcher">&larr; Arcade</a>
+      <h1 class="game-title">2048</h1>
+      <div class="score-group">
+        <div class="score-box">
+          <span class="score-label">Score</span>
+          <span class="score-value" id="score">0</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Best</span>
+          <span class="score-value" id="high-score">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===== Main Play Area ===== -->
+    <main class="main-area">
+      <div class="board-wrap">
+        <div class="board" id="board" aria-label="2048 game board" role="grid">
+          <div class="grid-bg" id="grid-bg" aria-hidden="true"></div>
+          <div class="tiles" id="tiles"></div>
+        </div>
+
+        <!-- Overlay: start / game over / win -->
+        <div class="overlay" id="overlay">
+          <h2 class="overlay-title" id="overlay-title">2048</h2>
+          <p class="overlay-text" id="overlay-text">
+            Use <strong>arrow keys</strong> or <strong>WASD</strong> to slide tiles.<br>
+            Matching tiles merge. Reach <strong>2048</strong> to win!
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+        </div>
+      </div>
+
+      <p class="controls-hint">
+        <kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd> or
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move &middot;
+        <kbd>N</kbd> for a new game
+      </p>
+
+      <!-- Touch controls (shown on small screens) -->
+      <div class="touch-controls" aria-label="Touch controls">
+        <button class="touch-btn touch-up" data-dir="up" type="button" aria-label="Move up">&uarr;</button>
+        <button class="touch-btn touch-left" data-dir="left" type="button" aria-label="Move left">&larr;</button>
+        <button class="touch-btn touch-down" data-dir="down" type="button" aria-label="Move down">&darr;</button>
+        <button class="touch-btn touch-right" data-dir="right" type="button" aria-label="Move right">&rarr;</button>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

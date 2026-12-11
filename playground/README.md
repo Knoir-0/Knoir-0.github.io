@@ -9,6 +9,8 @@ Open `index.html` in any modern browser to see the **launcher**, which lists all
 - **Cosmic Clicker** — a space-themed idle/clicker game. Click the star, harvest stardust, buy cosmic upgrades, and prestige for permanent multipliers.
 - **Snake** — the classic arcade snake game. Eat food, grow long, and chase the high score.
 - **Neon Invaders** — a synthwave space shooter with a risk/reward combo-banking mechanic. Defend the grid, chain kills, and bank your multiplier before it decays.
+- **2048** — the classic sliding-tile puzzle. Merge matching numbers and reach the 2048 tile.
+- **2048** — the classic sliding-tile puzzle. Merge matching numbers and reach the 2048 tile.
 
 ## Cosmic Clicker
 
@@ -22,9 +24,9 @@ Open `games/snake/index.html` (or click its card on the launcher). Steer with ar
 
 Open `games/neon-invaders/index.html` (or click its card on the launcher). Move with arrow keys or A/D, hold Space to fire, and destroy the descending swarm. Every kill raises a combo multiplier (up to ×10) shown on the HUD meter — but the meter decays after 3 seconds without a kill. Press `B` to **bank** the pending combo score safely; dying or letting the meter fully drain loses it. Clearing a wave banks the combo automatically, spawns a faster and tougher swarm, and grants +1 life every third wave. Press `P` to pause. The high score is saved to localStorage.
 
-## Neon Invaders
+## 2048
 
-Open `games/neon-invaders/index.html` (or click its card on the launcher). Move with arrow keys or A/D, hold Space to fire, and destroy the descending swarm. Every kill raises a combo multiplier (up to ×10) shown on the HUD meter — but the meter decays after 3 seconds without a kill. Press `B` to **bank** the pending combo score safely; dying or letting the meter fully drain loses it. Clearing a wave banks the combo automatically, spawns a faster and tougher swarm, and grants +1 life every third wave. Press `P` to pause. The high score is saved to localStorage.
+Open `games/2048/index.html` (or click its card on the launcher). Slide tiles with arrow keys or WASD (or swipe on touch devices). Matching tiles merge and add to your score; a new tile spawns after every move. Reach the 2048 tile to win — then keep playing for a higher score. Press `N` for a new game. The high score is saved to localStorage.
 
 ## Features
 
@@ -74,10 +76,14 @@ playground/
     │   ├── index.html          # Game structure and layout
     │   ├── styles.css          # Retro-neon theme, overlay, touch controls
     │   └── script.js           # Game loop, input handling, high score
-    └── neon-invaders/
+    ├── neon-invaders/
     │   ├── index.html          # Game structure and layout
     │   ├── styles.css          # Synthwave theme, HUD, combo meter, touch controls
     │   └── script.js           # Game loop, swarm AI, combo banking, high score
+    └── 2048/
+        ├── index.html          # Game structure and layout
+        ├── styles.css          # Neon theme, tile colors, touch controls
+        └── script.js           # Grid logic, merging, swipe input, high score
 ```
 
 ## Adding a New Game
