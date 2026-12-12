@@ -149,6 +149,7 @@
 
     if (!won && grid.some((row) => row.some((v) => v >= 2048))) {
       won = true;
+      running = false; // pause until the player chooses to continue
       endGame('You win!', `You reached <strong>2048</strong> with ${score} points. Keep going for a higher score!`, 'Keep Playing');
       overlayAction = 'continue';
       return true;
@@ -274,6 +275,7 @@
     } else {
       newGame();
     }
+    overlayButtonEl.blur(); // don't let Space/Enter re-trigger the button mid-game
   });
 
   // ---- Boot ----

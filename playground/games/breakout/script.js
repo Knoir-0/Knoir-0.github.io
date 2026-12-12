@@ -74,6 +74,8 @@
     ball.speed = 340 + (level - 1) * 30;
     ball.dx = 0;
     ball.dy = 0;
+    ball.x = paddle.x + paddle.w / 2;
+    ball.y = paddle.y - ball.r - 1;
   }
 
   function launchBall() {
@@ -122,6 +124,7 @@
     buildBricks();
     resetBall();
     updateHud();
+    showOverlay('Level ' + level, 'Ball speed increased. Press Space or click to launch.', 'Launch');
   }
 
   function loseLife() {
@@ -175,6 +178,8 @@
       loseLife();
       return;
     }
+
+    if (state !== 'playing') return; // life was lost — skip brick pass
 
     // Bricks
     for (var i = 0; i < bricks.length; i++) {

@@ -209,8 +209,9 @@
   function setDirection(name) {
     var next = DIRECTIONS[name];
     if (!next) return;
-    // Ignore direct reversal
-    if (next.x === -direction.x && next.y === -direction.y) return;
+    // Ignore direct reversal (compare against the direction the snake will
+    // actually move this tick, so two quick keypresses can't cause a 180° turn)
+    if (next.x === -pendingDirection.x && next.y === -pendingDirection.y) return;
     pendingDirection = next;
   }
 

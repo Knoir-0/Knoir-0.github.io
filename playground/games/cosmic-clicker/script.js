@@ -235,7 +235,7 @@ function handleStarClick(event) {
   // Floating "+N" at the cursor (fallback: center of the button).
   let x = event.clientX;
   let y = event.clientY;
-  if (!x && !y && els.starButton) {
+  if ((!x && !y) && els.starButton) {
     const rect = els.starButton.getBoundingClientRect();
     x = rect.left + rect.width / 2;
     y = rect.top + rect.height / 2;
@@ -363,6 +363,15 @@ function getPendingPrestigeLevels() {
   return Math.floor(Math.sqrt(state.lifetimeStardust / PRESTIGE_REQUIREMENT));
 }
 
+/**
+ * Stardust needed (lifetime) to reach the next prestige level.
+ * Inverse of getPendingPrestigeLevels(): pending = floor(sqrt(lifetime / REQ)),
+ * so the next level unlocks at REQ * (currentLevel + 1)^2.
+ */
+function getNextPrestigeThreshold() {
+  return PRESTIGE_REQUIREMENT * Math.pow(state.prestigeLevel + 1, 2);
+}
+
 function updatePrestigeButton() {
   if (!els.prestigeButton) return;
   const pending = getPendingPrestigeLevels();
@@ -373,9 +382,10 @@ function updatePrestigeButton() {
       `new multiplier: ${(1 + (state.prestigeLevel + pending) * 0.25).toFixed(2)}x`;
   } else {
     els.prestigeButton.disabled = true;
-    const needed = PRESTIGE_REQUIREMENT * Math.pow(state.prestigeLevel + 1, 2);
+    const needed = getNextPrestigeThreshold();
+    const remaining = Math.max(0, Math.ceil(needed - state.lifetimeStardust));
     els.prestigeButton.textContent =
-      `Prestige (need ${formatNumber(needed)} lifetime stardust)`;
+      `Prestige (need ${formatNumber(remaining)} more lifetime stardust)`;
   }
 }
 
@@ -445,7 +455,7 @@ function loadGame() {
 
     // Offline progress: award production for time away (capped at 8 hours).
     if (data.savedAt) {
-      const awaySeconds = Math.min((Date.now() - data.savedAt) / 1000, 8 * 3600);
+      const awaySeconds = Math.min(Math.max(0, (Date.now() - data.savedAt) / 1000), 8 * 3600);
       const offline = getProduction() * awaySeconds;
       if (offline > 0) {
         state.stardust += offline;

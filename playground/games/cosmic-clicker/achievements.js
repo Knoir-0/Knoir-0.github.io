@@ -229,7 +229,7 @@ const ACHIEVEMENT_DEFS = [
     if (typeof api.registerLoad === 'function') {
       try { api.registerLoad(deserialize); } catch (e) { /* ignore */ }
     }
-    if (typeof api.onTick(fn => fn) && typeof api.onTick === 'function') {
+    if (typeof api.onTick === 'function') {
       try { api.onTick(checkAll); } catch (e) { /* ignore */ }
     }
     checkAll();
