@@ -358,9 +358,16 @@ function updateStats() {
    -------------------------------------------------------------------------- */
 const PRESTIGE_REQUIREMENT = 1_000_000;
 
-/** Stardust gained on prestige scales with lifetime earnings (sqrt curve). */
+/**
+ * Prestige levels available right now. Lifetime earnings determine the
+ * total level reachable (floor(sqrt(lifetime / REQ))); anything at or
+ * below the current prestigeLevel has already been claimed, so it is
+ * subtracted — otherwise the same lifetime earnings could be
+ * prestiged over and over for unbounded levels.
+ */
 function getPendingPrestigeLevels() {
-  return Math.floor(Math.sqrt(state.lifetimeStardust / PRESTIGE_REQUIREMENT));
+  const total = Math.floor(Math.sqrt(state.lifetimeStardust / PRESTIGE_REQUIREMENT));
+  return Math.max(0, total - state.prestigeLevel);
 }
 
 /**
@@ -404,6 +411,8 @@ function doPrestige() {
   state.stardust = 0;
   state.totalClicks = 0;
   // lifetimeStardust is intentionally kept — it drives future prestige gains.
+  // Pending levels are computed relative to prestigeLevel, so already-claimed
+  // levels are not re-granted after this reset.
   state.upgrades.forEach((u) => { u.count = 0; });
 
   saveGame();

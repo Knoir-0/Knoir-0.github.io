@@ -31,6 +31,7 @@
   var timerId = null;
   var flagMode = false;
   var pressTimer = null; // long-press for touch flagging
+  var longPressFired = false; // suppresses the synthetic click after a long-press flag
 
   function neighbors(i) {
     var r = Math.floor(i / SIZE), c = i % SIZE;
@@ -193,6 +194,10 @@
         el.setAttribute('aria-label', 'Hidden cell ' + (idx + 1));
 
         el.addEventListener('click', function () {
+          // Swallow the synthetic click browsers fire after a touch that
+          // already triggered a long-press flag, otherwise the flag
+          // toggles twice and cancels itself out.
+          if (longPressFired) { longPressFired = false; return; }
           if (flagMode) toggleFlag(idx);
           else reveal(idx);
         });
@@ -204,8 +209,10 @@
 
         // Long-press to flag on touch devices
         el.addEventListener('touchstart', function () {
+          longPressFired = false;
           pressTimer = setTimeout(function () {
             pressTimer = null;
+            longPressFired = true;
             toggleFlag(idx);
           }, 500);
         }, { passive: true });
