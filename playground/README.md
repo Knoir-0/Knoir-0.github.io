@@ -13,6 +13,7 @@ Open `index.html` in any modern browser to see the **launcher**, which lists all
 - **Memory Match** — a neon pair-matching game. Flip cards, find all 8 pairs, and beat your best move count.
 - **Breakout** — a canvas brick breaker. Smash every brick across speeding-up levels without dropping the ball.
 - **Minesweeper** — the classic 9×9 / 10-mine field. Deduce safe squares from the numbers and flag the mines.
+- **Super Meadow** — a retro platformer across 9 themed levels. Run, jump, stomp goombas, chain mid-air stomps for escalating bonuses, and reach the flag before the timer runs out.
 
 ## Cosmic Clicker
 
@@ -41,6 +42,10 @@ Open `games/breakout/index.html` (or click its card on the launcher). Move the p
 ## Minesweeper
 
 Open `games/minesweeper/index.html` (or click its card on the launcher). 9×9 board with 10 mines — your first click is always safe. Left-click to reveal, right-click to flag (long-press or Flag Mode on touch). Clear every safe square to win; your best time is saved to localStorage.
+
+## Super Meadow
+
+Open `games/super-meadow/index.html` (or click its card on the launcher). A retro side-scrolling platformer with 9 themed levels. Move with arrow keys or A/D and jump with Up, W, or Space. Stomp goombas from above for 100 points — consecutive mid-air stomps without touching the ground score 2x, 4x, 8x, and so on, but spiky enemies can't be stomped. Grab coins, hit question blocks, dodge spikes and pits, and reach the flag pole to clear the level. You have 3 lives and 300 seconds per level, with bonus points for every second remaining. The high score is saved to localStorage.
 
 ## Features
 
@@ -106,10 +111,14 @@ playground/
     │   ├── index.html          # Game structure and layout
     │   ├── styles.css          # Neon theme, glowing canvas, overlay
     │   └── script.js           # Canvas game loop, paddle/ball/brick physics
-    └── minesweeper/
+    ├── minesweeper/
+    │   ├── index.html          # Game structure and layout
+    │   ├── styles.css          # Neon theme, cell states, number colors
+    │   └── script.js           # Mine placement, flood fill, flags, best time
+    └── super-meadow/
         ├── index.html          # Game structure and layout
-        ├── styles.css          # Neon theme, cell states, number colors
-        └── script.js           # Mine placement, flood fill, flags, best time
+        ├── styles.css          # Retro theme, HUD, overlay, touch controls
+        └── script.js           # Platformer physics, levels, enemies, stomp chains, high score
 ```
 
 ## Adding a New Game

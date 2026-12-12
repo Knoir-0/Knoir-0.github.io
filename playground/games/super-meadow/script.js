@@ -17,7 +17,7 @@ const GRAVITY = 2200;        // px/s^2
 const MOVE_SPEED = 260;      // px/s
 const ACCEL = 2400;
 const FRICTION = 1900;
-const JUMP_VEL = 760;        // px/s (jump height ~ 3.2 tiles)
+const JUMP_VEL = 760;        // px/s (jump height ~ 4 tiles)
 const MAX_FALL = 900;
 const STOMP_BOUNCE = 420;    // px/s bounce after stomping a goomba
 
@@ -26,7 +26,6 @@ const START_LIVES = 3;
 
 const COIN_SCORE = 50;
 const STOMP_SCORE = 100;
-const STOMP_CHAIN_SCORE = 200; // consecutive mid-air stomps score 2x, 4x, ...
 const FLAG_SCORE = 1000;
 const TIME_BONUS = 5;        // score per remaining second
 

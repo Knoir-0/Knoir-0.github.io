@@ -55,7 +55,8 @@ function maxOfAny(state) {
 function ownsAllTypes(state) {
   const owned = new Set();
   for (const u of upgradeList(state)) {
-    if (u && u.id && (u.count | 0) > 0) owned.add(u.id);
+    const c = (u && typeof u.count === 'number' && isFinite(u.count)) ? u.count : 0;
+    if (u && u.id && c > 0) owned.add(u.id);
   }
   return UPGRADE_IDS.every(id => owned.has(id));
 }
