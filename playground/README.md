@@ -10,7 +10,9 @@ Open `index.html` in any modern browser to see the **launcher**, which lists all
 - **Snake** — the classic arcade snake game. Eat food, grow long, and chase the high score.
 - **Neon Invaders** — a synthwave space shooter with a risk/reward combo-banking mechanic. Defend the grid, chain kills, and bank your multiplier before it decays.
 - **2048** — the classic sliding-tile puzzle. Merge matching numbers and reach the 2048 tile.
-- **2048** — the classic sliding-tile puzzle. Merge matching numbers and reach the 2048 tile.
+- **Memory Match** — a neon pair-matching game. Flip cards, find all 8 pairs, and beat your best move count.
+- **Breakout** — a canvas brick breaker. Smash every brick across speeding-up levels without dropping the ball.
+- **Minesweeper** — the classic 9×9 / 10-mine field. Deduce safe squares from the numbers and flag the mines.
 
 ## Cosmic Clicker
 
@@ -27,6 +29,18 @@ Open `games/neon-invaders/index.html` (or click its card on the launcher). Move 
 ## 2048
 
 Open `games/2048/index.html` (or click its card on the launcher). Slide tiles with arrow keys or WASD (or swipe on touch devices). Matching tiles merge and add to your score; a new tile spawns after every move. Reach the 2048 tile to win — then keep playing for a higher score. Press `N` for a new game. The high score is saved to localStorage.
+
+## Memory Match
+
+Open `games/memory-match/index.html` (or click its card on the launcher). Click or tap cards to flip them; find all 8 emoji pairs. Mismatched pairs flip back after a moment. The timer starts on your first flip, and your best (fewest) move count is saved to localStorage. Fully keyboard accessible.
+
+## Breakout
+
+Open `games/breakout/index.html` (or click its card on the launcher). Move the paddle with arrow keys, A/D, mouse, or touch. Launch the ball with Space or click. Clearing the brick wall advances to the next level with a faster ball. You have 3 lives; press `P` to pause. The high score is saved to localStorage.
+
+## Minesweeper
+
+Open `games/minesweeper/index.html` (or click its card on the launcher). 9×9 board with 10 mines — your first click is always safe. Left-click to reveal, right-click to flag (long-press or Flag Mode on touch). Clear every safe square to win; your best time is saved to localStorage.
 
 ## Features
 
@@ -80,10 +94,22 @@ playground/
     │   ├── index.html          # Game structure and layout
     │   ├── styles.css          # Synthwave theme, HUD, combo meter, touch controls
     │   └── script.js           # Game loop, swarm AI, combo banking, high score
-    └── 2048/
+    ├── 2048/
+    │   ├── index.html          # Game structure and layout
+    │   ├── styles.css          # Neon theme, tile colors, touch controls
+    │   └── script.js           # Grid logic, merging, swipe input, high score
+    ├── memory-match/
+    │   ├── index.html          # Game structure and layout
+    │   ├── styles.css          # Neon theme, 3D card flip, overlay
+    │   └── script.js           # Deck shuffle, pair matching, best score
+    ├── breakout/
+    │   ├── index.html          # Game structure and layout
+    │   ├── styles.css          # Neon theme, glowing canvas, overlay
+    │   └── script.js           # Canvas game loop, paddle/ball/brick physics
+    └── minesweeper/
         ├── index.html          # Game structure and layout
-        ├── styles.css          # Neon theme, tile colors, touch controls
-        └── script.js           # Grid logic, merging, swipe input, high score
+        ├── styles.css          # Neon theme, cell states, number colors
+        └── script.js           # Mine placement, flood fill, flags, best time
 ```
 
 ## Adding a New Game

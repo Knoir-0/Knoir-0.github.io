@@ -1,0 +1,265 @@
+/* ==========================================================================
+   Breakout — styles.css
+   Dark space / neon theme shared with the Playground Arcade.
+   ========================================================================== */
+
+:root {
+  --color-void:       #05060f;
+  --color-space:      #0b0e21;
+  --color-panel:      rgba(20, 26, 58, 0.72);
+  --color-panel-edge: rgba(120, 140, 255, 0.25);
+
+  --color-cyan:       #4de3ff;
+  --color-violet:     #9b6bff;
+  --color-star:       #ffd86b;
+
+  --color-text:       #e8ecff;
+  --color-text-dim:   #8a93c4;
+  --color-text-faint: #565f8f;
+
+  --glow-cyan: 0 0 12px rgba(77, 227, 255, 0.6);
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+
+  --speed-fast: 120ms;
+  --speed-med:  250ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.12), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
+  background-attachment: fixed;
+}
+
+/* --------------------------------------------------------------------------
+   Layout
+   -------------------------------------------------------------------------- */
+.arcade {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 1.6rem 1.2rem 2rem;
+}
+
+.arcade-nav {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.back-link {
+  color: var(--color-cyan);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  background: var(--color-panel);
+  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease, transform var(--speed-fast) ease;
+}
+
+.back-link:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.back-link:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+.arcade-header {
+  text-align: center;
+}
+
+.arcade-title {
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.arcade-title-accent {
+  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.arcade-tagline {
+  margin-top: 0.4rem;
+  color: var(--color-text-dim);
+  letter-spacing: 0.06em;
+  font-size: 0.95rem;
+}
+
+/* --------------------------------------------------------------------------
+   HUD pills
+   -------------------------------------------------------------------------- */
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+}
+
+.hud-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  background: var(--color-panel);
+}
+
+.hud-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.hud-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-cyan);
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.hud-pill--star .hud-value {
+  color: var(--color-star);
+}
+
+/* --------------------------------------------------------------------------
+   Board + glowing canvas
+   -------------------------------------------------------------------------- */
+.board-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+}
+
+#board {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-panel-edge);
+  background: linear-gradient(180deg, rgba(11, 14, 33, 0.95), rgba(5, 6, 15, 0.98));
+  box-shadow: 0 0 24px rgba(77, 227, 255, 0.12), inset 0 0 40px rgba(155, 107, 255, 0.06);
+  touch-action: none;
+}
+
+/* --------------------------------------------------------------------------
+   Overlay
+   -------------------------------------------------------------------------- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: rgba(5, 6, 15, 0.78);
+  backdrop-filter: blur(3px);
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay-panel {
+  width: min(88%, 400px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 2rem 1.6rem;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-panel-edge);
+  background: linear-gradient(135deg, rgba(30, 38, 82, 0.95), rgba(18, 23, 52, 0.95));
+}
+
+.overlay-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.overlay-text {
+  color: var(--color-text-dim);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.overlay-button {
+  margin-top: 0.4rem;
+  padding: 0.7rem 1.8rem;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform var(--speed-fast) ease, box-shadow var(--speed-med) ease;
+}
+
+.overlay-button:hover {
+  box-shadow: var(--glow-cyan);
+  transform: translateY(-2px);
+}
+
+.overlay-button:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Footer
+   -------------------------------------------------------------------------- */
+.arcade-footer {
+  margin-top: auto;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 560px) {
+  .arcade {
+    padding: 1rem 0.75rem 1.5rem;
+    gap: 1rem;
+  }
+}

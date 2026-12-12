@@ -1,0 +1,392 @@
+/* ==========================================================================
+   Minesweeper — styles.css
+   Dark space / neon theme shared with the Playground Arcade.
+   ========================================================================== */
+
+:root {
+  --color-void:        #05060f;
+  --color-space:       #0b0e21;
+  --color-nebula:      #141a3a;
+  --color-panel:       rgba(20, 26, 58, 0.72);
+  --color-panel-edge:  rgba(120, 140, 255, 0.25);
+
+  --color-star:        #ffd86b;
+  --color-cyan:        #4de3ff;
+  --color-violet:      #9b6bff;
+
+  --color-text:        #e8ecff;
+  --color-text-dim:    #8a93c4;
+  --color-text-faint:  #565f8f;
+
+  --glow-cyan:   0 0 12px rgba(77, 227, 255, 0.6);
+  --glow-violet: 0 0 14px rgba(155, 107, 255, 0.55);
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+
+  --speed-fast: 120ms;
+  --speed-med:  250ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  background-color: var(--color-void);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --------------------------------------------------------------------------
+   Layout + starfield
+   -------------------------------------------------------------------------- */
+.arcade {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem 1.5rem;
+  overflow: hidden;
+
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.12), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
+}
+
+.arcade::before {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 25px 35px,  #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 110px 90px, #cdd6ff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 200px 160px, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 300px 60px,  #ffe9b0 50%, transparent 51%),
+    radial-gradient(1px 1px at 380px 220px, #ffffff 50%, transparent 51%),
+    radial-gradient(2px 2px at 160px 280px, #b0e6ff 50%, transparent 51%);
+  background-size: 460px 460px;
+  opacity: 0.9;
+  animation: starDrift 180s linear infinite;
+}
+
+@keyframes starDrift {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(460px, 460px, 0); }
+}
+
+.arcade-nav,
+.arcade-header,
+.hud,
+.board-wrap,
+.arcade-footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Back link pill
+   -------------------------------------------------------------------------- */
+.arcade-nav {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.back-link {
+  color: var(--color-cyan);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  background: var(--color-panel);
+  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease, transform var(--speed-fast) ease;
+}
+
+.back-link:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.back-link:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+.arcade-header {
+  text-align: center;
+}
+
+.arcade-title {
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.arcade-title-accent {
+  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.arcade-tagline {
+  margin-top: 0.4rem;
+  color: var(--color-text-dim);
+  letter-spacing: 0.06em;
+  font-size: 0.95rem;
+}
+
+/* --------------------------------------------------------------------------
+   HUD
+   -------------------------------------------------------------------------- */
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.hud-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  background: var(--color-panel);
+}
+
+.hud-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.btn {
+  padding: 0.5rem 1.1rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease, transform var(--speed-fast) ease;
+}
+
+.btn:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn[aria-pressed="true"] {
+  border-color: var(--color-star);
+  color: var(--color-star);
+  box-shadow: 0 0 12px rgba(255, 216, 107, 0.4);
+}
+
+.btn-primary {
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  border: none;
+}
+
+.btn-primary:hover {
+  box-shadow: var(--glow-cyan);
+}
+
+/* --------------------------------------------------------------------------
+   Board
+   -------------------------------------------------------------------------- */
+.board-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  padding: 10px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-panel-edge);
+  background: var(--color-panel);
+}
+
+.cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: clamp(0.85rem, 3.4vw, 1.15rem);
+  font-weight: 800;
+  border-radius: 6px;
+  border: 1px solid var(--color-panel-edge);
+  background:
+    radial-gradient(circle at 50% 120%, rgba(155, 107, 255, 0.22), transparent 70%),
+    var(--color-nebula);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: border-color var(--speed-fast) ease, box-shadow var(--speed-fast) ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cell:hover:not(.revealed) {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 1px;
+}
+
+.cell.revealed {
+  background: rgba(11, 14, 33, 0.85);
+  border-color: rgba(120, 140, 255, 0.12);
+  cursor: default;
+}
+
+.cell.flagged {
+  border-color: var(--color-star);
+  color: var(--color-star);
+}
+
+.cell.mine {
+  background: rgba(60, 12, 24, 0.9);
+  border-color: rgba(255, 77, 96, 0.5);
+}
+
+.cell.mine-hit {
+  background: rgba(120, 16, 32, 0.95);
+  border-color: #ff4d60;
+  box-shadow: 0 0 14px rgba(255, 77, 96, 0.6);
+}
+
+/* Classic number colors, tuned for the dark theme */
+.cell.n1 { color: #6ab0ff; }
+.cell.n2 { color: #7ce760; }
+.cell.n3 { color: #ff6b6b; }
+.cell.n4 { color: #9b6bff; }
+.cell.n5 { color: #ffd86b; }
+.cell.n6 { color: #4de3ff; }
+.cell.n7 { color: #ff4dd8; }
+.cell.n8 { color: #e8ecff; }
+
+/* --------------------------------------------------------------------------
+   Overlay
+   -------------------------------------------------------------------------- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: rgba(5, 6, 15, 0.8);
+  backdrop-filter: blur(3px);
+  z-index: 5;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay-card {
+  width: min(88%, 340px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1.8rem 1.5rem;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-panel-edge);
+  background: linear-gradient(135deg, rgba(30, 38, 82, 0.95), rgba(18, 23, 52, 0.95));
+}
+
+.overlay-emoji {
+  font-size: 2.6rem;
+  filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.6));
+}
+
+.overlay-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.overlay-text {
+  color: var(--color-text-dim);
+  font-size: 0.95rem;
+}
+
+.overlay-best {
+  color: var(--color-star);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+/* --------------------------------------------------------------------------
+   Footer
+   -------------------------------------------------------------------------- */
+.arcade-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+  text-align: center;
+}
+
+.best-time {
+  color: var(--color-star);
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 480px) {
+  .arcade {
+    padding: 1.25rem 0.9rem;
+    gap: 1.1rem;
+  }
+
+  .board {
+    gap: 3px;
+    padding: 7px;
+  }
+}

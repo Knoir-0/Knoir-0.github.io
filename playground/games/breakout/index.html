@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Breakout — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back to Arcade</a>
+    </nav>
+
+    <header class="arcade-header">
+      <h1 class="arcade-title">BR<span class="arcade-title-accent">EAKOUT</span></h1>
+      <p class="arcade-tagline">Smash every brick. Don't drop the ball.</p>
+    </header>
+
+    <section class="hud" aria-label="Game status">
+      <div class="hud-pill">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Lives</span>
+        <span class="hud-value" id="lives">3</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Level</span>
+        <span class="hud-value" id="level">1</span>
+      </div>
+      <div class="hud-pill hud-pill--star">
+        <span class="hud-label">Best</span>
+        <span class="hud-value" id="high-score">0</span>
+      </div>
+    </section>
+
+    <div class="board-wrap">
+      <canvas id="board" width="720" height="540" aria-label="Breakout game board"></canvas>
+
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h2 class="overlay-title" id="overlay-title">Breakout</h2>
+          <p class="overlay-text" id="overlay-text">
+            Move with &larr; &rarr; or A / D, or your mouse. Launch with Space or click.
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="arcade-footer">
+      <p>P pauses &middot; Space launches &middot; Clear the wall to advance</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

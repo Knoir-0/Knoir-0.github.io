@@ -101,7 +101,7 @@ body {
    -------------------------------------------------------------------------- */
 .arcade-nav {
   width: 100%;
-  max-width: 900px;
+  max-width: 1100px;
   display: flex;
   justify-content: flex-start;
 }
@@ -160,11 +160,11 @@ body {
    -------------------------------------------------------------------------- */
 .game-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 360px));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 320px));
   justify-content: center;
   gap: 1.5rem;
   width: 100%;
-  max-width: 900px;
+  max-width: 1100px;
 }
 
 .game-card {
@@ -228,6 +228,24 @@ a.game-card:active {
 .game-card-art--tile2048 {
   background:
     radial-gradient(circle at 50% 120%, rgba(255, 216, 107, 0.32), transparent 70%),
+    var(--color-nebula);
+}
+
+.game-card-art--memory {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(155, 107, 255, 0.35), transparent 70%),
+    var(--color-nebula);
+}
+
+.game-card-art--breakout {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(255, 122, 89, 0.32), transparent 70%),
+    var(--color-nebula);
+}
+
+.game-card-art--mines {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(120, 255, 178, 0.28), transparent 70%),
     var(--color-nebula);
 }
 
