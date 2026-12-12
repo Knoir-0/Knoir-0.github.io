@@ -1,0 +1,132 @@
+// Headless regression smoke test for Gravity Well using Chromium via CDP.
+// Regression target: reset() crashed on `planets.length` inside tooCloseToPlanet
+// because makePlanet() ran before `planets` was assigned, so clicking Launch
+// did nothing and the render loop never started.
+// Usage: node smoke-gravity-well.js
+const { spawn } = require('child_process');
+const http = require('http');
+const path = require('path');
+
+const CHROME = '/Applications/Chromium.app/Contents/MacOS/Chromium';
+const PORT = 8792;
+const GAME_URL = `http://127.0.0.1:${PORT}/games/gravity-well/index.html`;
+
+function serve() {
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const p = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+      require('fs').readFile(p, (err, data) => {
+        if (err) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': mime[path.extname(p)] || 'text/plain' });
+        res.end(data);
+      });
+    }).listen(PORT, () => resolve(srv));
+  });
+}
+
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => {
+      let d = '';
+      res.on('data', (c) => (d += c));
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
+    }).on('error', reject);
+  });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const srv = await serve();
+  const chrome = spawn(CHROME, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--remote-debugging-port=9223', '--user-data-dir=/tmp/gw-smoke-profile',
+    '--window-size=1000,900', 'about:blank',
+  ], { stdio: 'ignore' });
+
+  try {
+    let targets = null;
+    for (let i = 0; i < 40; i++) {
+      await sleep(250);
+      try { targets = await getJson('http://127.0.0.1:9223/json'); break; } catch {}
+    }
+    if (!targets) throw new Error('CDP not reachable');
+    const page = targets.find((t) => t.type === 'page');
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    let id = 0;
+    const pending = new Map();
+    const errors = [];
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+      if (msg.method === 'Runtime.exceptionThrown') {
+        errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+      }
+      if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        errors.push(msg.params.args.map((a) => a.value).join(' '));
+      }
+    };
+    await new Promise((r) => (ws.onopen = r));
+    const send = (method, params = {}) =>
+      new Promise((resolve) => { const i = ++id; pending.set(i, resolve); ws.send(JSON.stringify({ id: i, method, params })); });
+    const evalJs = async (expr) => {
+      const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+      if (r.result?.exceptionDetails) errors.push(r.result.exceptionDetails.exception?.description || 'eval error');
+      return r.result?.result?.value;
+    };
+
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Page.navigate', { url: GAME_URL });
+    await sleep(1200);
+
+    const results = [];
+    const check = (name, ok, extra = '') => results.push({ name, ok, extra });
+
+    // 1. Boot without JS errors (regression: reset() crashed at load, killing the rAF loop)
+    check('page loads without JS errors', errors.length === 0, errors.join(' | '));
+    check('canvas present', await evalJs(`!!document.getElementById('gw-canvas')`));
+    check('start overlay visible at boot', await evalJs(`!document.getElementById('gw-start-overlay').classList.contains('gw-hidden')`));
+    check('canvas has been drawn to (render loop alive)', await evalJs(`(() => {
+      const c = document.getElementById('gw-canvas');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, Math.min(c.height, 10)).data;
+      for (let i = 0; i < d.length; i += 4) { if (d[i] !== 10 || d[i+1] !== 10 || d[i+2] !== 26) return true; }
+      return false;
+    })()`));
+
+    // 2. Launch button starts the game (the reported bug: clicking Launch did nothing)
+    await evalJs(`document.getElementById('gw-start-btn').click()`);
+    await sleep(300);
+    check('no JS errors when clicking Launch', errors.length === 0, errors.join(' | '));
+    check('start overlay hides after Launch', await evalJs(`document.getElementById('gw-start-overlay').classList.contains('gw-hidden')`));
+
+    // 3. Game is actually running: timer counts down
+    const t0 = await evalJs(`parseInt(document.getElementById('gw-timer').textContent, 10)`);
+    await sleep(1600);
+    const t1 = await evalJs(`parseInt(document.getElementById('gw-timer').textContent, 10)`);
+    check('timer counts down after launch', t0 === 60 && t1 < t0, `t0=${t0} t1=${t1}`);
+
+    // 4. Thrust input works without errors (hold pointer on canvas briefly)
+    await evalJs(`(() => {
+      const c = document.getElementById('gw-canvas');
+      const r = c.getBoundingClientRect();
+      c.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    })()`);
+    await sleep(400);
+    check('no runtime errors during play', errors.length === 0, errors.join(' | '));
+
+    let failed = 0;
+    for (const r of results) {
+      console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);
+      if (!r.ok) failed++;
+    }
+    console.log(failed === 0 ? 'GW SMOKE OK' : `GW SMOKE FAILED (${failed})`);
+    ws.close();
+  } finally {
+    chrome.kill();
+    srv.close();
+  }
+  process.exit(0);
+})().catch((e) => { console.error('GW SMOKE ERROR', e); process.exit(1); });

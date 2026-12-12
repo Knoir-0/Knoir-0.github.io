@@ -1,0 +1,213 @@
+/* Gravity Well — neon deep-space theme */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0a0a1a;
+  color: #e8e8ff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(0, 229, 255, 0.06), transparent 50%),
+    radial-gradient(ellipse at 80% 90%, rgba(255, 0, 200, 0.06), transparent 50%),
+    #0a0a1a;
+}
+
+.gw-wrap {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gw-nav { margin-bottom: 12px; }
+
+.back-link {
+  color: #7de8ff;
+  text-decoration: none;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  transition: color 0.15s ease;
+}
+.back-link:hover { color: #ff6ad5; }
+
+.gw-header { text-align: center; margin-bottom: 14px; }
+
+.gw-title {
+  margin: 0;
+  font-size: clamp(1.6rem, 5vw, 2.6rem);
+  letter-spacing: 0.28em;
+  font-weight: 800;
+  color: #eafcff;
+  text-shadow: 0 0 12px rgba(0, 229, 255, 0.8), 0 0 42px rgba(0, 229, 255, 0.35);
+}
+
+.gw-title-accent {
+  color: #ff6ad5;
+  text-shadow: 0 0 12px rgba(255, 0, 200, 0.8), 0 0 42px rgba(255, 0, 200, 0.35);
+}
+
+.gw-tagline {
+  margin: 6px 0 0;
+  color: #8b8bb8;
+  font-size: 0.9rem;
+}
+
+/* HUD */
+.gw-hud {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.gw-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 18px;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(10, 12, 34, 0.85);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.12) inset, 0 0 8px rgba(0, 229, 255, 0.15);
+}
+
+.gw-pill--best { border-color: rgba(255, 106, 213, 0.45); }
+
+.gw-pill-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: #8b8bb8;
+}
+
+.gw-pill-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #eafcff;
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: center;
+}
+
+#gw-timer.gw-timer-low {
+  color: #ff6ad5;
+  text-shadow: 0 0 8px rgba(255, 0, 200, 0.9);
+}
+
+/* Stage */
+.gw-stage {
+  position: relative;
+  width: 100%;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.12), 0 0 60px rgba(255, 0, 200, 0.07);
+}
+
+#gw-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 72vh;
+  background: #0a0a1a;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Overlays */
+.gw-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 6, 20, 0.72);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  z-index: 5;
+}
+
+.gw-hidden { display: none; }
+
+.gw-panel {
+  text-align: center;
+  padding: 28px 36px;
+  max-width: 420px;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  border-radius: 14px;
+  background: rgba(10, 10, 28, 0.9);
+  box-shadow: 0 0 30px rgba(0, 229, 255, 0.18), 0 0 80px rgba(255, 0, 200, 0.1);
+}
+
+.gw-panel-title {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #eafcff;
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.7);
+}
+
+.gw-panel-text {
+  margin: 0 0 18px;
+  color: #b9b9e0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.gw-panel-text strong { color: #ffd86b; }
+
+.gw-panel-sub {
+  margin: -8px 0 16px;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  color: #ffd86b;
+  text-shadow: 0 0 10px rgba(255, 216, 107, 0.6);
+}
+
+.gw-panel-hint {
+  margin: 12px 0 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  color: #66668c;
+  text-transform: uppercase;
+}
+
+.gw-btn {
+  padding: 10px 34px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #0a0a1a;
+  background: linear-gradient(135deg, #00e5ff, #6ec6ff);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.5);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.gw-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 0 26px rgba(0, 229, 255, 0.75);
+}
+
+.gw-btn:active { transform: translateY(1px) scale(0.98); }
+
+/* Footer */
+.gw-footer {
+  margin-top: 14px;
+  text-align: center;
+  color: #66668c;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}

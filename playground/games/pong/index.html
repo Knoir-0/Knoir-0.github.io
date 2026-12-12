@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neon Pong — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back</a>
+    </nav>
+    <header class="arcade-header">
+      <h1 class="arcade-title">Neon <span class="arcade-title-accent">Pong</span></h1>
+      <p class="arcade-tagline">First to 7 wins. Don't let the AI out-rally you.</p>
+    </header>
+    <section class="hud">
+      <div class="hud-pill"><span class="hud-label">YOU</span><span class="hud-value" id="score-player">0</span></div>
+      <div class="hud-pill"><span class="hud-label">AI</span><span class="hud-value" id="score-ai">0</span></div>
+      <div class="hud-pill"><span class="hud-label">RALLY</span><span class="hud-value" id="rally">0</span></div>
+    </section>
+    <div class="board-wrap">
+      <canvas id="board" width="720" height="540"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h2 class="overlay-title" id="overlay-title">Neon Pong</h2>
+          <p class="overlay-text" id="overlay-text">Move your paddle with the mouse, W/S keys, or touch. First to 7 points wins.</p>
+          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+        </div>
+      </div>
+    </div>
+    <footer class="arcade-footer">
+      <p>Neon Pong &middot; vanilla JS canvas</p>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>

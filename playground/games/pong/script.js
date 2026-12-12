@@ -1,0 +1,373 @@
+(function () {
+  const WIDTH = 720;
+  const HEIGHT = 540;
+  const PADDLE_W = 12;
+  const PADDLE_H = 90;
+  const PADDLE_X_LEFT = 20;
+  const PADDLE_X_RIGHT = 700;
+  const BALL_R = 6;
+  const BASE_SPEED = 5;
+  const SPEED_STEP = 0.25;
+  const MAX_SPEED = 11;
+  const WIN_SCORE = 7;
+  const SERVE_DELAY = 0.8; // seconds
+  const PLAYER_KEY_SPEED = 420; // px per second
+  const AI_BASE_SPEED = 4.5;
+  const DT_CLAMP = 0.05; // clamp delta time (seconds)
+
+  const board = document.getElementById('board');
+  const overlay = document.getElementById('overlay');
+  const overlayButton = document.getElementById('overlay-button');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlayText = document.getElementById('overlay-text');
+  const scorePlayerEl = document.getElementById('score-player');
+  const scoreAiEl = document.getElementById('score-ai');
+  const rallyEl = document.getElementById('rally');
+
+  if (!board || !overlay || !overlayButton) {
+    return;
+  }
+
+  const ctx = board.getContext('2d');
+  const pressedKeys = new Set();
+
+  const state = {
+    running: false,
+    gameOver: false,
+    playerY: HEIGHT / 2 - PADDLE_H / 2,
+    aiY: HEIGHT / 2 - PADDLE_H / 2,
+    aiError: 0,
+    ball: { x: WIDTH / 2, y: HEIGHT / 2, vx: 0, vy: 0, speed: BASE_SPEED },
+    serveTimer: 0,
+    serveDir: 1, // 1 = toward AI (right), -1 = toward player (left)
+    scorePlayer: 0,
+    scoreAi: 0,
+    rally: 0,
+    flash: 0, // flash timer after a point
+    flashSide: 0
+  };
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function resetBall() {
+    state.ball.x = WIDTH / 2;
+    state.ball.y = HEIGHT / 2;
+    state.ball.vx = 0;
+    state.ball.vy = 0;
+    state.ball.speed = BASE_SPEED;
+  }
+
+  function launchBall() {
+    const angle = (Math.random() * 0.6 - 0.3) * Math.PI; // spread of serve angles
+    state.ball.speed = BASE_SPEED;
+    state.ball.vx = Math.cos(angle) * state.ball.speed * state.serveDir;
+    state.ball.vy = Math.sin(angle) * state.ball.speed;
+  }
+
+  function updateHud() {
+    if (scorePlayerEl) scorePlayerEl.textContent = String(state.scorePlayer);
+    if (scoreAiEl) scoreAiEl.textContent = String(state.scoreAi);
+    if (rallyEl) rallyEl.textContent = String(state.rally);
+  }
+
+  function showOverlay(title, text, buttonLabel) {
+    if (overlayTitle) overlayTitle.textContent = title;
+    if (overlayText) overlayText.textContent = text;
+    overlayButton.textContent = buttonLabel;
+    overlay.classList.remove('hidden');
+  }
+
+  function startGame() {
+    state.running = true;
+    state.gameOver = false;
+    state.scorePlayer = 0;
+    state.scoreAi = 0;
+    state.rally = 0;
+    state.playerY = HEIGHT / 2 - PADDLE_H / 2;
+    state.aiY = HEIGHT / 2 - PADDLE_H / 2;
+    state.serveTimer = SERVE_DELAY;
+    state.serveDir = Math.random() < 0.5 ? 1 : -1;
+    state.flash = 0;
+    resetBall();
+    updateHud();
+    overlay.classList.add('hidden');
+  }
+
+  function endGame(playerWon) {
+    state.running = false;
+    state.gameOver = true;
+    showOverlay(
+      playerWon ? 'You Win!' : 'AI Wins!',
+      playerWon
+        ? 'You out-rallied the machine. Neon glory is yours.'
+        : 'The AI edged that one out. Run it back?',
+      'Play Again'
+    );
+  }
+
+  function scorePoint(side) {
+    if (side === 'player') {
+      state.scorePlayer += 1;
+      state.flashSide = 1;
+    } else {
+      state.scoreAi += 1;
+      state.flashSide = -1;
+    }
+    state.flash = 0.3;
+    state.rally = 0;
+    state.serveDir = side === 'player' ? 1 : -1; // serve toward the loser
+    state.serveTimer = SERVE_DELAY;
+    resetBall();
+    updateHud();
+    if (state.scorePlayer >= WIN_SCORE) endGame(true);
+    else if (state.scoreAi >= WIN_SCORE) endGame(false);
+  }
+
+  // --- Input ---
+  function movePaddleFromPointer(clientY) {
+    const rect = board.getBoundingClientRect();
+    if (rect.height === 0) return;
+    const y = (clientY - rect.top) * (HEIGHT / rect.height);
+    state.playerY = clamp(y - PADDLE_H / 2, 0, HEIGHT - PADDLE_H);
+  }
+
+  board.addEventListener('mousemove', function (e) {
+    if (state.running) movePaddleFromPointer(e.clientY);
+  });
+
+  board.addEventListener('touchmove', function (e) {
+    if (!state.running) return;
+    if (e.touches.length > 0) movePaddleFromPointer(e.touches[0].clientY);
+    e.preventDefault();
+  }, { passive: false });
+
+  board.addEventListener('touchstart', function (e) {
+    if (!state.running) return;
+    if (e.touches.length > 0) movePaddleFromPointer(e.touches[0].clientY);
+    e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('keydown', function (e) {
+    const key = e.key;
+    if (key === ' ' || key === 'Spacebar') {
+      if (!overlay.classList.contains('hidden')) {
+        startGame();
+        e.preventDefault();
+        return;
+      }
+    }
+    if (key === 'w' || key === 'W' || key === 's' || key === 'S' ||
+        key === 'ArrowUp' || key === 'ArrowDown') {
+      pressedKeys.add(key);
+      if (key === 'ArrowUp' || key === 'ArrowDown') e.preventDefault();
+    }
+  });
+
+  window.addEventListener('keyup', function (e) {
+    pressedKeys.delete(e.key);
+  });
+
+  overlayButton.addEventListener('click', function () {
+    startGame();
+  });
+
+  function handleKeyboard(dt) {
+    let dy = 0;
+    if (pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp')) dy -= 1;
+    if (pressedKeys.has('s') || pressedKeys.has('S') || pressedKeys.has('ArrowDown')) dy += 1;
+    if (dy !== 0) {
+      state.playerY = clamp(state.playerY + dy * PLAYER_KEY_SPEED * dt, 0, HEIGHT - PADDLE_H);
+    }
+  }
+
+  // --- AI ---
+  function updateAi(dt) {
+    const ramp = Math.min(state.rally * 0.06, 1.2);
+    const maxSpeed = AI_BASE_SPEED + ramp;
+    const scale = Math.min(1, dt * 60); // normalize per-frame-ish movement
+    const ball = state.ball;
+    let target;
+
+    if (ball.vx < 0) {
+      // ball moving away from AI: drift toward center
+      target = HEIGHT / 2 - PADDLE_H / 2;
+    } else {
+      target = ball.y - PADDLE_H / 2 + state.aiError;
+    }
+
+    const desired = clamp(target, 0, HEIGHT - PADDLE_H);
+    const delta = desired - state.aiY;
+    const step = Math.sign(delta) * Math.min(Math.abs(delta), maxSpeed * scale);
+    state.aiY = clamp(state.aiY + step, 0, HEIGHT - PADDLE_H);
+  }
+
+  // --- Physics ---
+  function paddleCollision(paddleX, isPlayerPaddle) {
+    const ball = state.ball;
+    const paddleY = isPlayerPaddle ? state.playerY : state.aiY;
+
+    if (ball.y + BALL_R < paddleY || ball.y - BALL_R > paddleY + PADDLE_H) return false;
+
+    if (isPlayerPaddle) {
+      if (ball.vx >= 0) return false;
+      if (ball.x - BALL_R > paddleX + PADDLE_W || ball.x < paddleX) return false;
+      ball.x = paddleX + PADDLE_W + BALL_R;
+    } else {
+      if (ball.vx <= 0) return false;
+      if (ball.x + BALL_R < paddleX || ball.x > paddleX + PADDLE_W) return false;
+      ball.x = paddleX - BALL_R;
+    }
+
+    // bounce angle from hit offset
+    const paddleCenter = paddleY + PADDLE_H / 2;
+    const offset = clamp((ball.y - paddleCenter) / (PADDLE_H / 2), -1, 1);
+    const maxAngle = Math.PI / 3.2; // ~56deg
+    const angle = offset * maxAngle;
+    ball.speed = Math.min(ball.speed + SPEED_STEP, MAX_SPEED);
+    const dir = isPlayerPaddle ? 1 : -1;
+    ball.vx = Math.cos(angle) * ball.speed * dir;
+    ball.vy = Math.sin(angle) * ball.speed;
+
+    state.rally += 1;
+    updateHud();
+
+    if (!isPlayerPaddle) {
+      // fresh error target for AI next intercept
+      state.aiError = (Math.random() * 2 - 1) * 26;
+    }
+    return true;
+  }
+
+  function updateBall(dt) {
+    const ball = state.ball;
+
+    if (state.serveTimer > 0) {
+      state.serveTimer -= dt;
+      if (state.serveTimer <= 0) launchBall();
+      return;
+    }
+
+    const frames = dt * 60;
+    ball.x += ball.vx * frames;
+    ball.y += ball.vy * frames;
+
+    if (ball.y - BALL_R <= 0) {
+      ball.y = BALL_R;
+      ball.vy = Math.abs(ball.vy);
+    } else if (ball.y + BALL_R >= HEIGHT) {
+      ball.y = HEIGHT - BALL_R;
+      ball.vy = -Math.abs(ball.vy);
+    }
+
+    paddleCollision(PADDLE_X_LEFT, true);
+    paddleCollision(PADDLE_X_RIGHT, false);
+
+    if (ball.x + BALL_R < 0) scorePoint('ai');
+    else if (ball.x - BALL_R > WIDTH) scorePoint('player');
+  }
+
+  // --- Rendering ---
+  function draw() {
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+    // background
+    ctx.fillStyle = '#0d1122';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // point flash
+    if (state.flash > 0) {
+      ctx.fillStyle = state.flashSide === 1
+        ? 'rgba(34, 211, 238, 0.10)'
+        : 'rgba(244, 114, 182, 0.10)';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
+    // big translucent score digits
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = '#e8ecff';
+    ctx.font = 'bold 120px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(String(state.scorePlayer), WIDTH * 0.25, 30);
+    ctx.fillText(String(state.scoreAi), WIDTH * 0.75, 30);
+    ctx.restore();
+
+    // dashed center line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(139, 147, 184, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 14]);
+    ctx.beginPath();
+    ctx.moveTo(WIDTH / 2, 0);
+    ctx.lineTo(WIDTH / 2, HEIGHT);
+    ctx.stroke();
+    ctx.restore();
+
+    // player paddle (glow cyan)
+    ctx.save();
+    ctx.shadowColor = '#22d3ee';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillRect(PADDLE_X_LEFT, state.playerY, PADDLE_W, PADDLE_H);
+    ctx.restore();
+
+    // AI paddle (glow pink)
+    ctx.save();
+    ctx.shadowColor = '#f472b6';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(PADDLE_X_RIGHT, state.aiY, PADDLE_W, PADDLE_H);
+    ctx.restore();
+
+    // ball
+    ctx.save();
+    ctx.shadowColor = '#e8ecff';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(state.ball.x, state.ball.y, BALL_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // serve countdown hint
+    if (state.running && state.serveTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(232, 236, 255, 0.6)';
+      ctx.font = '16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Get ready...', WIDTH / 2, HEIGHT - 24);
+      ctx.restore();
+    }
+  }
+
+  // --- Main loop ---
+  let lastTime = 0;
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    let dt = (timestamp - lastTime) / 1000;
+    lastTime = timestamp;
+    dt = clamp(dt, 0, DT_CLAMP);
+
+    if (state.running) {
+      handleKeyboard(dt);
+      updateBall(dt);
+      updateAi(dt);
+      if (state.flash > 0) state.flash -= dt;
+    }
+
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+
+  function init() {
+    updateHud();
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+
+  init();
+})();

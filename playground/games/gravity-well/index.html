@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gravity Well — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="gw-wrap">
+    <nav class="gw-nav">
+      <a class="back-link" href="../../index.html">&larr; Back to Arcade</a>
+    </nav>
+
+    <header class="gw-header">
+      <h1 class="gw-title">GRAVITY <span class="gw-title-accent">WELL</span></h1>
+      <p class="gw-tagline">Slingshot the void. Hoover the dust. Don't kiss the planets.</p>
+    </header>
+
+    <section class="gw-hud" aria-label="Game status">
+      <div class="gw-pill">
+        <span class="gw-pill-label">Stardust</span>
+        <span class="gw-pill-value" id="gw-score">0</span>
+      </div>
+      <div class="gw-pill">
+        <span class="gw-pill-label">Time</span>
+        <span class="gw-pill-value" id="gw-timer">60</span>
+      </div>
+      <div class="gw-pill gw-pill--best">
+        <span class="gw-pill-label">Best</span>
+        <span class="gw-pill-value" id="gw-best">0</span>
+      </div>
+    </section>
+
+    <div class="gw-stage" id="gw-stage">
+      <canvas id="gw-canvas" aria-label="Gravity Well game canvas"></canvas>
+
+      <div class="gw-overlay" id="gw-start-overlay">
+        <div class="gw-panel">
+          <h2 class="gw-panel-title">Gravity Well</h2>
+          <p class="gw-panel-text">
+            Hold mouse / touch to thrust toward your pointer — grab stardust
+            for 60 seconds and don't crash into a planet.
+          </p>
+          <button class="gw-btn" id="gw-start-btn" type="button">Launch</button>
+        </div>
+      </div>
+
+      <div class="gw-overlay gw-hidden" id="gw-over-overlay">
+        <div class="gw-panel">
+          <h2 class="gw-panel-title" id="gw-over-title">Game Over</h2>
+          <p class="gw-panel-text">
+            Stardust collected: <strong id="gw-final-score">0</strong><br>
+            Best: <strong id="gw-final-best">0</strong>
+          </p>
+          <p class="gw-panel-sub gw-hidden" id="gw-new-best">New personal best!</p>
+          <button class="gw-btn" id="gw-restart-btn" type="button">Fly Again</button>
+          <p class="gw-panel-hint">or press R</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="gw-footer">
+      <p>Hold to thrust &middot; release to glide &middot; R restarts &middot; pauses when you look away</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

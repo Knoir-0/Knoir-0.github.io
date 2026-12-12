@@ -249,6 +249,19 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--gravity {
+  background:
+    radial-gradient(circle at 30% 110%, rgba(96, 200, 255, 0.34), transparent 65%),
+    radial-gradient(circle at 75% 120%, rgba(255, 107, 240, 0.26), transparent 60%),
+    var(--color-nebula);
+}
+
+.game-card-art--pong {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(34, 211, 238, 0.32), transparent 70%),
+    var(--color-nebula);
+}
+
 .game-card-icon {
   font-size: 4rem;
   filter: drop-shadow(0 0 18px rgba(255, 216, 107, 0.7));
