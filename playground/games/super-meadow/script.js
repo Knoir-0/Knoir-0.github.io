@@ -406,6 +406,7 @@ function makeEnemy(type, px, py) {
     type,
     x: px, y: py, w: 28, h: 28,
     vx: type === 'goomba' ? -60 : -40,
+    speed: type === 'goomba' ? 60 : 40,
     vy: 0,
     alive: true,
     squish: 0,
@@ -609,7 +610,7 @@ function updateEnemies(dt) {
     e.vy = Math.min(e.vy + GRAVITY * dt, MAX_FALL);
     e.hitWall = 0;
     moveEntity(e, dt);
-    if (e.hitWall) e.vx = -e.vx; // turn around at walls
+    if (e.hitWall) e.vx = -e.hitWall * e.speed; // turn around at walls (resolveHorizontal zeroes vx, so flip by wall side)
     e.anim += dt * 6;
 
     // Fell off?
@@ -691,6 +692,7 @@ function gameOver() {
 
 function levelClear() {
   if (game.state !== STATE.PLAYING) return;
+  if (player.dead) return; // don't let a dying player skip a life via flag touch during the 0.7s death animation
   game.state = STATE.LEVEL_CLEAR;
   const bonus = Math.ceil(game.timeLeft) * TIME_BONUS;
   addScore(FLAG_SCORE + bonus);

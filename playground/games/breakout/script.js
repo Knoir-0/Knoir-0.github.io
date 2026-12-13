@@ -30,7 +30,7 @@
   var BRICK_TOP = 60;
   var BRICK_LEFT = (W - (COLS * BRICK_W + (COLS - 1) * BRICK_GAP)) / 2;
 
-  var state = 'menu'; // menu | playing | paused | over
+  var state = 'menu'; // menu | playing | paused | serving (between levels) | over
   var score = 0;
   var lives = 3;
   var level = 1;
@@ -124,6 +124,8 @@
     buildBricks();
     resetBall();
     updateHud();
+    saveHigh(); // don't lose a record-breaking score if the tab is closed mid-run
+    state = 'serving'; // wait on the overlay so the Launch button can't fall through to newGame()
     showOverlay('Level ' + level, 'Ball speed increased. Press Space or click to launch.', 'Launch');
   }
 
@@ -149,60 +151,70 @@
       return;
     }
 
-    ball.x += ball.dx * dt;
-    ball.y += ball.dy * dt;
+    // Substep ball movement so fast balls at high levels can't tunnel through
+    // the paddle or bricks; every substep runs the full collision pass.
+    var travel = Math.sqrt(ball.dx * ball.dx + ball.dy * ball.dy) * dt;
+    var steps = Math.max(1, Math.ceil(travel / ball.r));
+    var sdt = dt / steps;
+    for (var s = 0; s < steps; s++) {
+      ball.x += ball.dx * sdt;
+      ball.y += ball.dy * sdt;
 
-    // Walls
-    if (ball.x < ball.r) { ball.x = ball.r; ball.dx = Math.abs(ball.dx); }
-    if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.dx = -Math.abs(ball.dx); }
-    if (ball.y < ball.r) { ball.y = ball.r; ball.dy = Math.abs(ball.dy); }
+      // Walls
+      if (ball.x < ball.r) { ball.x = ball.r; ball.dx = Math.abs(ball.dx); }
+      if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.dx = -Math.abs(ball.dx); }
+      if (ball.y < ball.r) { ball.y = ball.r; ball.dy = Math.abs(ball.dy); }
 
-    // Paddle collision
-    if (
-      ball.dy > 0 &&
-      ball.y + ball.r >= paddle.y &&
-      ball.y + ball.r <= paddle.y + paddle.h + 10 &&
-      ball.x >= paddle.x - ball.r &&
-      ball.x <= paddle.x + paddle.w + ball.r
-    ) {
-      var hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2); // -1..1
-      var angle = -Math.PI / 2 + hit * (Math.PI / 3);
-      var sp = Math.sqrt(ball.dx * ball.dx + ball.dy * ball.dy);
-      ball.dx = Math.cos(angle) * sp;
-      ball.dy = Math.sin(angle) * sp;
-      ball.y = paddle.y - ball.r - 1;
-    }
-
-    // Bottom
-    if (ball.y > H + ball.r) {
-      loseLife();
-      return;
-    }
-
-    if (state !== 'playing') return; // life was lost — skip brick pass
-
-    // Bricks
-    for (var i = 0; i < bricks.length; i++) {
-      var b = bricks[i];
-      if (!b.alive) continue;
+      // Paddle collision
       if (
-        ball.x + ball.r > b.x && ball.x - ball.r < b.x + BRICK_W &&
-        ball.y + ball.r > b.y && ball.y - ball.r < b.y + BRICK_H
+        ball.dy > 0 &&
+        ball.y + ball.r >= paddle.y &&
+        ball.y + ball.r <= paddle.y + paddle.h + 10 &&
+        ball.x >= paddle.x - ball.r &&
+        ball.x <= paddle.x + paddle.w + ball.r
       ) {
-        b.alive = false;
-        score += b.points;
-        updateHud();
-
-        // Bounce off the closest side
-        var overlapX = Math.min(ball.x + ball.r - b.x, b.x + BRICK_W - (ball.x - ball.r));
-        var overlapY = Math.min(ball.y + ball.r - b.y, b.y + BRICK_H - (ball.y - ball.r));
-        if (overlapX < overlapY) ball.dx = -ball.dx;
-        else ball.dy = -ball.dy;
-
-        var remaining = bricks.some(function (br) { return br.alive; });
-        if (!remaining) nextLevel();
-        break;
+        var hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2); // -1..1
+        var angle = -Math.PI / 2 + hit * (Math.PI / 3);
+        var sp = Math.sqrt(ball.dx * ball.dx + ball.dy * ball.dy);
+        ball.dx = Math.cos(angle) * sp;
+        ball.dy = Math.sin(angle) * sp;
+        ball.y = paddle.y - ball.r - 1;
       }
+
+      // Bottom
+      if (ball.y > H + ball.r) {
+        loseLife();
+        return;
+      }
+
+      if (state !== 'playing') return; // life was lost — skip brick pass
+
+      // Bricks
+      var brokeBrick = false;
+      for (var i = 0; i < bricks.length; i++) {
+        var b = bricks[i];
+        if (!b.alive) continue;
+        if (
+          ball.x + ball.r > b.x && ball.x - ball.r < b.x + BRICK_W &&
+          ball.y + ball.r > b.y && ball.y - ball.r < b.y + BRICK_H
+        ) {
+          b.alive = false;
+          score += b.points;
+          updateHud();
+
+          // Bounce off the closest side
+          var overlapX = Math.min(ball.x + ball.r - b.x, b.x + BRICK_W - (ball.x - ball.r));
+          var overlapY = Math.min(ball.y + ball.r - b.y, b.y + BRICK_H - (ball.y - ball.r));
+          if (overlapX < overlapY) ball.dx = -ball.dx;
+          else ball.dy = -ball.dy;
+
+          var remaining = bricks.some(function (br) { return br.alive; });
+          if (!remaining) nextLevel();
+          brokeBrick = true;
+          break;
+        }
+      }
+      if (brokeBrick && ball.stuck) break; // level cleared — ball re-stuck for the next serve
     }
   }
 
@@ -243,7 +255,7 @@
   function loop(t) {
     var dt = Math.min((t - lastTime) / 1000, 0.033);
     lastTime = t;
-    if (state === 'playing') update(dt);
+    if (state === 'playing' || state === 'serving') update(dt);
     draw();
     requestAnimationFrame(loop);
   }
@@ -255,6 +267,10 @@
     keys[e.code] = true;
     if (e.code === 'Space') {
       e.preventDefault();
+      if (state === 'serving') {
+        state = 'playing';
+        hideOverlay();
+      }
       if (state === 'playing') launchBall();
     }
     if (e.code === 'KeyP') {
@@ -291,6 +307,13 @@
     if (state === 'paused') {
       state = 'playing';
       hideOverlay();
+      return;
+    }
+    if (state === 'serving') {
+      // Level-up overlay: resume the current run, don't wipe score/lives
+      state = 'playing';
+      hideOverlay();
+      launchBall();
       return;
     }
     newGame();
