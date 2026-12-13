@@ -149,8 +149,14 @@
     e.preventDefault();
   }, { passive: false });
 
+  function normalizeKey(e) {
+    // Single characters are lowercased so Shift/caps-lock can't desync
+    // keydown/keyup pairs (fixes the stuck-key bug).
+    return e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  }
+
   window.addEventListener('keydown', function (e) {
-    const key = e.key;
+    const key = normalizeKey(e);
     if (key === ' ' || key === 'Spacebar') {
       if (!overlay.classList.contains('hidden')) {
         startGame();
@@ -158,15 +164,19 @@
         return;
       }
     }
-    if (key === 'w' || key === 'W' || key === 's' || key === 'S' ||
-        key === 'ArrowUp' || key === 'ArrowDown') {
+    if (key === 'w' || key === 's' || key === 'ArrowUp' || key === 'ArrowDown') {
       pressedKeys.add(key);
       if (key === 'ArrowUp' || key === 'ArrowDown') e.preventDefault();
     }
   });
 
   window.addEventListener('keyup', function (e) {
-    pressedKeys.delete(e.key);
+    pressedKeys.delete(normalizeKey(e));
+  });
+
+  // Alt-tab / window switch while holding a key must not leave it stuck.
+  window.addEventListener('blur', function () {
+    pressedKeys.clear();
   });
 
   overlayButton.addEventListener('click', function () {
@@ -175,8 +185,8 @@
 
   function handleKeyboard(dt) {
     let dy = 0;
-    if (pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp')) dy -= 1;
-    if (pressedKeys.has('s') || pressedKeys.has('S') || pressedKeys.has('ArrowDown')) dy += 1;
+    if (pressedKeys.has('w') || pressedKeys.has('ArrowUp')) dy -= 1;
+    if (pressedKeys.has('s') || pressedKeys.has('ArrowDown')) dy += 1;
     if (dy !== 0) {
       state.playerY = clamp(state.playerY + dy * PLAYER_KEY_SPEED * dt, 0, HEIGHT - PADDLE_H);
     }
@@ -186,7 +196,6 @@
   function updateAi(dt) {
     const ramp = Math.min(state.rally * 0.06, 1.2);
     const maxSpeed = AI_BASE_SPEED + ramp;
-    const scale = Math.min(1, dt * 60); // normalize per-frame-ish movement
     const ball = state.ball;
     let target;
 
@@ -199,7 +208,9 @@
 
     const desired = clamp(target, 0, HEIGHT - PADDLE_H);
     const delta = desired - state.aiY;
-    const step = Math.sign(delta) * Math.min(Math.abs(delta), maxSpeed * scale);
+    // Scale by elapsed time so the AI moves at the same px/second on any
+    // refresh rate (no per-frame cap — that made it half-speed at 30fps).
+    const step = Math.sign(delta) * Math.min(Math.abs(delta), maxSpeed * dt * 60);
     state.aiY = clamp(state.aiY + step, 0, HEIGHT - PADDLE_H);
   }
 
@@ -249,23 +260,38 @@
       return;
     }
 
-    const frames = dt * 60;
-    ball.x += ball.vx * frames;
-    ball.y += ball.vy * frames;
+    // Substep integration so the ball can never tunnel through a paddle:
+    // each substep moves at most MAX_SUBSTEP px, well inside the paddle's
+    // collision window even at the clamped worst-case frame rate.
+    let remaining = dt * 60;
+    const MAX_SUBSTEP = 4; // px per substep (paddle window is 18px)
+    while (remaining > 0) {
+      const step = Math.min(remaining, MAX_SUBSTEP);
+      remaining -= step;
 
-    if (ball.y - BALL_R <= 0) {
-      ball.y = BALL_R;
-      ball.vy = Math.abs(ball.vy);
-    } else if (ball.y + BALL_R >= HEIGHT) {
-      ball.y = HEIGHT - BALL_R;
-      ball.vy = -Math.abs(ball.vy);
+      ball.x += ball.vx * step;
+      ball.y += ball.vy * step;
+
+      if (ball.y - BALL_R <= 0) {
+        ball.y = BALL_R;
+        ball.vy = Math.abs(ball.vy);
+      } else if (ball.y + BALL_R >= HEIGHT) {
+        ball.y = HEIGHT - BALL_R;
+        ball.vy = -Math.abs(ball.vy);
+      }
+
+      paddleCollision(PADDLE_X_LEFT, true);
+      paddleCollision(PADDLE_X_RIGHT, false);
+
+      if (ball.x + BALL_R < 0) {
+        scorePoint('ai');
+        return;
+      }
+      if (ball.x - BALL_R > WIDTH) {
+        scorePoint('player');
+        return;
+      }
     }
-
-    paddleCollision(PADDLE_X_LEFT, true);
-    paddleCollision(PADDLE_X_RIGHT, false);
-
-    if (ball.x + BALL_R < 0) scorePoint('ai');
-    else if (ball.x - BALL_R > WIDTH) scorePoint('player');
   }
 
   // --- Rendering ---
