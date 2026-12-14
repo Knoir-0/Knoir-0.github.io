@@ -54,7 +54,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2.5rem;
+  gap: 1.5rem;
   padding: 2rem 1.5rem 2rem;
   overflow: hidden;
 
@@ -90,10 +90,25 @@ body {
 
 .arcade-nav,
 .arcade-header,
+.arcade-toolbar,
 .game-grid,
+.grid-empty,
 .arcade-footer {
   position: relative;
   z-index: 1;
+}
+
+/* Screen-reader-only utility */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* --------------------------------------------------------------------------
@@ -158,11 +173,107 @@ body {
 /* --------------------------------------------------------------------------
    Game grid + cards
    -------------------------------------------------------------------------- */
+.arcade-toolbar {
+  width: 100%;
+  max-width: 1100px;
+  position: sticky;
+  top: 0.75rem;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-panel);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.toolbar-search {
+  flex: 1;
+  min-width: 150px;
+  padding: 0.45rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--color-text);
+  background: rgba(5, 6, 15, 0.55);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 8px;
+  outline: none;
+  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease;
+}
+
+.toolbar-search::placeholder {
+  color: var(--color-text-faint);
+}
+
+.toolbar-search:focus {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.toolbar-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.filter-chip {
+  padding: 0.3rem 0.75rem;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-dim);
+  background: transparent;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color var(--speed-fast) ease, border-color var(--speed-fast) ease,
+              background var(--speed-fast) ease, box-shadow var(--speed-fast) ease;
+}
+
+.chip-count {
+  opacity: 0.6;
+  font-weight: 600;
+  margin-left: 0.15rem;
+}
+
+.filter-chip:hover {
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+}
+
+.filter-chip.is-active {
+  color: var(--color-void);
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+}
+
+.filter-chip.is-active .chip-count {
+  opacity: 0.85;
+}
+
+.filter-chip:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+}
+
+.grid-empty {
+  width: 100%;
+  max-width: 1100px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--color-text-dim);
+  padding: 0.5rem 0;
+}
+
 .game-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 320px));
-  justify-content: center;
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 0.9rem;
   width: 100%;
   max-width: 1100px;
 }
@@ -183,19 +294,28 @@ body {
 }
 
 a.game-card:hover {
-  transform: translateY(-4px) scale(1.02);
+  transform: translateY(-3px);
   border-color: var(--color-cyan);
-  box-shadow: 0 8px 30px rgba(77, 227, 255, 0.2), var(--glow-cyan);
+  box-shadow: 0 6px 24px rgba(77, 227, 255, 0.18), var(--glow-cyan);
+}
+
+a.game-card:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
 }
 
 a.game-card:active {
-  transform: translateY(0) scale(0.99);
+  transform: translateY(0) scale(0.98);
+}
+
+.game-card[hidden] {
+  display: none;
 }
 
 .game-card-art {
   display: grid;
   place-items: center;
-  height: 150px;
+  height: 80px;
   background:
     radial-gradient(circle at 50% 120%, rgba(155, 107, 255, 0.25), transparent 70%),
     var(--color-nebula);
@@ -263,50 +383,61 @@ a.game-card:active {
 }
 
 .game-card-icon {
-  font-size: 4rem;
-  filter: drop-shadow(0 0 18px rgba(255, 216, 107, 0.7));
+  font-size: 2.4rem;
+  filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.7));
+}
+
+.game-card-play {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity var(--speed-fast) ease, transform var(--speed-fast) ease;
+}
+
+a.game-card:hover .game-card-play,
+a.game-card:focus-visible .game-card-play {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .game-card-body {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 1.25rem 1.4rem 1.4rem;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.65rem 0.85rem 0.8rem;
   flex: 1;
 }
 
 .game-card-title {
-  font-size: 1.25rem;
+  font-size: 0.95rem;
   font-weight: 700;
 }
 
+/* Description stays in the DOM for search matching; hidden visually in compact tiles. */
 .game-card-desc {
-  font-size: 0.88rem;
-  line-height: 1.5;
-  color: var(--color-text-dim);
-  flex: 1;
-}
-
-.game-card-cta {
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-cyan);
+  display: none;
 }
 
 .game-card-badge {
-  position: absolute;
-  top: 0.8rem;
-  right: 0.8rem;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 4px;
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-void);
-  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  color: var(--color-text-dim);
 }
 
 /* --- Coming soon placeholder --- */
@@ -337,10 +468,27 @@ a.game-card:active {
 @media (max-width: 640px) {
   .arcade {
     padding-top: 1.5rem;
-    gap: 2rem;
+    gap: 1.25rem;
   }
 
   .game-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+
+  /* A sticky bar eats too much vertical space on small screens */
+  .arcade-toolbar {
+    position: static;
+  }
+
+  .toolbar-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 0.15rem;
+    scrollbar-width: none;
+  }
+
+  .filter-chip {
+    flex: 0 0 auto;
   }
 }

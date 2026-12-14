@@ -18,170 +18,191 @@
       <p class="arcade-tagline">Pick a game and play. More coming soon.</p>
     </header>
 
+    <div class="arcade-toolbar">
+      <label class="visually-hidden" for="game-search">Search games</label>
+      <input
+        id="game-search"
+        class="toolbar-search"
+        type="search"
+        placeholder="Search games&hellip; (press / )"
+        autocomplete="off"
+      >
+      <div class="toolbar-chips" role="group" aria-label="Filter games by genre">
+        <button class="filter-chip is-active" type="button" data-genre="all" aria-pressed="true">All <span class="chip-count">10</span></button>
+        <button class="filter-chip" type="button" data-genre="Idle" aria-pressed="false">Idle <span class="chip-count">1</span></button>
+        <button class="filter-chip" type="button" data-genre="Arcade" aria-pressed="false">Arcade <span class="chip-count">2</span></button>
+        <button class="filter-chip" type="button" data-genre="Shooter" aria-pressed="false">Shooter <span class="chip-count">1</span></button>
+        <button class="filter-chip" type="button" data-genre="Platformer" aria-pressed="false">Platformer <span class="chip-count">1</span></button>
+        <button class="filter-chip" type="button" data-genre="Puzzle" aria-pressed="false">Puzzle <span class="chip-count">3</span></button>
+        <button class="filter-chip" type="button" data-genre="Physics" aria-pressed="false">Physics <span class="chip-count">1</span></button>
+        <button class="filter-chip" type="button" data-genre="Classic" aria-pressed="false">Classic <span class="chip-count">1</span></button>
+      </div>
+    </div>
+
     <main class="game-grid" aria-label="Available games">
       <!-- ===== Cosmic Clicker ===== -->
-      <a class="game-card" href="games/cosmic-clicker/index.html">
+      <a class="game-card" href="games/cosmic-clicker/index.html" data-genre="Idle">
         <div class="game-card-art game-card-art--cosmic" aria-hidden="true">
           <span class="game-card-icon">☀</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Cosmic Clicker</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Idle</span>
+          <p class="game-card-desc" aria-hidden="true">
             An idle clicker set in deep space. Click the star, harvest stardust,
             buy cosmic upgrades, and prestige for permanent multipliers.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Idle</span>
       </a>
 
       <!-- ===== Snake ===== -->
-      <a class="game-card" href="games/snake/index.html">
+      <a class="game-card" href="games/snake/index.html" data-genre="Arcade">
         <div class="game-card-art game-card-art--snake" aria-hidden="true">
           <span class="game-card-icon">🐍</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Snake</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Arcade</span>
+          <p class="game-card-desc" aria-hidden="true">
             The classic arcade snake. Eat the glowing food, grow longer,
             and chase the high score — without hitting the walls or yourself.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Arcade</span>
       </a>
 
       <!-- ===== Neon Invaders ===== -->
-      <a class="game-card" href="games/neon-invaders/index.html">
+      <a class="game-card" href="games/neon-invaders/index.html" data-genre="Shooter">
         <div class="game-card-art game-card-art--invaders" aria-hidden="true">
           <span class="game-card-icon">👾</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Neon Invaders</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Shooter</span>
+          <p class="game-card-desc" aria-hidden="true">
             A synthwave space shooter. Defend the grid against descending
             swarms, chain kills for combo multipliers, and bank your score
             before it decays.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Shooter</span>
       </a>
 
       <!-- ===== Super Meadow ===== -->
-      <a class="game-card" href="games/super-meadow/index.html">
+      <a class="game-card" href="games/super-meadow/index.html" data-genre="Platformer">
         <div class="game-card-art game-card-art--meadow" aria-hidden="true">
           <span class="game-card-icon">🌼</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Super Meadow</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Platformer</span>
+          <p class="game-card-desc" aria-hidden="true">
             A Mario-style side-scroller platformer. Stomp goombles, grab coins,
             and reach the flag across 9 handcrafted levels.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Platformer</span>
       </a>
 
       <!-- ===== 2048 ===== -->
-      <a class="game-card" href="games/2048/index.html">
+      <a class="game-card" href="games/2048/index.html" data-genre="Puzzle">
         <div class="game-card-art game-card-art--tile2048" aria-hidden="true">
           <span class="game-card-icon">🔢</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">2048</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Puzzle</span>
+          <p class="game-card-desc" aria-hidden="true">
             Slide the tiles, merge matching numbers, and climb toward the
             legendary 2048 tile. Simple rules, endless brainache.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Puzzle</span>
       </a>
 
       <!-- ===== Memory Match ===== -->
-      <a class="game-card" href="games/memory-match/index.html">
+      <a class="game-card" href="games/memory-match/index.html" data-genre="Puzzle">
         <div class="game-card-art game-card-art--memory" aria-hidden="true">
           <span class="game-card-icon">🃏</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Memory Match</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Puzzle</span>
+          <p class="game-card-desc" aria-hidden="true">
             Flip the cards, find all eight pairs, and beat your best time.
             A cozy neon memory challenge for sharp minds.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Puzzle</span>
       </a>
 
       <!-- ===== Breakout ===== -->
-      <a class="game-card" href="games/breakout/index.html">
+      <a class="game-card" href="games/breakout/index.html" data-genre="Arcade">
         <div class="game-card-art game-card-art--breakout" aria-hidden="true">
           <span class="game-card-icon">🧱</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Breakout</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Arcade</span>
+          <p class="game-card-desc" aria-hidden="true">
             Smash every brick with a bouncing ball. Keep the rally alive,
             clear the wall, and survive faster levels.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Arcade</span>
       </a>
 
       <!-- ===== Minesweeper ===== -->
-      <a class="game-card" href="games/minesweeper/index.html">
+      <a class="game-card" href="games/minesweeper/index.html" data-genre="Puzzle">
         <div class="game-card-art game-card-art--mines" aria-hidden="true">
           <span class="game-card-icon">💣</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Minesweeper</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Puzzle</span>
+          <p class="game-card-desc" aria-hidden="true">
             Clear the field without hitting a mine. Use the numbers to
             deduce safe squares and flag the danger.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Puzzle</span>
       </a>
 
       <!-- ===== Gravity Well ===== -->
-      <a class="game-card" href="games/gravity-well/index.html">
+      <a class="game-card" href="games/gravity-well/index.html" data-genre="Physics">
         <div class="game-card-art game-card-art--gravity" aria-hidden="true">
           <span class="game-card-icon">🪐</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Gravity Well</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Physics</span>
+          <p class="game-card-desc" aria-hidden="true">
             Pilot a tiny rocket through a gravitational slingshot. Hold to
             thrust, ride the pull of glowing planets, hoover up stardust, and
             don't kiss a world. 60 seconds on the clock.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Physics</span>
       </a>
 
       <!-- ===== Neon Pong ===== -->
-      <a class="game-card" href="games/pong/index.html">
+      <a class="game-card" href="games/pong/index.html" data-genre="Classic">
         <div class="game-card-art game-card-art--pong" aria-hidden="true">
           <span class="game-card-icon">🏓</span>
         </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
         <div class="game-card-body">
           <h2 class="game-card-title">Neon Pong</h2>
-          <p class="game-card-desc">
+          <span class="game-card-badge">Classic</span>
+          <p class="game-card-desc" aria-hidden="true">
             The classic rally, rewired for neon. Return the glowing ball with
             your paddle, angle your shots, and out-rally a crafty AI. First to 7.
           </p>
-          <span class="game-card-cta">Play &rarr;</span>
         </div>
-        <span class="game-card-badge">Classic</span>
       </a>
 
-      <!-- ===== Coming soon placeholder ===== -->
+      <!-- ===== Coming soon placeholder (always visible, not filterable) ===== -->
       <div class="game-card game-card--soon" aria-hidden="true">
         <div class="game-card-art">
           <span class="game-card-icon">?</span>
@@ -193,9 +214,13 @@
       </div>
     </main>
 
+    <p class="grid-empty" id="grid-empty" hidden>No games match — try another search.</p>
+
     <footer class="arcade-footer">
       <p>Playground Arcade &middot; vanilla HTML/CSS/JS</p>
     </footer>
   </div>
+
+  <script src="launcher.js"></script>
 </body>
 </html>
