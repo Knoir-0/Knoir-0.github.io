@@ -48,4 +48,60 @@
       search.focus();
     }
   });
+
+  // ===== Secret: Party Mode =====
+  // Enter the Konami code (↑↑↓↓←→←→ B A) and the tiles start dancing.
+  // Enter it again (or press Escape) to stop the party.
+  var KONAMI = [
+    'arrowup', 'arrowup', 'arrowdown', 'arrowdown',
+    'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a',
+  ];
+  var konamiPos = 0;
+  var partyTimer = null;
+  var footerNote = document.querySelector('.arcade-footer p');
+  var footerPlain = footerNote ? footerNote.textContent : '';
+
+  function showPartyToast() {
+    var toast = document.createElement('div');
+    toast.className = 'party-toast';
+    toast.setAttribute('role', 'status');
+    toast.textContent = '\u{1F579} PARTY MODE — the tiles are dancing!';
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.remove(); }, 2600);
+  }
+
+  function setParty(on) {
+    document.body.classList.toggle('party-mode', on);
+    if (footerNote) {
+      footerNote.textContent = on
+        ? 'You found it. The tiles were dancing all along.'
+        : footerPlain;
+    }
+    if (partyTimer) { clearTimeout(partyTimer); partyTimer = null; }
+    if (on) {
+      showPartyToast();
+      partyTimer = setTimeout(function () { setParty(false); }, 12000);
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (e.key === 'Escape' && document.body.classList.contains('party-mode')) {
+      setParty(false);
+      return;
+    }
+    var key = e.key.toLowerCase();
+    if (key === KONAMI[konamiPos]) {
+      konamiPos++;
+      if (konamiPos === KONAMI.length) {
+        konamiPos = 0;
+        setParty(!document.body.classList.contains('party-mode'));
+      }
+    } else {
+      konamiPos = key === KONAMI[0] ? 1 : 0;
+    }
+  });
+
+  console.info('%c\u{1F579} psst — try the Konami code on this page.', 'color:#4de3ff');
 })();

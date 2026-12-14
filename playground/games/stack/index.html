@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Stack — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back to Arcade</a>
+    </nav>
+
+    <header class="arcade-header">
+      <h1 class="arcade-title">Neon <span class="arcade-title-accent">Stack</span></h1>
+      <p class="arcade-tagline">Drop the block. Chase the sky. Don't clip the edge.</p>
+    </header>
+
+    <section class="hud" aria-label="Game status">
+      <div class="hud-pill">
+        <span class="hud-label">Height</span>
+        <span class="hud-value" id="height">0</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Combo</span>
+        <span class="hud-value" id="combo">&mdash;</span>
+      </div>
+      <div class="hud-pill hud-pill--star">
+        <span class="hud-label">Best</span>
+        <span class="hud-value" id="best">&mdash;</span>
+      </div>
+    </section>
+
+    <section class="board-wrap">
+      <div class="board-frame">
+        <canvas id="game" width="420" height="560" aria-label="Neon Stack game board" role="img"></canvas>
+        <div class="hint" id="hint">Tap, click, or press Space to drop</div>
+      </div>
+    </section>
+
+    <footer class="arcade-footer">
+      <p>Perfect drops restore your block&rsquo;s width &mdash; greed costs height</p>
+    </footer>
+  </main>
+
+  <div class="overlay hidden" id="overlay">
+    <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <div class="overlay-emoji" aria-hidden="true">&#127961;</div>
+      <h2 class="overlay-title" id="overlay-title">Tower Toppled</h2>
+      <p class="overlay-text" id="overlay-text"></p>
+      <p class="overlay-best" id="overlay-best"></p>
+      <button class="overlay-button" id="play-again" type="button">Play Again</button>
+    </div>
+  </div>
+</body>
+</html>

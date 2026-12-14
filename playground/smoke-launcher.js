@@ -83,10 +83,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 1. Boot
     check('page loads without JS errors', errors.length === 0, errors.join(' | '));
-    check('13 game cards rendered', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length`) === 13);
-    check('all 13 cards visible at boot', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 13);
+    check('14 game cards rendered', await evalJs(
+      `document.querySelectorAll('.game-card[data-genre]').length`) === 14);
+    check('all 14 cards visible at boot', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 14);
     check('all game links intact', await evalJs(
       `[...document.querySelectorAll('.game-card[data-genre]')].every(c => c.tagName === 'A' && /^games\\/.+\\/index\\.html$/.test(c.getAttribute('href')))`));
     check('empty state hidden at boot', await evalJs(`document.getElementById('grid-empty').hidden`));
@@ -133,8 +133,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('clearing search restores all 13 cards', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 13);
+    check('clearing search restores all 14 cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 14);
     check('empty state hidden again', await evalJs(`document.getElementById('grid-empty').hidden`));
 
     // 7. "/" shortcut focuses search
@@ -142,6 +142,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))`);
     await sleep(100);
     check('"/" focuses the search box', await evalJs(`document.activeElement === document.getElementById('game-search')`));
+
+    // 8. Konami code secret: Party Mode easter egg
+    const konami = `(() => { ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']
+      .forEach(k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))); })()`;
+    await evalJs(konami);
+    await sleep(100);
+    check('Konami code activates party mode', await evalJs(`document.body.classList.contains('party-mode')`));
+    check('party toast appears', await evalJs(`!!document.querySelector('.party-toast')`));
+    check('footer message swaps in party mode', await evalJs(
+      `document.querySelector('.arcade-footer p').textContent.includes('dancing')`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(100);
+    check('Escape exits party mode', await evalJs(`!document.body.classList.contains('party-mode')`));
+    check('footer message restored', await evalJs(
+      `document.querySelector('.arcade-footer p').textContent.includes('vanilla')`));
 
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 

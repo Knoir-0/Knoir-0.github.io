@@ -510,3 +510,67 @@ a.game-card:focus-visible .game-card-play {
     flex: 0 0 auto;
   }
 }
+
+/* ===== Secret: Party Mode (Konami code easter egg) ===== */
+body.party-mode .arcade {
+  animation: partyHue 8s linear infinite;
+}
+
+body.party-mode .game-grid > .game-card {
+  animation: partyWiggle 0.5s ease-in-out infinite alternate;
+}
+
+body.party-mode .game-grid > .game-card:nth-child(3n)   { animation-delay: 0.12s; }
+body.party-mode .game-grid > .game-card:nth-child(3n+1) { animation-delay: 0.24s; }
+
+body.party-mode .game-card-icon {
+  display: inline-block;
+  animation: partyBop 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes partyHue {
+  from { filter: hue-rotate(0deg); }
+  to   { filter: hue-rotate(360deg); }
+}
+
+@keyframes partyWiggle {
+  from { transform: rotate(-1.5deg) translateY(-2px); }
+  to   { transform: rotate(1.5deg) translateY(2px); }
+}
+
+@keyframes partyBop {
+  from { transform: translateY(-2px) scale(1); }
+  to   { transform: translateY(2px) scale(1.15); }
+}
+
+.party-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  color: var(--color-text);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  box-shadow: var(--glow-cyan);
+  backdrop-filter: blur(6px);
+  animation: toastPop var(--speed-med) var(--ease-out-back);
+}
+
+@keyframes toastPop {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px) scale(0.9); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.party-mode .arcade,
+  body.party-mode .game-grid > .game-card,
+  body.party-mode .game-card-icon,
+  .party-toast {
+    animation: none;
+  }
+}
