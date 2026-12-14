@@ -39,7 +39,7 @@ vm.createContext(sandbox);
 
 // Expose internals for testing
 const testSrc = src + `
-;globalThis.__test = { game, LEVELS, input, loadLevel, updatePlayer, updateEnemies, updateItems, tileAt, isSolid, startNewGame, levelClear, respawn, STATE, TILE, ROWS, get player() { return player; }, get enemies() { return enemies; } };
+;globalThis.__test = { game, LEVELS, input, loadLevel, updatePlayer, updateEnemies, updateItems, tileAt, isSolid, startNewGame, levelClear, respawn, hurtPlayer, STATE, TILE, ROWS, START_HEARTS, MAX_HEARTS, COMBO_WINDOW, COIN_SCORE, updatePlatforms, platformCollide, get player() { return player; }, get enemies() { return enemies; }, get pickups() { return pickups; }, get items() { return items; }, get platforms() { return platforms; } };
 `;
 vm.runInContext(testSrc, sandbox);
 const T = sandbox.__test;
@@ -78,7 +78,9 @@ T.input.right = true;
 let simTime = 0;
 let levelsCleared = 0;
 let deaths = 0;
-const trace = [];
+let prevLives = T.game.lives;
+let prevHearts = T.game.hearts;
+const deathLog = [];
 let stuckTicks = 0;
 let lastX = -1;
 let wallRetry = 0;
@@ -86,6 +88,7 @@ let wallRetryX = 0;
 let wallRetryY = 0;
 let bestX = 0;
 let noProgress = 0;
+let hopPlan = null;
 const dt = 1 / 60;
 while (simTime < 900 && T.game.state !== T.STATE.VICTORY && T.game.state !== T.STATE.GAME_OVER) {
   if (T.game.state === T.STATE.PLAYING) {
@@ -100,31 +103,115 @@ while (simTime < 900 && T.game.state !== T.STATE.VICTORY && T.game.state !== T.S
     const gapAhead =
       (!T.isSolid(T.tileAt(aheadX, groundY)) && !T.isSolid(T.tileAt(aheadX, groundY + 1))) ||
       (!T.isSolid(T.tileAt(aheadX + 1, groundY)) && !T.isSolid(T.tileAt(aheadX + 1, groundY + 1)));
-    // enemy gauntlet: hostile within ~3 tiles ahead at body height -> jump early
-    const enemyAhead = (T.enemies || []).some(
-      (e) => e.alive !== false && e.x > p.x && e.x - p.x < 96 && Math.abs(e.y - p.y) < 40
-    );
+    // spike-hazard lookahead: '^' tiles at feet row ahead are walk-into hazards
+    // (spike blocks sit flush with the ground, so gapAhead never fires for them)
+    let hazardAhead = false;
+    if (p.onGround) {
+      for (let c = aheadX; c <= aheadX + 2; c++) {
+        if (T.tileAt(c, footY) === '^' || T.tileAt(c, footY - 1) === '^') { hazardAhead = true; break; }
+      }
+    }
+    // enemy gauntlet: hostile within ~3 tiles ahead at body height -> jump early.
+    // Spikies are unstompable: only jump them from >=2 tiles away, otherwise walk past.
+    const enemyAhead = (T.enemies || []).some((e) => {
+      if (e.alive === false) return false;
+      const dx = e.x - p.x;
+      if (dx <= 0 || dx >= 96) return false;
+      if (Math.abs(e.y - p.y) >= 40) return false;
+      if (e.type === 'spiky' && dx < 64) return false; // too close to safely stomp
+      return true;
+    });
     // jump when the tile right in front (body height) is a wall
     const bodyY = Math.floor((p.y + p.h / 2) / T.TILE);
     const frontX = Math.floor((p.x + p.w + 2) / T.TILE);
     const blocked = T.isSolid(T.tileAt(frontX, bodyY));
     // jump when a wall stands on the ground right ahead (e.g. 1-tile step)
     const stepAhead = T.isSolid(T.tileAt(aheadX, footY - 1)) || T.isSolid(T.tileAt(aheadX, footY - 2));
-    if ((wallAhead || gapAhead || enemyAhead || blocked || stepAhead) && p.onGround) {
+    // tall wall a few tiles ahead (e.g. 3-tile pillar): jump early and plan a
+    // double jump so momentum carries the player over it (close-range single
+    // jumps can't clear it and the wall-slide assist alone can't either)
+    let tallAhead = false;
+    if (p.onGround) {
+      const bodyScan = Math.floor((p.y + p.h / 2) / T.TILE);
+      const baseCol = Math.floor((p.x + p.w + 2) / T.TILE);
+      for (let c = baseCol + 1; c <= baseCol + 3; c++) {
+        if (!T.isSolid(T.tileAt(c, bodyScan))) continue;
+        let h = 0;
+        let r = bodyScan;
+        while (T.isSolid(T.tileAt(c, r))) { h++; r--; }
+        if (h >= 3) { tallAhead = true; break; }
+      }
+    }
+    // --- hop plan state machine -------------------------------------------
+    // When a jump is initiated from the ground we hold jump until the apex so
+    // the variable-jump cut never nerfs it. If the obstacle ahead is taller
+    // than the feet row we spend the air jump to gain extra height, and keep
+    // holding to clear the ledge instead of slamming into its side.
+    if (hopPlan) {
+      const footRowNow = Math.floor((p.y + p.h) / T.TILE);
+      if (hopPlan.needDJ && p.airJumps > 0 && p.vy > -200) {
+        T.input.jumpPressed = true; // mid-air boost to clear tall ledges
+        hopPlan.needDJ = false;
+      }
+      if (p.onGround || p.vy >= 0) {
+        T.input.jump = false;
+        hopPlan = null;
+      } else {
+        T.input.jump = true; // hold for full height
+      }
+    } else if ((wallAhead || gapAhead || hazardAhead || enemyAhead || blocked || stepAhead || tallAhead) && p.onGround) {
       T.input.jumpPressed = true;
-      T.input.jump = true; // hold jump so the variable-jump cut doesn't nerf it
+      T.input.jump = true;
+      // how tall is the wall right ahead (contiguous solid tiles above feet)?
+      const wallColH = Math.floor((p.x + p.w + 2) / T.TILE);
+      let h = 0;
+      for (let ry = footY - 1; ry >= footY - 4; ry--) {
+        if (T.isSolid(T.tileAt(wallColH, ry))) h++; else break;
+      }
+      const needDJ = h > footY - 1 || tallAhead; // wall top above the feet row -> extra height
+      hopPlan = { needDJ };
     } else if (p.vy >= 0) {
       T.input.jump = false;
     }
     // wall-slide assist: pressed against a wall while falling -> hop up and
     // over it. Uses coyote time (refilled while touching ground) since
     // p.onGround is only true after a vertical resolve.
-    if (p.coyote > 0 && p.hitWall !== 0 && p.vy > -100) {
+    if (!hopPlan && p.coyote > 0 && p.hitWall !== 0 && p.vy > -100) {
       T.input.jumpPressed = true;
       T.input.jump = true;
+      hopPlan = { needDJ: false };
     }
-    // stuck against a wall with no way up: back up and retry with a running jump
-    if (p.hitWall !== 0 && Math.abs(p.vx) < 1 && p.onGround) {
+    // bottomless-pit check: no solid tile from below the feet to the last row
+    const centerCol = Math.floor((p.x + p.w / 2) / T.TILE);
+    let overGap = true;
+    for (let ry = footY + 1; ry < T.ROWS; ry++) {
+      if (T.isSolid(T.tileAt(centerCol, ry))) { overGap = false; break; }
+    }
+    // mid-air rescue: falling over a spike pit (or any gap with room to spare)
+    // with the air jump available -> boost toward the next platform
+    {
+      let fallingOverSpikes = false;
+      if (!p.onGround && p.vy > 0 && p.airJumps > 0) {
+        const cCol = Math.floor((p.x + p.w / 2) / T.TILE);
+        const checkRow = Math.min(T.ROWS - 1, Math.floor((p.y + p.h) / T.TILE) + 1);
+        for (let dc = -1; dc <= 2; dc++) {
+          if (T.tileAt(cCol + dc, checkRow) === '^') { fallingOverSpikes = true; break; }
+        }
+      }
+      if (!hopPlan && !p.onGround && p.airJumps > 0 && p.vy > 0 && (overGap || fallingOverSpikes)) {
+        T.input.jumpPressed = true;
+        T.input.jump = true;
+      }
+    }
+    // stuck against a wall with no way up: back up and retry with a running jump.
+    // Only for walls too tall to hop (>=4 solid tiles); low walls get bunny-hopped
+    // by the wall-slide assist above (otherwise retreat + re-approach loops forever).
+    const wallCol = Math.floor((p.x + p.w + 2) / T.TILE);
+    let wallH = 0;
+    for (let ry = footY - 1; ry >= footY - 4; ry--) {
+      if (T.isSolid(T.tileAt(wallCol, ry))) wallH++; else break;
+    }
+    if (p.hitWall !== 0 && Math.abs(p.vx) < 1 && p.onGround && wallH >= 4) {
       wallRetry = 45; // ticks of walking left before jumping again
       wallRetryX = p.x;
       wallRetryY = p.y;
@@ -153,12 +240,32 @@ while (simTime < 900 && T.game.state !== T.STATE.VICTORY && T.game.state !== T.S
       T.input.left = false;
       T.input.right = true;
     }
-    if (p.x > 560 && p.x < 760) trace.push(`S x=${p.x.toFixed(1)} y=${p.y.toFixed(1)} vx=${p.vx.toFixed(0)} vy=${p.vy.toFixed(0)} g=${p.onGround} hw=${p.hitWall} wr=${wallRetry} bX=${bestX.toFixed(0)} np=${noProgress} L=${T.input.left} R=${T.input.right} j=${T.input.jump} jp=${T.input.jumpPressed} gap=${gapAhead} en=${enemyAhead} cy=${(p.coyote ?? 0).toFixed(3)}`);
+    T.updatePlatforms(dt);
     T.updatePlayer(dt);
+    if (!T.player.dead) T.platformCollide(T.player, dt);
     T.updateEnemies(dt);
     T.updateItems(dt);
+    // death/hit instrumentation
+    const pAfter = T.player;
+    if (T.game.hearts < prevHearts) {
+      deathLog.push(`hit L${T.game.levelIndex + 1} x=${pAfter.x.toFixed(0)} y=${pAfter.y.toFixed(0)} hearts=${T.game.hearts}`);
+      prevHearts = T.game.hearts;
+    }
+    if (T.game.lives < prevLives) {
+      deathLog.push(`DEATH L${T.game.levelIndex + 1} x=${pAfter.x.toFixed(0)} y=${pAfter.y.toFixed(0)} (lives=${T.game.lives})`);
+      prevLives = T.game.lives;
+    }
     T.game.timeLeft -= dt;
     if (T.game.timeLeft <= 0) T.game.timeLeft = 300; // keep going
+    // Emulate frame()'s death-resolution timer (killPlayer only arms it)
+    if (T.game.deathTimer > 0) {
+      T.game.deathTimer -= dt;
+      if (T.game.deathTimer <= 0) {
+        T.game.deathTimer = 0;
+        if (T.game.lives <= 0) T.game.state = T.STATE.GAME_OVER;
+        else T.game.state = T.STATE.DEAD;
+      }
+    }
     if (T.game.state === T.STATE.LEVEL_CLEAR) {
       levelsCleared++;
       T.game.levelIndex += 1;
@@ -168,29 +275,45 @@ while (simTime < 900 && T.game.state !== T.STATE.VICTORY && T.game.state !== T.S
       bestX = 0;
       noProgress = 0;
       wallRetry = 0;
+      hopPlan = null;
     }
   } else if (T.game.state === T.STATE.DEAD) {
+    T.input.left = false;
+    T.input.right = false;
+    T.input.jump = false;
+    T.input.jumpPressed = false;
     T.respawn();
+    prevHearts = T.game.hearts; // respawn refills hearts
+    prevLives = T.game.lives;
+    wallRetry = 0;
+    noProgress = 0;
+    bestX = 0;
+    hopPlan = null;
+    T.input.right = true;
   }
   if (T.game.state === T.STATE.GAME_OVER) {
     // ran out of lives: restart and keep trying (tests level reachability, not skill)
-    if (deaths === 0) {
-      const p = T.player;
-      console.log('  (first game over at level', T.game.levelIndex + 1, 'x=', Math.round(p.x), 'y=', Math.round(p.y), 'dead=', p.dead, ')');
-      console.log(trace.slice(-25).join('\n'));
-    }
+    deaths++;
+    if (deaths > 3) { console.log('  (too many game overs, giving up)'); break; }
     T.startNewGame();
     T.input.right = true;
-    deaths++;
-    if (deaths > 40) { console.log('  (too many game overs, giving up)'); break; }
+    prevLives = T.game.lives;
+    prevHearts = T.game.hearts;
+    wallRetry = 0;
+    noProgress = 0;
+    bestX = 0;
+    hopPlan = null;
   }
   const px = Math.round((T.player.x) * 100);
   if (px === lastX) stuckTicks++; else { stuckTicks = 0; lastX = px; }
-  if (stuckTicks > 60 * 20) { console.log('  (stuck at level', T.game.levelIndex + 1, 'x=', px / 100, ')'); console.log(trace.slice(-15).join('\n')); break; }
+  if (stuckTicks > 60 * 20) { console.log('  (stuck at level', T.game.levelIndex + 1, 'x=', px / 100, ')'); break; }
   simTime += dt;
 }
 check('reached victory', T.game.state === T.STATE.VICTORY);
-if (T.game.state !== T.STATE.VICTORY) console.log(trace.slice(-20).join('\n'));
+if (T.game.state !== T.STATE.VICTORY) {
+  console.log('  death log:');
+  console.log(deathLog.slice(0, 40).join('\n'));
+}
 if (T.game.state !== T.STATE.VICTORY) {
   const p = T.player;
   console.log(`  (ended: state=${T.game.state} level=${T.game.levelIndex + 1} x=${p.x.toFixed(0)} y=${p.y.toFixed(0)} simTime=${simTime.toFixed(0)})`);
@@ -210,6 +333,73 @@ const flagTileX = (() => {
   return null;
 })();
 check('level 1 has flag', !!flagTileX);
+
+// 5. New mechanics unit checks
+console.log('New mechanics:');
+T.startNewGame();
+check('starts with 2 hearts', T.game.hearts === T.START_HEARTS);
+check('level 1 has a hopper', T.enemies.some((e) => e.type === 'hopper'));
+
+// double jump: airborne with airJumps left, a jump press gives an air boost
+{
+  const p = T.player;
+  p.onGround = false;
+  p.coyote = 0;
+  p.vy = 50;
+  p.airJumps = 1;
+  T.input.jumpPressed = true;
+  T.input.jump = true;
+  T.updatePlayer(1 / 60);
+  check('double jump boosts upward', p.vy < -400 && p.airJumps === 0);
+  T.input.jumpPressed = false;
+  T.input.jump = false;
+  // second press with no air jumps left does nothing
+  const vyBefore = p.vy;
+  T.input.jumpPressed = true;
+  T.updatePlayer(1 / 60);
+  check('no triple jump', p.airJumps === 0 && p.vy >= vyBefore - 100);
+  T.input.jumpPressed = false;
+  T.input.jump = false;
+}
+
+// heart buffer: a hit costs a heart but keeps the player alive
+{
+  const p = T.player;
+  p.dead = false;
+  p.invuln = 0;
+  const livesBefore = T.game.lives;
+  const heartsBefore = T.game.hearts;
+  T.hurtPlayer(1);
+  check('hit costs a heart, not a life', T.game.hearts === heartsBefore - 1 && T.game.lives === livesBefore && !p.dead);
+  check('hit grants invulnerability', p.invuln > 0);
+}
+
+// coin combo: chained coin pickups score more
+{
+  T.startNewGame();
+  const score0 = T.game.score;
+  const it = { x: T.player.x, y: T.player.y, taken: false, anim: 0 };
+  T.items.push(it);
+  T.updateItems(1 / 60);
+  const first = T.game.score - score0;
+  const it2 = { x: T.player.x, y: T.player.y, taken: false, anim: 0 };
+  T.items.push(it2);
+  T.updateItems(1 / 60);
+  const second = T.game.score - score0 - first;
+  check('combo doubles chained coins', first === T.COIN_SCORE && second === T.COIN_SCORE * 2);
+}
+
+// heart pickup restores a heart; life pickup adds a life
+{
+  T.startNewGame();
+  T.game.hearts = 1;
+  const livesBefore = T.game.lives;
+  T.pickups.push({ type: 'heart', x: T.player.x, y: T.player.y, taken: false, anim: 0 });
+  T.pickups.push({ type: 'life', x: T.player.x, y: T.player.y, taken: false, anim: 0 });
+  T.updateItems(1 / 60);
+  check('heart pickup restores a heart', T.game.hearts === 2);
+  check('mushroom pickup adds a life', T.game.lives === livesBefore + 1);
+}
 
 console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED' : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

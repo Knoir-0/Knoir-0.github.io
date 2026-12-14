@@ -241,6 +241,19 @@ body {
   filter: drop-shadow(0 0 6px rgba(255, 93, 143, 0.7));
 }
 
+/* Heart buffer (hits you can take) */
+.lives .heart {
+  color: #ff5d8f;
+  margin-left: 0.15rem;
+  filter: drop-shadow(0 0 6px rgba(255, 93, 143, 0.7));
+  transition: transform 0.15s ease;
+}
+
+.lives .heart--spent {
+  color: rgba(255, 255, 255, 0.35);
+  filter: none;
+}
+
 .timer-wrap {
   display: flex;
   align-items: baseline;
