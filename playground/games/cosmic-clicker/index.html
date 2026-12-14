@@ -7,6 +7,7 @@
   <title>Cosmic Clicker</title>
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
+  <script src="achievements.js" defer></script>
 </head>
 <body>
   <div class="game-container">
@@ -14,18 +15,23 @@
     <header class="game-topbar">
       <a class="back-link" href="../../index.html" aria-label="Back to game launcher">&larr; Arcade</a>
     </header>
+    <div class="topbar-actions">
+      <button id="save-now-button" class="topbar-button" type="button" aria-label="Save game now">&#128190; Save</button>
+      <button id="reset-button" class="topbar-button danger" type="button" aria-label="Erase all progress and start over">Reset</button>
+    </div>
 
     <!-- ===== Main Clicker Area ===== -->
     <main class="main-area">
       <div class="score-display" id="stardust-count">0</div>
       <div class="per-second" id="stardust-per-second">0 stardust / sec</div>
+      <div id="buff-bar" class="buff-bar" aria-live="polite"></div>
 
       <button id="star-button" class="clickable-star" type="button" aria-label="Click the star to earn stardust">
         <span class="star-core" aria-hidden="true">☀</span>
         <span class="star-glow" aria-hidden="true"></span>
       </button>
 
-      <p class="click-hint">Click the star to collect <strong>stardust</strong>!</p>
+      <p class="click-hint">Click the star — or press <strong>Space</strong> — to collect <strong>stardust</strong>. Catch the golden &#9733; for surprises!</p>
       <p id="click-feedback" class="click-feedback" aria-live="polite"></p>
     </main>
 
@@ -49,6 +55,15 @@
           <span class="stat-label">Prestige Level</span>
           <span class="stat-value" id="prestige-level">0</span>
         </div>
+        <div class="stat-row">
+          <span class="stat-label">Golden Stars Caught</span>
+          <span class="stat-value" id="golden-caught">0</span>
+        </div>
+      </section>
+
+      <section class="achievements-panel" aria-label="Achievements">
+        <h2>Achievements <span class="ach-count" id="ach-count">0/0</span></h2>
+        <div id="ach-grid" class="ach-grid"></div>
       </section>
 
       <section class="shop-panel" aria-label="Upgrade shop">

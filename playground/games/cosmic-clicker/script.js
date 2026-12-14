@@ -93,6 +93,7 @@ const state = {
   totalClicks: 0,
   lifetimeStardust: 0,            // never resets except on prestige
   prestigeLevel: 0,
+  goldenCaught: 0,                 // lifetime golden stars collected
   upgrades: UPGRADE_DEFS.map((def) => ({ id: def.id, count: 0 })),
   // Runtime-only trackers (not saved):
   _sessionStart: Date.now(),
@@ -115,6 +116,13 @@ const els = {
   prestigeButton:    $('prestige-button'),
   saveStatusText:    $('save-status-text'),
   shop:              $('shop'),
+  goldenCaught:      $('golden-caught'),
+  achGrid:           $('ach-grid'),
+  achCount:          $('ach-count'),
+  buffBar:           $('buff-bar'),
+  saveIndicator:     $('save-indicator'),
+  saveNowButton:     $('save-now-button'),
+  resetButton:       $('reset-button'),
 };
 
 /* --------------------------------------------------------------------------
@@ -156,9 +164,9 @@ function getBaseProduction() {
   return total;
 }
 
-/** Total passive stardust per second (with prestige multiplier). */
+/** Total passive stardust per second (with prestige multiplier + active buffs). */
 function getProduction() {
-  return getBaseProduction() * getPrestigeMultiplier();
+  return getBaseProduction() * getPrestigeMultiplier() * getBuffMultiplier();
 }
 
 /**
@@ -183,6 +191,233 @@ function formatNumber(n) {
   }
   // Below 1K: show integers as integers, small fractions with 1 decimal.
   return n < 10 && n % 1 !== 0 ? n.toFixed(1) : Math.floor(n).toString();
+}
+
+/** Human-readable per-unit effect of an upgrade, shown in the shop. */
+function getUpgradeRateLabel(def) {
+  if (def.baseProduction > 0) return `+${formatNumber(def.baseProduction)} ✦/s each`;
+  if (def.clickBonus > 0) return `+${def.clickBonus} ✦ per click`;
+  return '';
+}
+
+/* --------------------------------------------------------------------------
+    4.5 TEMPORARY PRODUCTION BUFFS (from golden stars)
+    -------------------------------------------------------------------------- */
+const buffs = []; // { mult, label, icon, until } — runtime only, never saved
+
+/** Product of all active buff multipliers (1 when none). */
+function getBuffMultiplier() {
+  const now = Date.now();
+  let mult = 1;
+  for (const b of buffs) {
+    if (b.until > now) mult *= b.mult;
+  }
+  return mult;
+}
+
+/** Prune expired buffs and render the buff bar. Called from the game tick. */
+function updateBuffBar() {
+  const now = Date.now();
+  for (let i = buffs.length - 1; i >= 0; i--) {
+    if (buffs[i].until <= now) buffs.splice(i, 1);
+  }
+  if (!els.buffBar) return;
+  const html = buffs
+    .map((b) => `<span class="buff-chip">${b.icon} ${b.label} — ${Math.ceil((b.until - now) / 1000)}s</span>`)
+    .join('');
+  if (els.buffBar.innerHTML !== html) els.buffBar.innerHTML = html;
+}
+
+/* --------------------------------------------------------------------------
+    4.6 GOLDEN STARS — random clickable bonus events
+    -------------------------------------------------------------------------- */
+const GOLDEN_FIRST_DELAY_MS = 25000;                 // first star of a session
+const GOLDEN_MIN_DELAY_MS = 40000;
+const GOLDEN_MAX_DELAY_MS = 90000;
+const GOLDEN_LIFETIME_MS = 10000;
+const FRENZY_DURATION_MS = 20000;
+const FRENZY_MULTIPLIER = 7;
+
+let goldenEl = null;
+let goldenSpawnTimer = null;
+let goldenDespawnTimer = null;
+
+function randRange(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+function scheduleGoldenStar(delay) {
+  clearTimeout(goldenSpawnTimer);
+  goldenSpawnTimer = setTimeout(
+    spawnGoldenStar,
+    delay !== undefined ? delay : randRange(GOLDEN_MIN_DELAY_MS, GOLDEN_MAX_DELAY_MS)
+  );
+}
+
+function spawnGoldenStar() {
+  despawnGoldenStar();
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'golden-star';
+  el.setAttribute('aria-label', 'Golden star — click for a bonus!');
+  el.textContent = '★';
+  // Keep clear of the right-hand sidebar on wide screens.
+  el.style.left = `${randRange(6, 72)}vw`;
+  el.style.top = `${randRange(12, 70)}vh`;
+  el.addEventListener('click', collectGoldenStar);
+  document.body.appendChild(el);
+  goldenEl = el;
+  goldenDespawnTimer = setTimeout(() => {
+    despawnGoldenStar();
+    scheduleGoldenStar(); // missed it — next one soon-ish
+  }, GOLDEN_LIFETIME_MS);
+}
+
+function despawnGoldenStar() {
+  clearTimeout(goldenDespawnTimer);
+  if (goldenEl) {
+    goldenEl.remove();
+    goldenEl = null;
+  }
+}
+
+function collectGoldenStar() {
+  if (!goldenEl) return;
+  const rect = goldenEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  despawnGoldenStar();
+
+  state.goldenCaught += 1;
+
+  if (Math.random() < 0.5) {
+    // Lucky: a big instant payout scaled by current economy.
+    const bonus = Math.max(100, getProduction() * 120 + getClickValue() * 25);
+    state.stardust += bonus;
+    state.lifetimeStardust += bonus;
+    spawnFloatingText(`+${formatNumber(bonus)} ★`, cx, cy);
+    toast(`🌟 Lucky star! +${formatNumber(bonus)} stardust`, 'bonus');
+  } else {
+    // Frenzy: temporary production multiplier.
+    buffs.push({
+      mult: FRENZY_MULTIPLIER,
+      label: `Frenzy ×${FRENZY_MULTIPLIER}`,
+      icon: '🔥',
+      until: Date.now() + FRENZY_DURATION_MS,
+    });
+    spawnFloatingText(`FRENZY ×${FRENZY_MULTIPLIER}!`, cx, cy);
+    toast(`🔥 Stardust Frenzy! Production ×${FRENZY_MULTIPLIER} for ${FRENZY_DURATION_MS / 1000}s`, 'bonus');
+  }
+
+  updateStats();
+  updateShopAffordability();
+  scheduleGoldenStar();
+}
+
+/* --------------------------------------------------------------------------
+    4.7 MODULE HOOKS — host API for optional feature modules
+    (e.g. achievements.js registers save/load/tick callbacks here)
+    -------------------------------------------------------------------------- */
+const saveHooks = [];
+const loadHooks = [];
+const tickHooks = [];
+
+/** Run every registered save hook and merge their payloads into one object. */
+function collectModuleSave() {
+  const out = {};
+  for (const fn of saveHooks) {
+    try {
+      Object.assign(out, fn() || {});
+    } catch (err) {
+      console.warn('Cosmic Clicker: module save hook failed.', err);
+    }
+  }
+  return out;
+}
+
+/** Show a transient toast notification (bottom-right stack). */
+function toast(text, kind) {
+  let stack = document.getElementById('cosmic-toast-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.id = 'cosmic-toast-stack';
+    stack.className = 'cosmic-toast-stack';
+    document.body.appendChild(stack);
+  }
+  const el = document.createElement('div');
+  el.className = 'cosmic-toast' + (kind ? ' cosmic-toast--' + kind : '');
+  el.setAttribute('role', 'status');
+  el.textContent = String(text);
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('hide');
+    setTimeout(() => el.remove(), 450);
+  }, 4000);
+}
+
+/** API consumed by achievements.js (and any future module). */
+window.CosmicAPI = {
+  state,
+  getProduction,
+  getClickValue,
+  getUpgradeCount,
+  formatNumber,
+  toast,
+  registerSave: (fn) => { if (typeof fn === 'function') saveHooks.push(fn); },
+  registerLoad: (fn) => { if (typeof fn === 'function') loadHooks.push(fn); },
+  onTick: (fn) => { if (typeof fn === 'function') tickHooks.push(fn); },
+};
+
+/* --------------------------------------------------------------------------
+    4.8 ACHIEVEMENTS PANEL (renders the module's defs; unlocks come from it)
+    -------------------------------------------------------------------------- */
+let achRenderedCount = -1;
+
+function renderAchievementsPanel() {
+  const mod = window.AchievementsModule;
+  if (!mod || !els.achGrid) return;
+  els.achGrid.innerHTML = '';
+  for (const def of mod.defs) {
+    const chip = document.createElement('div');
+    chip.className = 'ach-chip';
+    chip.dataset.ach = def.id;
+    chip.title = `${def.name} — ${def.description}`;
+    chip.setAttribute('role', 'img');
+    chip.setAttribute('aria-label', `${def.name}: ${def.description}`);
+    chip.textContent = def.icon;
+    els.achGrid.appendChild(chip);
+  }
+  achRenderedCount = -1;
+  updateAchievementsPanel();
+}
+
+/** Cheap per-tick refresh: only touches the DOM when the count changed. */
+function updateAchievementsPanel() {
+  const mod = window.AchievementsModule;
+  if (!mod || !els.achGrid) return;
+  const count = mod.count();
+  if (els.achCount) els.achCount.textContent = `${count}/${mod.total()}`;
+  if (count === achRenderedCount) return;
+  achRenderedCount = count;
+  els.achGrid.querySelectorAll('.ach-chip').forEach((chip) => {
+    chip.classList.toggle('unlocked', mod.isUnlocked(chip.dataset.ach));
+  });
+}
+
+/* --------------------------------------------------------------------------
+    4.9 KEYBOARD — Space clicks the star (accessibility)
+    -------------------------------------------------------------------------- */
+let lastKeyClickAt = 0;
+function handleKeyClick(event) {
+  if (event.code !== 'Space' && event.key !== ' ') return;
+  // Let natively-focusable controls keep their own Space activation.
+  const ae = document.activeElement;
+  if (ae && ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+  event.preventDefault();
+  const now = Date.now();
+  if (now - lastKeyClickAt < 60) return; // throttle key auto-repeat
+  lastKeyClickAt = now;
+  if (els.starButton) handleStarClick({ clientX: 0, clientY: 0 });
 }
 
 /* --------------------------------------------------------------------------
@@ -245,6 +480,13 @@ function handleStarClick(event) {
   pulseElement(els.starButton);
   updateStats();
   updateShopAffordability();
+
+  // Feature modules (achievements, buffs UI, …) get a say every tick.
+  for (const fn of tickHooks) {
+    try { fn(); } catch (err) { /* a broken module must not kill the loop */ }
+  }
+  updateBuffBar();
+  updateAchievementsPanel();
 }
 
 /* --------------------------------------------------------------------------
@@ -286,6 +528,7 @@ function updateShop() {
       `<span class="upgrade-info">` +
         `<span class="upgrade-name">${def.name}</span>` +
         `<span class="upgrade-desc">${def.description}</span>` +
+        `<span class="upgrade-rate">${getUpgradeRateLabel(def)}</span>` +
       `</span>` +
       `<span class="upgrade-cost">${formatNumber(cost)} ✦</span>` +
       `<span class="upgrade-owned">Owned: ${count}</span>`;
@@ -340,6 +583,7 @@ function updateStats() {
   if (els.totalClicks)       els.totalClicks.textContent = formatNumber(state.totalClicks);
   if (els.lifetimeStardust)  els.lifetimeStardust.textContent = formatNumber(state.lifetimeStardust);
   if (els.prestigeLevel)     els.prestigeLevel.textContent = state.prestigeLevel;
+  if (els.goldenCaught)      els.goldenCaught.textContent = formatNumber(state.goldenCaught);
 
   // Clicks per second: count clicks in the last 5 seconds.
   const now = Date.now();
@@ -430,17 +674,33 @@ function saveGame() {
       totalClicks: state.totalClicks,
       lifetimeStardust: state.lifetimeStardust,
       prestigeLevel: state.prestigeLevel,
+      goldenCaught: state.goldenCaught,
       upgrades: state.upgrades,
+      modules: collectModuleSave(),
       savedAt: Date.now(),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    flashSaveIndicator(true);
     setSaveStatus('Game saved ✓');
     return true;
   } catch (err) {
     console.warn('Cosmic Clicker: save failed.', err);
+    flashSaveIndicator(false);
     setSaveStatus('Save failed ✗');
     return false;
   }
+}
+
+/** Blink the save indicator dot through "saving" → "saved" (or off on failure). */
+function flashSaveIndicator(ok) {
+  const ind = els.saveIndicator;
+  if (!ind) return;
+  ind.classList.remove('saved');
+  ind.classList.add('saving');
+  setTimeout(() => {
+    ind.classList.remove('saving');
+    if (ok) ind.classList.add('saved');
+  }, 500);
 }
 
 function loadGame() {
@@ -453,6 +713,7 @@ function loadGame() {
     state.totalClicks     = Number(data.totalClicks) || 0;
     state.lifetimeStardust = Number(data.lifetimeStardust) || 0;
     state.prestigeLevel   = Number(data.prestigeLevel) || 0;
+    state.goldenCaught    = Math.max(0, Number(data.goldenCaught) || 0);
 
     // Merge saved upgrade counts onto the current definitions (version-safe).
     if (Array.isArray(data.upgrades)) {
@@ -460,6 +721,11 @@ function loadGame() {
         const entry = state.upgrades.find((u) => u.id === saved.id);
         if (entry) entry.count = Math.max(0, Number(saved.count) || 0);
       }
+    }
+
+    // Let feature modules restore their own state (old saves simply pass undefined).
+    for (const fn of loadHooks) {
+      try { fn(data.modules); } catch (err) { console.warn('Cosmic Clicker: module load hook failed.', err); }
     }
 
     // Offline progress: award production for time away (capped at 8 hours).
@@ -498,6 +764,12 @@ function gameTick() {
     state.stardust += earned;
     state.lifetimeStardust += earned;
   }
+  // Feature modules get a say every tick (achievements etc.).
+  for (const fn of tickHooks) {
+    try { fn(); } catch (err) { /* a broken module must not kill the loop */ }
+  }
+  updateBuffBar();
+  updateAchievementsPanel();
   updateStats();
   updateShopAffordability();
 }
@@ -520,6 +792,28 @@ function init() {
     els.prestigeButton.addEventListener('click', doPrestige);
   }
 
+  // Top-bar save / reset.
+  if (els.saveNowButton) {
+    els.saveNowButton.addEventListener('click', saveGame);
+  }
+  if (els.resetButton) {
+    els.resetButton.addEventListener('click', () => {
+      const ok = window.confirm('Erase ALL progress?\n\nStardust, upgrades, prestige AND achievements will be lost forever.');
+      if (!ok) return;
+      try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
+      location.reload();
+    });
+  }
+
+  // Keyboard: Space clicks the star.
+  document.addEventListener('keydown', handleKeyClick);
+
+  // Achievements panel (module script has already run — defer guarantees order).
+  renderAchievementsPanel();
+
+  // Golden stars: first one a little after startup, then every 40–90s.
+  scheduleGoldenStar(randRange(GOLDEN_FIRST_DELAY_MS, GOLDEN_FIRST_DELAY_MS * 2));
+
   // Game loop.
   setInterval(gameTick, TICK_INTERVAL_MS);
 
@@ -535,9 +829,12 @@ function init() {
   setSaveStatus('Ready');
 }
 
-// Start once the DOM is ready.
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
+// Start once the DOM is ready. Note: while deferred scripts execute,
+// document.readyState is already "interactive", so we must wait for
+// DOMContentLoaded (which fires AFTER all deferred scripts, including
+// achievements.js) rather than calling init() immediately.
+if (document.readyState === 'complete') {
   init();
+} else {
+  document.addEventListener('DOMContentLoaded', init);
 }

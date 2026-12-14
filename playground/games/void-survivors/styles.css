@@ -1,0 +1,430 @@
+/* ==========================================================================
+   Void Survivors — styles.css
+   Dark space / neon theme shared with the Playground Arcade.
+   ========================================================================== */
+
+:root {
+  --color-void:        #05060f;
+  --color-space:       #0b0e21;
+  --color-nebula:      #141a3a;
+  --color-panel:       rgba(20, 26, 58, 0.72);
+  --color-panel-edge:  rgba(120, 140, 255, 0.25);
+
+  --color-star:        #ffd86b;
+  --color-cyan:        #4de3ff;
+  --color-violet:      #9b6bff;
+  --color-pink:        #ff5d8f;
+  --color-mint:        #7cffb0;
+
+  --color-text:        #e8ecff;
+  --color-text-dim:    #8a93c4;
+  --color-text-faint:  #565f8f;
+
+  --glow-cyan:   0 0 12px rgba(77, 227, 255, 0.6);
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+
+  --speed-fast: 120ms;
+  --speed-med:  250ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  background-color: var(--color-void);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --------------------------------------------------------------------------
+   Layout + starfield
+   -------------------------------------------------------------------------- */
+.arcade {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 2rem 1.5rem;
+  overflow: hidden;
+
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.12), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
+}
+
+.arcade::before {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 25px 35px,  #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 110px 90px, #cdd6ff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 200px 160px, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 300px 60px,  #ffe9b0 50%, transparent 51%),
+    radial-gradient(1px 1px at 380px 220px, #ffffff 50%, transparent 51%);
+  background-size: 460px 460px;
+  opacity: 0.9;
+  animation: starDrift 180s linear infinite;
+}
+
+@keyframes starDrift {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(460px, 460px, 0); }
+}
+
+.arcade-nav,
+.arcade-header,
+.hud,
+.board-wrap,
+.arcade-footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Back link pill
+   -------------------------------------------------------------------------- */
+.arcade-nav {
+  width: 100%;
+  max-width: 780px;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.back-link {
+  color: var(--color-cyan);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  background: var(--color-panel);
+  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease, transform var(--speed-fast) ease;
+}
+
+.back-link:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.back-link:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+.arcade-header {
+  text-align: center;
+}
+
+.arcade-title {
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.arcade-title-accent {
+  background: linear-gradient(135deg, var(--color-violet), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.arcade-tagline {
+  margin-top: 0.4rem;
+  color: var(--color-text-dim);
+  letter-spacing: 0.06em;
+  font-size: 0.95rem;
+}
+
+/* --------------------------------------------------------------------------
+   HUD pills + bars
+   -------------------------------------------------------------------------- */
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  width: 100%;
+  max-width: 780px;
+}
+
+.hud-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  background: var(--color-panel);
+}
+
+.hud-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.hud-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-pill--star .hud-value {
+  color: var(--color-star);
+}
+
+.hud-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: 999px;
+  background: var(--color-panel);
+  min-width: 170px;
+}
+
+.bar-track {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(5, 6, 15, 0.7);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  transition: width 160ms ease;
+}
+
+.bar-fill--hp {
+  background: linear-gradient(90deg, var(--color-mint), #b8ffd9);
+  box-shadow: 0 0 8px rgba(124, 255, 176, 0.5);
+}
+
+.bar-fill--hp.is-low {
+  background: linear-gradient(90deg, var(--color-pink), #ffb3c8);
+  box-shadow: 0 0 8px rgba(255, 93, 143, 0.6);
+}
+
+.bar-fill--xp {
+  width: 0%;
+  background: linear-gradient(90deg, var(--color-cyan), #b8f4ff);
+  box-shadow: 0 0 8px rgba(77, 227, 255, 0.5);
+}
+
+.bar-text {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  min-width: 3.2em;
+  text-align: right;
+}
+
+/* --------------------------------------------------------------------------
+   Board frame + canvas
+   -------------------------------------------------------------------------- */
+.board-wrap {
+  width: 100%;
+  max-width: 780px;
+}
+
+.board-frame {
+  position: relative;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+  padding: 0.6rem;
+  box-shadow: inset 0 0 40px rgba(5, 6, 15, 0.6);
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4rem;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-panel-edge);
+  background: rgba(5, 6, 15, 0.65);
+  color: var(--color-text-dim);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity var(--speed-med) ease;
+}
+
+.hint.hidden {
+  opacity: 0;
+}
+
+.arcade-footer {
+  color: var(--color-text-faint);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   Overlays (level up + game over)
+   -------------------------------------------------------------------------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(5, 6, 15, 0.78);
+  backdrop-filter: blur(4px);
+  transition: opacity var(--speed-med) ease;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.overlay-card {
+  width: 100%;
+  max-width: 460px;
+  text-align: center;
+  padding: 2rem 1.8rem;
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, var(--color-nebula), var(--color-space));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), var(--glow-cyan);
+}
+
+.overlay-emoji {
+  font-size: 2.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.overlay-title {
+  font-size: 1.7rem;
+  font-weight: 800;
+  margin-bottom: 0.5rem;
+}
+
+.overlay-text {
+  color: var(--color-text-dim);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin-bottom: 0.8rem;
+}
+
+.overlay-best {
+  color: var(--color-star);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  margin-bottom: 1.2rem;
+}
+
+.overlay-button {
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-void);
+  background: linear-gradient(135deg, var(--color-cyan), var(--color-violet));
+  border: none;
+  border-radius: 999px;
+  padding: 0.7rem 1.8rem;
+  cursor: pointer;
+  transition: transform var(--speed-fast) ease, box-shadow var(--speed-med) ease;
+}
+
+.overlay-button:hover {
+  box-shadow: var(--glow-cyan);
+  transform: translateY(-1px);
+}
+
+.overlay-button:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Upgrade choices (level-up overlay)
+   -------------------------------------------------------------------------- */
+.upgrade-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.upgrade-btn {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--speed-fast) ease, box-shadow var(--speed-fast) ease, transform var(--speed-fast) ease;
+}
+
+.upgrade-btn:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+  transform: translateY(-1px);
+}
+
+.upgrade-btn:active {
+  transform: scale(0.98);
+}
+
+.upgrade-btn-name {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.upgrade-btn-desc {
+  font-size: 0.82rem;
+  color: var(--color-text-dim);
+}

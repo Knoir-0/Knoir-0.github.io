@@ -707,6 +707,234 @@ button {
 }
 
 /* --------------------------------------------------------------------------
+   14. Top Bar Actions (Save / Reset)
+   -------------------------------------------------------------------------- */
+.topbar-actions {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  z-index: 6;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.topbar-button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: color var(--speed-med) ease,
+              border-color var(--speed-med) ease,
+              transform var(--speed-fast) var(--ease-out-back);
+}
+
+.topbar-button:hover {
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+  transform: translateY(-1px);
+}
+
+.topbar-button.danger:hover {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+/* --------------------------------------------------------------------------
+   15. Buff Bar (temporary production multipliers)
+   -------------------------------------------------------------------------- */
+.buff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 1.7rem;
+}
+
+.buff-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-star-hot);
+  background: rgba(255, 179, 71, 0.14);
+  border: 1px solid rgba(255, 179, 71, 0.55);
+  box-shadow: 0 0 14px rgba(255, 179, 71, 0.25);
+  animation: buffGlow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes buffGlow {
+  from { box-shadow: 0 0 8px rgba(255, 179, 71, 0.2); }
+  to   { box-shadow: 0 0 18px rgba(255, 179, 71, 0.45); }
+}
+
+/* --------------------------------------------------------------------------
+   16. Golden Star (random bonus event)
+   -------------------------------------------------------------------------- */
+.golden-star {
+  position: fixed;
+  z-index: 60;
+  font-size: clamp(2.4rem, 4vw, 3.4rem);
+  line-height: 1;
+  color: var(--color-star);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-shadow: 0 0 12px rgba(255, 216, 107, 0.95),
+               0 0 32px rgba(255, 179, 71, 0.7),
+               0 0 70px rgba(255, 179, 71, 0.4);
+  animation: goldenPop 350ms var(--ease-out-back),
+             goldenTwinkle 900ms ease-in-out infinite alternate;
+  transition: transform var(--speed-fast) var(--ease-out-back);
+  will-change: transform;
+}
+
+.golden-star:hover {
+  transform: scale(1.25) rotate(8deg);
+}
+
+@keyframes goldenPop {
+  0%   { transform: scale(0) rotate(-90deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes goldenTwinkle {
+  from { filter: brightness(1); }
+  to   { filter: brightness(1.5); }
+}
+
+/* --------------------------------------------------------------------------
+   17. Achievements Panel
+   -------------------------------------------------------------------------- */
+.achievements-panel {
+  background: rgba(11, 14, 33, 0.6);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+}
+
+.achievements-panel h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--color-star);
+  margin-bottom: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.ach-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-dim);
+  letter-spacing: 0.05em;
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 0.4rem;
+}
+
+.ach-chip {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-size: 1.15rem;
+  border-radius: var(--radius-sm);
+  background: rgba(20, 26, 58, 0.6);
+  border: 1px solid rgba(120, 140, 255, 0.12);
+  filter: grayscale(1);
+  opacity: 0.3;
+  cursor: help;
+  transition: filter var(--speed-med) ease,
+              opacity var(--speed-med) ease,
+              transform var(--speed-fast) var(--ease-out-back),
+              border-color var(--speed-med) ease,
+              box-shadow var(--speed-med) ease;
+}
+
+.ach-chip.unlocked {
+  filter: none;
+  opacity: 1;
+  border-color: rgba(255, 216, 107, 0.5);
+  box-shadow: 0 0 10px rgba(255, 216, 107, 0.18);
+}
+
+.ach-chip.unlocked:hover {
+  transform: scale(1.12);
+}
+
+/* --------------------------------------------------------------------------
+   18. Toast Notifications
+   -------------------------------------------------------------------------- */
+.cosmic-toast-stack {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.cosmic-toast {
+  max-width: 320px;
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  animation: toastIn 300ms var(--ease-out-back);
+  transition: opacity 420ms ease, transform 420ms ease;
+}
+
+.cosmic-toast--achievement {
+  border-color: rgba(255, 216, 107, 0.6);
+  box-shadow: 0 0 18px rgba(255, 216, 107, 0.2), 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.cosmic-toast--bonus {
+  border-color: rgba(77, 227, 255, 0.6);
+  box-shadow: 0 0 18px rgba(77, 227, 255, 0.2), 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.cosmic-toast.hide {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+@keyframes toastIn {
+  0%   { opacity: 0; transform: translateX(32px) scale(0.9); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   19. Upgrade Rate Label (per-unit effect in the shop)
+   -------------------------------------------------------------------------- */
+.upgrade-card .upgrade-rate {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--color-cyan);
+  letter-spacing: 0.02em;
+}
+/* --------------------------------------------------------------------------
    13. Responsive
    -------------------------------------------------------------------------- */
 @media (max-width: 900px) {

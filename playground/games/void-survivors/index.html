@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Void Survivors — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back to Arcade</a>
+    </nav>
+
+    <header class="arcade-header">
+      <h1 class="arcade-title">Void <span class="arcade-title-accent">Survivors</span></h1>
+      <p class="arcade-tagline">The void sends waves. You send them back.</p>
+    </header>
+
+    <section class="hud" aria-label="Game status">
+      <div class="hud-pill">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Wave</span>
+        <span class="hud-value" id="wave">1</span>
+      </div>
+      <div class="hud-pill hud-pill--star">
+        <span class="hud-label">Best</span>
+        <span class="hud-value" id="best">&mdash;</span>
+      </div>
+      <div class="hud-bar">
+        <div class="bar-track" role="progressbar" aria-label="Health">
+          <div class="bar-fill bar-fill--hp" id="hp-fill"></div>
+        </div>
+        <span class="bar-text" id="hp-text">100%</span>
+      </div>
+      <div class="hud-bar">
+        <div class="bar-track" role="progressbar" aria-label="Experience">
+          <div class="bar-fill bar-fill--xp" id="xp-fill"></div>
+        </div>
+        <span class="bar-text" id="xp-text">Lv 1</span>
+      </div>
+    </section>
+
+    <section class="board-wrap">
+      <div class="board-frame">
+        <canvas id="game" width="720" height="540" aria-label="Void Survivors arena" role="img"></canvas>
+        <div class="hint" id="hint">WASD / arrows to move &middot; Space to dash</div>
+      </div>
+    </section>
+
+    <footer class="arcade-footer">
+      <p>Gems level you up &mdash; every level, pick an upgrade. Greed is survivable. Hesitation is not.</p>
+    </footer>
+  </main>
+
+  <!-- Level-up overlay -->
+  <div class="overlay hidden" id="levelup-overlay">
+    <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="levelup-sub">
+      <div class="overlay-emoji" aria-hidden="true">&#11088;</div>
+      <h2 class="overlay-title">Level Up</h2>
+      <p class="overlay-text" id="levelup-sub">Choose an upgrade</p>
+      <div class="upgrade-choices" id="upgrade-choices"></div>
+    </div>
+  </div>
+
+  <!-- Game-over overlay -->
+  <div class="overlay hidden" id="overlay">
+    <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <div class="overlay-emoji" aria-hidden="true">&#128128;</div>
+      <h2 class="overlay-title" id="overlay-title">Overrun</h2>
+      <p class="overlay-text" id="overlay-text"></p>
+      <p class="overlay-best" id="overlay-best"></p>
+      <button class="overlay-button" id="play-again" type="button">Play Again</button>
+    </div>
+  </div>
+</body>
+</html>
