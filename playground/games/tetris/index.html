@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neon Tetris — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back</a>
+    </nav>
+    <header class="arcade-header">
+      <h1 class="arcade-title">Neon <span class="arcade-title-accent">Tetris</span></h1>
+      <p class="arcade-tagline">Clear lines, climb levels, and never look up.</p>
+    </header>
+    <section class="hud">
+      <div class="hud-pill"><span class="hud-label">Score</span><span class="hud-value" id="score">0</span></div>
+      <div class="hud-pill"><span class="hud-label">Best</span><span class="hud-value" id="best">0</span></div>
+      <div class="hud-pill"><span class="hud-label">Lines</span><span class="hud-value" id="lines">0</span></div>
+      <div class="hud-pill"><span class="hud-label">Level</span><span class="hud-value" id="level">1</span></div>
+    </section>
+    <div class="board-wrap">
+      <canvas id="board" width="300" height="600"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h2 class="overlay-title" id="overlay-title">Neon Tetris</h2>
+          <p class="overlay-text" id="overlay-text">
+            Arrows move &middot; Up/X rotate &middot; Z rotate back &middot; Space hard drop &middot;
+            C hold &middot; P pause. Touch buttons below the board work too.
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+        </div>
+      </div>
+    </div>
+    <div class="touch-controls" aria-label="Touch controls">
+      <button class="touch-btn" type="button" data-act="left" aria-label="Move left">&#9664;</button>
+      <button class="touch-btn" type="button" data-act="right" aria-label="Move right">&#9654;</button>
+      <button class="touch-btn" type="button" data-act="rotate" aria-label="Rotate">&#10227;</button>
+      <button class="touch-btn" type="button" data-act="down" aria-label="Soft drop">&#9660;</button>
+      <button class="touch-btn" type="button" data-act="drop" aria-label="Hard drop">&#8681;</button>
+      <button class="touch-btn" type="button" data-act="hold" aria-label="Hold piece">&#9733;</button>
+    </div>
+    <footer class="arcade-footer">
+      <p>Neon Tetris &middot; vanilla JS canvas</p>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>

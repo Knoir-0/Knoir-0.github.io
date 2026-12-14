@@ -382,6 +382,24 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--tetris {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(167, 139, 250, 0.34), transparent 70%),
+    var(--color-nebula);
+}
+
+.game-card-art--flappy {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(251, 191, 36, 0.32), transparent 70%),
+    var(--color-nebula);
+}
+
+.game-card-art--simon {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(244, 114, 182, 0.32), transparent 70%),
+    var(--color-nebula);
+}
+
 .game-card-icon {
   font-size: 2.4rem;
   filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.7));
