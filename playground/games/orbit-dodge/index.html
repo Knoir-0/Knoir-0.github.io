@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orbit Dodge — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-page">
+    <nav class="top-bar">
+      <a class="back-link" href="../../index.html">← Back to hub</a>
+      <div class="hud-row">
+        <span class="hud-pill"><span class="hud-label">Score</span> <span class="hud-value" id="score-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Best</span> <span class="hud-value" id="best-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Time</span> <span class="hud-value" id="time-value">0.0s</span></span>
+      </div>
+    </nav>
+
+    <section class="board-wrap" id="board-wrap">
+      <canvas id="board" width="480" height="540" aria-label="Orbit Dodge board"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h1 class="overlay-title" id="overlay-title">Orbit Dodge</h1>
+          <p class="overlay-text" id="overlay-text">Loading…</p>
+          <button class="overlay-button" id="overlay-button" type="button">Start drifting</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer">Steer with WASD / arrows or hold the pointer · cyan wells tug you in, red repulsors shove you away · graze asteroids for combo bonus · walls wrap · one life, trust your thrusters.</p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

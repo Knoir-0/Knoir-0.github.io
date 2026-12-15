@@ -498,6 +498,14 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--orbit {
+  background:
+    radial-gradient(circle at 68% 30%, rgba(185, 168, 255, 0.32), transparent 45%),
+    radial-gradient(circle at 25% 65%, rgba(77, 227, 255, 0.26), transparent 45%),
+    radial-gradient(circle at 60% 85%, rgba(255, 107, 143, 0.18), transparent 40%),
+    var(--color-nebula);
+}
+
 .game-card-icon {
   font-size: 2.4rem;
   filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.7));
