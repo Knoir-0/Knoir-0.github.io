@@ -1,0 +1,133 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #0b0d18;
+  color: #edf2ff;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+.game-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 12px;
+  padding: 16px;
+}
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.back-link {
+  color: #9ca8d6;
+  text-decoration: none;
+  border: 1px solid #2c3454;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.hud-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hud-pill {
+  background: #151929;
+  border: 1px solid #2c3454;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.hud-label {
+  color: #9ca8d6;
+  margin-right: 4px;
+}
+
+.hud-value {
+  font-weight: 700;
+}
+
+.board-wrap {
+  position: relative;
+  border: 1px solid #2c3454;
+  border-radius: 12px;
+  overflow: hidden;
+  width: min(100%, 800px);
+  margin: 0 auto;
+  align-self: start;
+  background: radial-gradient(circle at 50% 35%, rgba(125, 255, 178, 0.07), transparent 60%);
+}
+
+#board {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.78);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay-panel {
+  width: min(100%, 460px);
+  background: #131a2e;
+  border: 1px solid #2d3a66;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.overlay-title {
+  margin: 0 0 8px;
+}
+
+.overlay-text {
+  margin: 0 0 14px;
+  color: #bdc7ea;
+}
+
+.overlay-button {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #7dffb2;
+  color: #032414;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.overlay-button:hover {
+  filter: brightness(1.06);
+}
+
+.footer {
+  margin: 0;
+  color: #9ca8d6;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .game-page {
+    padding: 12px;
+  }
+
+  .hud-pill {
+    font-size: 13px;
+  }
+}

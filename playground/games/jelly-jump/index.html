@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jelly Jump — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-page">
+    <nav class="top-bar">
+      <a class="back-link" href="../../index.html">← Back to hub</a>
+      <div class="hud-row">
+        <span class="hud-pill"><span class="hud-label">Score</span> <span class="hud-value" id="score-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Best</span> <span class="hud-value" id="best-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Height</span> <span class="hud-value" id="height-value">0m</span></span>
+      </div>
+    </nav>
+
+    <section class="board-wrap" id="board-wrap">
+      <canvas id="board" width="480" height="540" aria-label="Jelly Jump board"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h1 class="overlay-title" id="overlay-title">Jelly Jump</h1>
+          <p class="overlay-text" id="overlay-text">Loading…</p>
+          <button class="overlay-button" id="overlay-button" type="button">Start bouncing</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer">Steer with the pointer or ←/→ (A/D) · wrap around the walls · bounce on platforms to climb · springs launch you sky-high, jetpacks burn bright · crumble pads break, spikes sting · don't fall.</p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
