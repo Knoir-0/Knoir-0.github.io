@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rage Tap — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back</a>
+    </nav>
+    <header class="arcade-header">
+      <h1 class="arcade-title">Rage <span class="arcade-title-accent">Tap</span></h1>
+      <p class="arcade-tagline">Hit the red orb. It will not cooperate. It knows what you want.</p>
+    </header>
+    <section class="hud">
+      <div class="hud-pill"><span class="hud-label">Score</span><span class="hud-value" id="score">0</span></div>
+      <div class="hud-pill"><span class="hud-label">Streak</span><span class="hud-value" id="streak">x1</span></div>
+      <div class="hud-pill"><span class="hud-label">Time</span><span class="hud-value" id="time">45</span></div>
+      <div class="hud-pill"><span class="hud-label">Best</span><span class="hud-value" id="best">0</span></div>
+      <div class="hud-pill"><span class="hud-label">Orb</span><span class="hud-value taunt" id="taunt">ready?</span></div>
+    </section>
+    <div class="board-wrap">
+      <canvas id="board" width="480" height="360"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h2 class="overlay-title" id="overlay-title">Rage Tap</h2>
+          <p class="overlay-text" id="overlay-text">
+            Tap the red orb before time runs out. 45 seconds. The orb is fast,
+            it shrinks as you get good, it brings friends, and some of those
+            friends are fakes. Hitting a fake costs 3 points. Good luck.
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Try Me</button>
+        </div>
+      </div>
+    </div>
+    <footer class="arcade-footer">
+      <p>Rage Tap &middot; vanilla JS canvas &middot; frustration included</p>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>

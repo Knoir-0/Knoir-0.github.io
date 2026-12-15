@@ -444,6 +444,13 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--rage {
+  background:
+    radial-gradient(circle at 70% 30%, rgba(244, 63, 94, 0.38), transparent 55%),
+    radial-gradient(circle at 20% 80%, rgba(251, 191, 36, 0.22), transparent 55%),
+    var(--color-nebula);
+}
+
 .game-card-icon {
   font-size: 2.4rem;
   filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.7));
