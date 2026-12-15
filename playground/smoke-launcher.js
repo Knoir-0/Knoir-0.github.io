@@ -83,10 +83,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 1. Boot
     check('page loads without JS errors', errors.length === 0, errors.join(' | '));
-    check('15 game cards rendered', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length`) === 15);
-    check('all 15 cards visible at boot', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 15);
+    check('16 game cards rendered', await evalJs(
+      `document.querySelectorAll('.game-card[data-genre]').length`) === 16);
+    check('all 16 cards visible at boot', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 16);
     check('all game links intact', await evalJs(
       `[...document.querySelectorAll('.game-card[data-genre]')].every(c => c.tagName === 'A' && /^games\\/.+\\/index\\.html$/.test(c.getAttribute('href')))`));
     check('empty state hidden at boot', await evalJs(`document.getElementById('grid-empty').hidden`));
@@ -133,8 +133,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('clearing search restores all 15 cards', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 15);
+    check('clearing search restores all 16 cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 16);
     check('empty state hidden again', await evalJs(`document.getElementById('grid-empty').hidden`));
 
     // 7. "/" shortcut focuses search
@@ -157,6 +157,37 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('Escape exits party mode', await evalJs(`!document.body.classList.contains('party-mode')`));
     check('footer message restored', await evalJs(
       `document.querySelector('.arcade-footer p').textContent.includes('vanilla')`));
+
+    // 9. 🎲 Surprise Me button
+    check('surprise button exists', await evalJs(`!!document.getElementById('surprise-me')`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'zzzz'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    await evalJs(`document.getElementById('surprise-me').click()`);
+    check('surprise button does not navigate with zero visible cards',
+      await evalJs(`location.pathname.endsWith('/index.html') && !location.pathname.includes('games/')`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('pickRandom returns null for empty list', await evalJs(
+      `window.__launcher.pickRandom([]) === null`));
+    check('pickRandom returns a member for a real list', await evalJs(
+      `(() => { const picks = new Set();
+         for (let i = 0; i < 50; i++) picks.add(window.__launcher.pickRandom(
+           [...document.querySelectorAll('.game-card[data-genre]')]));
+         return picks.size > 1; })()`));
+    // Exercise the real click path with navigation stubbed via the test hook.
+    await evalJs(`(() => { window.__nav = null;
+      window.__launcher.navigate = function (href) { window.__nav = href; }; })()`);
+    await evalJs(`document.getElementById('surprise-me').click()`);
+    await sleep(400);
+    check('surprise click navigates to a random game href', await evalJs(
+      `(() => { const nav = window.__nav;
+         return !!nav && /^games\\/.+\\/index\\.html$/.test(nav); })()`));
+    await evalJs(`window.__launcher.navigate = null;`);
+    check('no errors during surprise flow', errors.length === 0, errors.join(' | '));
 
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 

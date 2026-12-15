@@ -214,6 +214,29 @@ body {
   box-shadow: var(--glow-cyan);
 }
 
+.surprise-btn {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-cyan);
+  background: transparent;
+  color: var(--color-cyan);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--speed-med) ease, box-shadow var(--speed-med) ease, background var(--speed-med) ease;
+}
+
+.surprise-btn:hover {
+  background: rgba(77, 227, 255, 0.12);
+  box-shadow: var(--glow-cyan);
+  transform: translateY(-1px);
+}
+
+.surprise-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
 .toolbar-chips {
   display: flex;
   flex-wrap: wrap;
@@ -404,6 +427,13 @@ a.game-card:active {
   background:
     radial-gradient(circle at 30% 110%, rgba(255, 93, 143, 0.3), transparent 60%),
     radial-gradient(circle at 75% 20%, rgba(77, 227, 255, 0.22), transparent 55%),
+    var(--color-nebula);
+}
+
+.game-card-art--moles {
+  background:
+    radial-gradient(circle at 20% 85%, rgba(77, 227, 255, 0.3), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(255, 216, 107, 0.26), transparent 55%),
     var(--color-nebula);
 }
 

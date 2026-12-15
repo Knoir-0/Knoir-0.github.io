@@ -27,10 +27,13 @@
         placeholder="Search games&hellip; (press / )"
         autocomplete="off"
       >
+      <button id="surprise-me" class="surprise-btn" type="button" title="Jump into a random game">
+        🎲 Surprise me
+      </button>
       <div class="toolbar-chips" role="group" aria-label="Filter games by genre">
-        <button class="filter-chip is-active" type="button" data-genre="all" aria-pressed="true">All <span class="chip-count">15</span></button>
+        <button class="filter-chip is-active" type="button" data-genre="all" aria-pressed="true">All <span class="chip-count">16</span></button>
         <button class="filter-chip" type="button" data-genre="Idle" aria-pressed="false">Idle <span class="chip-count">1</span></button>
-        <button class="filter-chip" type="button" data-genre="Arcade" aria-pressed="false">Arcade <span class="chip-count">4</span></button>
+        <button class="filter-chip" type="button" data-genre="Arcade" aria-pressed="false">Arcade <span class="chip-count">5</span></button>
         <button class="filter-chip" type="button" data-genre="Shooter" aria-pressed="false">Shooter <span class="chip-count">2</span></button>
         <button class="filter-chip" type="button" data-genre="Platformer" aria-pressed="false">Platformer <span class="chip-count">1</span></button>
         <button class="filter-chip" type="button" data-genre="Puzzle" aria-pressed="false">Puzzle <span class="chip-count">4</span></button>
@@ -279,6 +282,23 @@
           <p class="game-card-desc" aria-hidden="true">
             A top-down arena survival shooter. Outrun endless waves, dash through
             danger, hoover up gems, and draft level-up upgrades — how long do you last?
+          </p>
+        </div>
+      </a>
+
+      <!-- ===== Glow Moles ===== -->
+      <a class="game-card" href="games/glow-moles/index.html" data-genre="Arcade">
+        <div class="game-card-art game-card-art--moles" aria-hidden="true">
+          <span class="game-card-icon">🔨</span>
+        </div>
+        <span class="game-card-play" aria-hidden="true">Play &rarr;</span>
+        <div class="game-card-body">
+          <h2 class="game-card-title">Whack-a-Glow</h2>
+          <span class="game-card-badge">Arcade</span>
+          <p class="game-card-desc">
+            Neon moles pop out of the grid — bonk them with clicks or the 1&ndash;9 keys.
+            Chase golden moles, dodge bombs, and chain hits for a combo multiplier
+            before the 45-second timer runs out.
           </p>
         </div>
       </a>

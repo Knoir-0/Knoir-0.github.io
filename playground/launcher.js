@@ -49,6 +49,41 @@
     }
   });
 
+  // ===== 🎲 Surprise Me: pick a random game among the visible ones =====
+  function pickRandom(list) {
+    return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+  }
+
+  var surpriseBtn = document.getElementById('surprise-me');
+  if (surpriseBtn) {
+    surpriseBtn.addEventListener('click', function () {
+      var visible = cards.filter(function (c) { return !c.hidden; });
+      var pick = pickRandom(visible);
+      if (!pick) return;
+      var art = pick.querySelector('.game-card-art');
+      if (art && art.animate) {
+        // little dice-roll wiggle before we navigate
+        art.animate(
+          [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-8deg)' },
+           { transform: 'rotate(8deg)' }, { transform: 'rotate(0deg)' }],
+          { duration: 320, iterations: 1 }
+        );
+      }
+      setTimeout(function () {
+        var go = window.__launcher && window.__launcher.navigate
+          ? window.__launcher.navigate
+          : function (href) { window.location.href = href; };
+        go(pick.getAttribute('href'));
+      }, 180);
+    });
+  }
+
+  // Test hook (harmless in normal use).
+  window.__launcher = {
+    pickRandom: pickRandom,
+    navigate: null, // smoke tests may stub: navigate(href) { ... }
+  };
+
   // ===== Secret: Party Mode =====
   // Enter the Konami code (↑↑↓↓←→←→ B A) and the tiles start dancing.
   // Enter it again (or press Escape) to stop the party.

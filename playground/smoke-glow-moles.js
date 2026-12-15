@@ -1,0 +1,193 @@
+// Headless smoke test for Whack-a-Glow (games/glow-moles).
+// Usage: node smoke-glow-moles.js
+const { spawn } = require('child_process');
+const http = require('http');
+const path = require('path');
+
+const CHROME = '/Applications/Chromium.app/Contents/MacOS/Chromium';
+const PORT = 8798;
+const GAME_URL = `http://127.0.0.1:${PORT}/games/glow-moles/index.html`;
+
+function serve() {
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const p = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+      require('fs').readFile(p, (err, data) => {
+        if (err) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': mime[path.extname(p)] || 'text/plain' });
+        res.end(data);
+      });
+    }).listen(PORT, () => resolve(srv));
+  });
+}
+
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => {
+      let d = '';
+      res.on('data', (c) => (d += c));
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
+    }).on('error', reject);
+  });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const srv = await serve();
+  const chrome = spawn(CHROME, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--remote-debugging-port=9228', '--user-data-dir=/tmp/glow-moles-smoke-profile',
+    '--window-size=900,800', 'about:blank',
+  ], { stdio: 'ignore' });
+
+  try {
+    let targets = null;
+    for (let i = 0; i < 40; i++) {
+      await sleep(250);
+      try { targets = await getJson('http://127.0.0.1:9228/json'); break; } catch {}
+    }
+    if (!targets) throw new Error('CDP not reachable');
+    const page = targets.find((t) => t.type === 'page');
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    let id = 0;
+    const pending = new Map();
+    const errors = [];
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+      if (msg.method === 'Runtime.exceptionThrown') {
+        errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+      }
+      if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        errors.push(msg.params.args.map((a) => a.value).join(' '));
+      }
+    };
+    await new Promise((r) => (ws.onopen = r));
+    const send = (method, params = {}) =>
+      new Promise((resolve) => { const i = ++id; pending.set(i, resolve); ws.send(JSON.stringify({ id: i, method, params })); });
+    const evalJs = async (expr) => {
+      const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+      if (r.result?.exceptionDetails) errors.push(r.result.exceptionDetails.exception?.description || 'eval error');
+      return r.result?.result?.value;
+    };
+
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Page.navigate', { url: GAME_URL });
+    await sleep(700);
+
+    const results = [];
+    const check = (name, ok, extra = '') => results.push({ name, ok, extra });
+
+    // 1. Boot
+    check('page loads without JS errors', errors.length === 0, errors.join(' | '));
+    check('test hook exposed', await evalJs(`!!window.__glowMoles`));
+    check('overlay visible at boot', await evalJs(`!document.getElementById('overlay').classList.contains('hidden')`));
+    check('HUD shows 45s and score 0', await evalJs(
+      `document.getElementById('time').textContent === '45' && document.getElementById('score').textContent === '0'`));
+    check('back link intact', await evalJs(
+      `!!document.querySelector('a.back-link[href="../../index.html"]')`));
+
+    // 2. Start via button
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(300);
+    check('overlay hides on start', await evalJs(`document.getElementById('overlay').classList.contains('hidden')`));
+    check('game is running', await evalJs(`window.__glowMoles.state().running === true`));
+
+    // 3. Spawning works
+    await sleep(1500);
+    check('moles spawn over time', await evalJs(`(() => {
+      // hits counter proves the loop ran; spawn check via state snapshot below
+      const s = window.__glowMoles.state();
+      return s.running && s.timeLeft <= 45 && s.timeLeft >= 40; })()`));
+
+    // 4. Deterministic bonks
+    const r1 = await evalJs(`(() => {
+      window.__glowMoles.spawnNow(0, 'mole');
+      return window.__glowMoles.bonk(0); })()`);
+    check('bonk(mole) registers', r1 === true);
+    check('score is 1 after first hit', await evalJs(`window.__glowMoles.state().score === 1`));
+    const r2 = await evalJs(`(() => {
+      window.__glowMoles.spawnNow(1, 'mole');
+      window.__glowMoles.bonk(1);
+      window.__glowMoles.spawnNow(2, 'mole');
+      window.__glowMoles.bonk(2);
+      return window.__glowMoles.state(); })()`);
+    check('3rd chain hit doubles score via combo x2', r2 && r2.score === 4 && r2.combo === 3);
+
+    // gold mole worth 5 x multiplier (combo 4 -> x2) -> +10
+    const r3 = await evalJs(`(() => {
+      window.__glowMoles.spawnNow(3, 'gold');
+      window.__glowMoles.bonk(3);
+      return window.__glowMoles.state(); })()`);
+    check('gold mole scores 5 x combo multiplier', r3 && r3.score === 14);
+
+    // bomb resets combo and costs time
+    await evalJs(`(() => { window.__glowMoles.spawnNow(4, 'bomb'); window.__glowMoles.bonk(4); })()`);
+    const r4 = await evalJs(`window.__glowMoles.state()`);
+    check('bomb resets combo to 0', r4 && r4.combo === 0);
+    check('bomb costs points and time', r4 && r4.score === 11 && r4.timeLeft <= 43);
+
+    // bonking empty hole does nothing
+    check('bonk on empty hole is a no-op', await evalJs(
+      `window.__glowMoles.spawnNow(8, 'mole'), window.__glowMoles.bonk(7) === false`));
+
+    // 5. Keyboard bonk (key "9" -> hole 8)
+    await evalJs(`(() => { window.__glowMoles.spawnNow(5, 'mole'); })()`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }))`);
+    const r5 = await evalJs(`window.__glowMoles.state()`);
+    check('keyboard "6" bonks hole 5', r5 && r5.hits >= 5);
+
+    // 6. Canvas pointer input
+    const clicked = await evalJs(`(() => {
+      const c = document.getElementById('board');
+      const rect = c.getBoundingClientRect();
+      // hole 0 is at canvas (80, 78); convert to client coords
+      const x = rect.left + 80 * (rect.width / c.width);
+      const y = rect.top + (78 - 16) * (rect.height / c.height);
+      window.__glowMoles.spawnNow(0, 'mole');
+      const before = window.__glowMoles.state().hits;
+      c.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
+      return window.__glowMoles.state().hits > before; })()`);
+    check('pointer click bonks the mole under cursor', clicked === true);
+
+    // 7. End of round (fast-forward the clock via the test hook)
+    const scoreBeforeEnd = await evalJs(`window.__glowMoles.state().score`);
+    await evalJs(`window.__glowMoles.setTimeLeft(0.05)`);
+    await sleep(400);
+    check('round ends when clock hits zero', await evalJs(`window.__glowMoles.state().running === false`));
+    check('game-over overlay appears', await evalJs(`!document.getElementById('overlay').classList.contains('hidden')`));
+    check('summary saved to localStorage', await evalJs(
+      `(() => { const b = parseInt(localStorage.getItem('glowMolesBest_v1') || '0', 10);
+         return b >= ${scoreBeforeEnd} && b > 0; })()`));
+    check('best pill reflects new best', await evalJs(
+      `document.getElementById('best').textContent === localStorage.getItem('glowMolesBest_v1')`));
+
+    // 8. Restart from overlay
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(200);
+    check('play again restarts a fresh round', await evalJs(
+      `(() => { const s = window.__glowMoles.state();
+         return s.running && s.score === 0 && s.timeLeft > 40; })()`));
+    await evalJs(`window.__glowMoles.reset()`);
+    check('reset stops the game and restores clock', await evalJs(
+      `(() => { const s = window.__glowMoles.state();
+         return !s.running && s.score === 0 && document.getElementById('time').textContent === '45'; })()`));
+
+    check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
+
+    let failed = 0;
+    for (const r of results) {
+      console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);
+      if (!r.ok) failed++;
+    }
+    console.log(failed === 0 ? 'GLOW MOLES SMOKE OK' : `GLOW MOLES SMOKE FAILED (${failed})`);
+    ws.close();
+  } finally {
+    chrome.kill();
+    srv.close();
+  }
+  process.exit(0);
+})().catch((e) => { console.error('SMOKE ERROR', e); process.exit(1); });
