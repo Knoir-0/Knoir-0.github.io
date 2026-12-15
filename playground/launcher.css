@@ -437,6 +437,13 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--chaos {
+  background:
+    radial-gradient(circle at 25% 20%, rgba(232, 121, 249, 0.32), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(77, 227, 255, 0.24), transparent 55%),
+    var(--color-nebula);
+}
+
 .game-card-icon {
   font-size: 2.4rem;
   filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.7));
