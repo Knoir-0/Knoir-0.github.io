@@ -1,0 +1,749 @@
+// Volt Runner — a neon auto-runner platformer.
+// Auto-run right, jump + wall-slide + wall-jump, collect sparks to charge a dash,
+// dodge spikes/saws, and ride crumbling blocks and lifters. Score decays if you get slow.
+(function () {
+  'use strict';
+
+  // ----- Tunables -----
+  const W = 480, H = 540;
+  const SAVE_KEY = 'voltRunnerBest_v1';
+  const ACC = 1600;            // horizontal accel toward target speed
+  const FRICTION = 1200;       // decel when above target (e.g. after dash)
+  const MIN_SPEED = 120;       // never slower than this
+  const BASE_SPEED = 215;      // target speed at t=0
+  const MAX_SPEED = 335;       // target speed ceiling
+  const SPEED_RAMP = 1.6;      // px/s gained per second survived
+  const GRAVITY = 1500;
+  const MAX_FALL = 720;
+  const JUMP_V = -545;
+  const DJUMP_V = -500;        // dash-jump (air jump while dash armed)
+  const WALL_JUMP_X = 330;     // away from wall
+  const WALL_JUMP_Y = -500;
+  const WALL_SLIDE_MAX = 140;  // capped fall speed while wall-sliding
+  const COYOTE = 0.09;
+  const BUFFER = 0.12;
+  const PW = 22, PH = 26;      // player size
+  const DASH_SPEED = 560, DASH_TIME = 0.2;
+  const SPARKS_PER_DASH = 5;
+  const SPAWN_AHEAD = 900;     // generate terrain this far right of camera
+  const CAM_LINE = 190;        // player screen-x anchor
+  const DEATH_Y = H + 80;      // fall death (world y, camera-space world)
+  const GRACE = 1.0;           // spawn shield / invulnerability after start
+
+  // ----- DOM -----
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlayText = document.getElementById('overlay-text');
+  const overlayButton = document.getElementById('overlay-button');
+  const scoreEl = document.getElementById('score-value');
+  const bestEl = document.getElementById('best-value');
+  const distEl = document.getElementById('dist-value');
+
+  // ----- State -----
+  const S = {
+    phase: 'boot',        // boot | ready | playing | over
+    time: 0,
+    camX: 0,
+    startX: 90,
+    score: 0,
+    best: 0,
+    sparks: 0,            // 0..SPARKS_PER_DASH
+    dashArmed: false,
+    shake: 0,
+    deathReason: '',
+  };
+
+  const P = {
+    x: 90, y: 0, vx: 0, vy: 0, w: PW, h: PH,
+    onGround: false, grounded: false,
+    wallDir: 0,           // -1 wall on left, +1 wall on right, 0 none
+    sliding: false,
+    coyote: 0, buffer: 0,
+    dashT: 0,             // >0 while dashing
+    airJumps: 1,
+    invuln: 0,
+    deadT: 0,
+  };
+
+  let platforms = [];     // {x,y,w,h,type, ...}  type: 'ground'|'block'|'crumble'|'lifter'
+  let hazards = [];       // {x,y,r,type:'spike'|'saw'}
+  let sparksList = [];    // {x,y,t}
+  let parts = [];         // particles {x,y,vx,vy,life,max,color,r}
+  let genX = 0;           // world x generated up to
+  let lastY = 0;          // top-y of last generated platform (for reachability)
+  let rng = Math.random;
+
+  const input = { left: false, right: false, jumpHeld: false };
+
+  // ----- Helpers -----
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function loadBest() {
+    try { return Math.max(0, Math.floor(Number(localStorage.getItem(SAVE_KEY)) || 0)); }
+    catch { return 0; }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem(SAVE_KEY, String(Math.floor(v))); } catch { /* ignore */ }
+  }
+
+  function score() {
+    return Math.max(0, Math.floor((P.x - S.startX) / 10) + S.score);
+  }
+
+  function currentTargetSpeed() {
+    return Math.min(MAX_SPEED, BASE_SPEED + S.time * SPEED_RAMP);
+  }
+
+  // ----- Terrain generation -----
+  function addPlatform(x, y, w, type) {
+    const p = { x, y, w, h: type === 'ground' ? 40 : 16, type, t: 0, gone: false };
+    if (type === 'lifter') { p.baseY = y; p.range = 46; p.spd = 1.6 + rng() * 0.9; p.ph = rng() * Math.PI * 2; }
+    platforms.push(p);
+    return p;
+  }
+
+  function addSpikeRow(x, y, n) {
+    for (let i = 0; i < n; i++) hazards.push({ x: x + i * 22, y: y - 14, r: 11, type: 'spike' });
+  }
+
+  function addSaw(x, y) {
+    hazards.push({ x, y, r: 16, type: 'saw', ph: rng() * Math.PI * 2, baseX: x, range: 40 });
+  }
+
+  function addSparkArc(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      sparksList.push({ x: x + t * 110, y: y - 46 - Math.sin(t * Math.PI) * 42, t: rng() * 6 });
+    }
+  }
+
+  function genSegment() {
+    const diff = clamp(S.time / 75, 0, 1);       // 0 -> 1 over ~75s
+    const r = rng();
+    const prev = platforms.length ? platforms[platforms.length - 1] : null;
+    const prevY = prev ? prev.y : lastY;
+    let x = genX;
+
+    if (r < 0.2) {
+      // --- gap with a floating crumble stepping stone ---
+      const gap = 90 + rng() * 70 + diff * 40;
+      const y = clamp(prevY + (rng() * 120 - 60), 250, 460);
+      addPlatform(x + gap * 0.45, y - 30, 64, 'crumble');
+      x += gap;
+      lastY = y;
+      addPlatform(x, y, 150 + rng() * 90, 'ground');
+      genX = x + platforms[platforms.length - 1].w;
+    } else if (r < 0.38) {
+      // --- tall wall pair to wall-jump over ---
+      const wallH = 120 + rng() * 50;
+      addPlatform(x, prevY, 130, 'ground');
+      genX = x + 130;
+      const topY = clamp(prevY - wallH, 180, 420);
+      addPlatform(genX, topY, 40, 'block');   // tower (thin, wall-slidable)
+      addPlatform(genX + 40, topY, 120, 'block'); // ledge on top
+      // sometimes put a spark trail over the top
+      if (rng() < 0.6) sparksList.push({ x: genX + 70, y: topY - 40, t: rng() * 6 });
+      genX += 160;
+      lastY = topY;
+      const gap = 80 + rng() * 50;
+      const y2 = clamp(topY + (rng() * 140 - 40), 250, 470);
+      addPlatform(genX + gap, y2, 150 + rng() * 80, 'ground');
+      genX += gap + platforms[platforms.length - 1].w;
+      lastY = y2;
+    } else if (r < 0.54) {
+      // --- spike gauntlet ---
+      const w = 240 + rng() * 80;
+      const y = clamp(prevY + (rng() * 80 - 40), 300, 460);
+      addPlatform(x, y, w, 'ground');
+      const n = 2 + Math.floor(rng() * 3 + diff * 2);
+      addSpikeRow(x + 60 + rng() * 40, y, Math.min(n, 5));
+      addSparkArc(x + 40, y - 10, 3);
+      genX = x + w;
+      lastY = y;
+    } else if (r < 0.68) {
+      // --- lifter section: two platforms with a moving lift between ---
+      const y = clamp(prevY + (rng() * 100 - 50), 280, 460);
+      addPlatform(x, y, 120, 'ground');
+      genX = x + 120;
+      const gap = 150 + rng() * 60;
+      addPlatform(genX + 30, y - 60, 70, 'lifter');
+      genX += gap;
+      const y2 = clamp(y - 30 + (rng() * 100 - 50), 240, 460);
+      addPlatform(genX, y2, 150 + rng() * 70, 'ground');
+      genX += platforms[platforms.length - 1].w;
+      lastY = y2;
+    } else if (r < 0.82) {
+      // --- saw corridor ---
+      const w = 260 + rng() * 60;
+      const y = clamp(prevY + (rng() * 80 - 40), 300, 470);
+      addPlatform(x, y, w, 'ground');
+      addSaw(x + w * 0.35, y - 60 - rng() * 30);
+      if (rng() < 0.5 + diff * 0.3) addSaw(x + w * 0.75, y - 40 - rng() * 40);
+      addSparkArc(x + 30, y - 20, 2);
+      genX = x + w;
+      lastY = y;
+    } else {
+      // --- staircase up ---
+      addPlatform(x, prevY, 120, 'ground');
+      genX = x + 120;
+      let cy = prevY;
+      const steps = 2 + Math.floor(rng() * 2);
+      for (let i = 0; i < steps; i++) {
+        cy = clamp(cy - (50 + rng() * 30), 180, 470);
+        const gap = 60 + rng() * 50;
+        addPlatform(genX + gap, cy, 100 + rng() * 60, rng() < 0.3 ? 'crumble' : 'ground');
+        genX += gap + platforms[platforms.length - 1].w;
+        lastY = cy;
+      }
+    }
+
+    // sprinkle bonus sparks occasionally
+    if (rng() < 0.35) {
+      sparksList.push({ x: genX - 40 - rng() * 80, y: lastY - 60 - rng() * 40, t: rng() * 6 });
+    }
+  }
+
+  function generate() {
+    while (genX < S.camX + SPAWN_AHEAD) genSegment();
+    // prune behind camera
+    const cut = S.camX - 200;
+    platforms = platforms.filter((p) => p.x + p.w > cut && !p.gone);
+    hazards = hazards.filter((h) => h.x + h.r > cut);
+    sparksList = sparksList.filter((s) => s.x > cut);
+  }
+
+  // ----- Reset / start -----
+  function reset(seed) {
+    rng = mulberry32(seed >>> 0);
+    S.time = 0; S.camX = 0; S.score = 0; S.sparks = 0;
+    S.dashArmed = false; S.shake = 0; S.deathReason = '';
+    platforms = []; hazards = []; sparksList = []; parts = [];
+    genX = 0; lastY = 430;
+    // safe starting runway
+    addPlatform(0, 430, 420, 'ground');
+    genX = 420; lastY = 430;
+    // a welcome spark or two
+    sparksList.push({ x: 300, y: 380, t: 0 });
+    S.startX = 90;
+    P.x = S.startX; P.y = 430 - PH; P.vx = 0; P.vy = 0;
+    P.onGround = true; P.wallDir = 0; P.sliding = false;
+    P.coyote = 0; P.buffer = 0; P.dashT = 0; P.airJumps = 1;
+    P.invuln = GRACE; P.deadT = 0;
+    input.left = input.right = input.jumpHeld = false;
+    generate();
+  }
+
+  function start() {
+    if (S.phase === 'playing') return;
+    reset((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
+    S.phase = 'playing';
+    overlay.classList.add('hidden');
+    syncHud();
+  }
+
+  function gameOver(reason) {
+    if (S.phase !== 'playing') return;
+    S.phase = 'over';
+    S.deathReason = reason;
+    S.shake = 0.5;
+    burst(P.x + P.w / 2, P.y + P.h / 2, '#6ef7cf', 26);
+    const s = score();
+    if (s > S.best) { S.best = s; saveBest(s); }
+    overlayTitle.textContent = reason === 'fall' ? 'Lost the signal' : 'Flatlined';
+    overlayText.textContent = (reason === 'fall'
+      ? 'You fell into the neon void. '
+      : 'The grid caught up with you. ') +
+      'Score ' + s + ' · ' + Math.floor((P.x - S.startX) / 10) + 'm · best ' + S.best + '.';
+    overlayButton.textContent = 'Run it back';
+    overlay.classList.remove('hidden');
+    syncHud();
+  }
+
+  // ----- Particles -----
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 60 + Math.random() * 240;
+      parts.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+        life: 0.5 + Math.random() * 0.4, max: 0.9, color, r: 1.5 + Math.random() * 2.5,
+      });
+    }
+  }
+
+  // ----- Input -----
+  function pressJump() {
+    input.jumpHeld = true;
+    P.buffer = BUFFER;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { input.left = true; e.preventDefault(); }
+    if (k === 'ArrowRight' || k === 'd' || k === 'D') { input.right = true; e.preventDefault(); }
+    if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') {
+      if (!e.repeat) pressJump();
+      e.preventDefault();
+    }
+    if (k === 'Shift' || k === 'x' || k === 'X') { tryDash(); if (k !== 'Shift') e.preventDefault(); }
+    if ((k === 'Enter' || k === ' ') && S.phase !== 'playing' && !overlay.classList.contains('hidden')) {
+      start(); e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') input.left = false;
+    if (k === 'ArrowRight' || k === 'd' || k === 'D') input.right = false;
+    if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') input.jumpHeld = false;
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (S.phase !== 'playing') return;
+    const rect = canvas.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * W;
+    const py = (e.clientY - rect.top) / rect.height * H;
+    if (py > H * 0.6) tryDash(); else pressJump();
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointerup', () => { input.jumpHeld = false; });
+
+  function tryDash() {
+    if (S.phase !== 'playing' || !S.dashArmed || P.dashT > 0) return;
+    S.dashArmed = false;
+    S.sparks = 0;
+    P.dashT = DASH_TIME;
+    P.vy = 0;
+    burst(P.x + P.w / 2, P.y + P.h / 2, '#ffd166', 14);
+  }
+
+  // ----- Physics -----
+  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  function stepPhysics(dt) {
+    // timers
+    P.coyote = Math.max(0, P.coyote - dt);
+    P.buffer = Math.max(0, P.buffer - dt);
+    P.invuln = Math.max(0, P.invuln - dt);
+    if (P.dashT > 0) P.dashT = Math.max(0, P.dashT - dt);
+
+    // --- horizontal: steer toward target speed ---
+    const target = currentTargetSpeed();
+    let goal = target;
+    if (input.left) goal = Math.min(target, 60);       // brake / slow down
+    if (input.right) goal = Math.min(MAX_SPEED + 60, target + 120); // lean forward
+    if (P.dashT > 0) {
+      P.vx = DASH_SPEED;
+    } else if (P.vx < goal) {
+      P.vx = Math.min(goal, P.vx + ACC * dt);
+    } else {
+      P.vx = Math.max(goal, P.vx - FRICTION * dt);
+    }
+    P.vx = Math.max(MIN_SPEED * 0.4, P.vx);
+
+    // --- gravity ---
+    if (P.dashT <= 0) P.vy = Math.min(MAX_FALL, P.vy + GRAVITY * dt);
+
+    // --- wall slide ---
+    P.sliding = false;
+    if (!P.onGround && P.wallDir !== 0 && P.vy > 0 && P.dashT <= 0) {
+      P.vy = Math.min(P.vy, WALL_SLIDE_MAX);
+      P.sliding = true;
+      if (Math.random() < 0.3) {
+        parts.push({
+          x: P.wallDir > 0 ? P.x + P.w : P.x, y: P.y + Math.random() * P.h,
+          vx: -P.wallDir * 30, vy: 40 + Math.random() * 60,
+          life: 0.3, max: 0.3, color: '#7ef3ff', r: 1.5,
+        });
+      }
+    }
+
+    // --- jumping ---
+    if (P.buffer > 0) {
+      if (P.onGround || P.coyote > 0) {
+        P.vy = JUMP_V; P.buffer = 0; P.coyote = 0; P.onGround = false;
+        burst(P.x + P.w / 2, P.y + P.h, '#9fffe0', 6);
+      } else if (P.wallDir !== 0) {
+        P.vy = WALL_JUMP_Y;
+        P.vx = -P.wallDir * WALL_JUMP_X;
+        P.buffer = 0; P.wallDir = 0;
+        burst(P.x + (P.wallDir > 0 ? P.w : 0), P.y + P.h / 2, '#7ef3ff', 8);
+      } else if (S.dashArmed && P.airJumps > 0) {
+        // dash-jump: spend the dash for a strong air jump
+        S.dashArmed = false; S.sparks = 0; P.airJumps--;
+        P.vy = DJUMP_V; P.buffer = 0;
+        burst(P.x + P.w / 2, P.y + P.h, '#ffd166', 10);
+      }
+    }
+
+    // --- integrate + collide X ---
+    P.x += P.vx * dt;
+    P.wallDir = 0;
+    for (const p of platforms) {
+      if (p.gone) continue;
+      if (rectsOverlap(P.x, P.y, P.w, P.h, p.x, p.y, p.w, p.h)) {
+        // resolve horizontally
+        const penL = (P.x + P.w) - p.x;       // push left
+        const penR = (p.x + p.w) - P.x;       // push right
+        if (penL < penR) {
+          P.x = p.x - P.w;
+          if (P.vx > 0) P.vx = 0;
+          if (!P.onGround && P.vy > -50) P.wallDir = 1;  // wall on the right
+        } else {
+          P.x = p.x + p.w;
+          if (P.vx < 0) P.vx = 0;
+          if (!P.onGround && P.vy > -50) P.wallDir = -1;
+        }
+      }
+    }
+
+    // --- integrate + collide Y ---
+    const prevBottom = P.y + P.h;
+    P.y += P.vy * dt;
+    P.onGround = false;
+    let landedOn = null;
+    for (const p of platforms) {
+      if (p.gone) continue;
+      if (rectsOverlap(P.x, P.y, P.w, P.h, p.x, p.y, p.w, p.h)) {
+        if (P.vy >= 0 && prevBottom <= p.y + Math.max(10, P.vy * dt + 2)) {
+          // land on top
+          P.y = p.y - P.h;
+          P.vy = 0;
+          P.onGround = true;
+          P.airJumps = 1;
+          landedOn = p;
+          if (p.type === 'crumble') { p.t += dt; if (p.t > 0.35) { p.gone = true; burst(p.x + p.w / 2, p.y, '#ff8f6b', 10); } }
+        } else if (P.vy < 0 && p.h > 20) {
+          // bonk head only on thick platforms
+          P.y = p.y + p.h;
+          P.vy = 0;
+        }
+      }
+    }
+    if (landedOn) {
+      P.coyote = COYOTE;
+      // ride lifter
+      if (landedOn.type === 'lifter') P.y = landedOn.y - P.h;
+    }
+    P.grounded = P.onGround;
+
+    // --- camera ---
+    const camGoal = P.x - CAM_LINE;
+    if (camGoal > S.camX) S.camX = lerp(S.camX, camGoal, 1 - Math.pow(0.001, dt));
+
+    // --- score decay when slow (forces you to keep moving) ---
+    if (P.vx < 60 && P.onGround) S.score = Math.max(0, S.score - 8 * dt);
+
+    // --- death: fall ---
+    if (P.y > DEATH_Y) { gameOver('fall'); return; }
+
+    // --- hazards ---
+    if (P.invuln <= 0) {
+      for (const h of hazards) {
+        const cx = clamp(h.x, P.x, P.x + P.w);
+        const cy = clamp(h.y, P.y, P.y + P.h);
+        const dx = h.x - cx, dy = h.y - cy;
+        if (dx * dx + dy * dy < h.r * h.r) { gameOver('hit'); return; }
+      }
+    }
+
+    // --- sparks pickup ---
+    for (let i = sparksList.length - 1; i >= 0; i--) {
+      const sp = sparksList[i];
+      const dx = (P.x + P.w / 2) - sp.x, dy = (P.y + P.h / 2) - sp.y;
+      if (dx * dx + dy * dy < 26 * 26) {
+        sparksList.splice(i, 1);
+        S.score += 15;
+        if (!S.dashArmed) {
+          S.sparks++;
+          if (S.sparks >= SPARKS_PER_DASH) { S.dashArmed = true; burst(sp.x, sp.y, '#ffd166', 12); }
+        }
+        burst(sp.x, sp.y, '#ffe9a3', 5);
+      }
+    }
+  }
+
+  // ----- World animation -----
+  function stepWorld(dt) {
+    for (const p of platforms) {
+      if (p.type === 'lifter') {
+        p.t += dt;
+        p.y = p.baseY + Math.sin(p.t * p.spd + p.ph) * p.range;
+      }
+    }
+    for (const h of hazards) {
+      if (h.type === 'saw') {
+        h.ph += dt * 2.2;
+        h.x = h.baseX + Math.sin(h.ph) * h.range;
+      }
+    }
+    for (const s of sparksList) s.t += dt;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i];
+      q.life -= dt;
+      if (q.life <= 0) { parts.splice(i, 1); continue; }
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 500 * dt;
+    }
+    S.shake = Math.max(0, S.shake - dt);
+  }
+
+  function stepOnce(dt) {
+    if (S.phase !== 'playing') { stepWorld(dt); return; }
+    S.time += dt;
+    stepPhysics(dt);
+    stepWorld(dt);
+    generate();
+    syncHud();
+  }
+
+  // ----- HUD -----
+  function syncHud() {
+    scoreEl.textContent = String(score());
+    bestEl.textContent = String(S.best);
+    distEl.textContent = Math.max(0, Math.floor((P.x - S.startX) / 10)) + 'm';
+  }
+
+  // ----- Rendering -----
+  function draw() {
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+
+    // backdrop
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a0e1e');
+    g.addColorStop(1, '#101632');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // parallax grid
+    ctx.strokeStyle = 'rgba(110,247,207,0.06)';
+    ctx.lineWidth = 1;
+    const off = (S.camX * 0.4) % 48;
+    for (let x = -off; x < W; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 48) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // screen shake
+    const sh = S.shake > 0 ? S.shake * 14 : 0;
+    const sx = sh ? (Math.random() - 0.5) * sh : 0;
+    const sy = sh ? (Math.random() - 0.5) * sh : 0;
+    ctx.translate(-Math.floor(S.camX) + sx, sy);
+
+    const viewL = S.camX - 60, viewR = S.camX + W + 60;
+
+    // platforms
+    for (const p of platforms) {
+      if (p.x + p.w < viewL || p.x > viewR) continue;
+      if (p.type === 'ground') {
+        ctx.fillStyle = '#173042';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#2ee6a8';
+        ctx.fillRect(p.x, p.y, p.w, 3);
+      } else if (p.type === 'block') {
+        ctx.fillStyle = '#1b2a52';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#4d6bff';
+        ctx.fillRect(p.x, p.y, p.w, 3);
+      } else if (p.type === 'crumble') {
+        const wob = p.t > 0 ? Math.sin(p.t * 40) * 2 : 0;
+        ctx.fillStyle = p.t > 0.15 ? '#5a2c22' : '#3a2438';
+        ctx.fillRect(p.x + wob, p.y, p.w, p.h);
+        ctx.fillStyle = '#ff8f6b';
+        ctx.fillRect(p.x + wob, p.y, p.w, 3);
+      } else if (p.type === 'lifter') {
+        ctx.fillStyle = '#123c34';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#7ef3ff';
+        ctx.fillRect(p.x, p.y, p.w, 3);
+      }
+    }
+
+    // hazards
+    for (const h of hazards) {
+      if (h.x + h.r < viewL || h.x - h.r > viewR) continue;
+      if (h.type === 'spike') {
+        ctx.fillStyle = '#ff4d6d';
+        ctx.beginPath();
+        ctx.moveTo(h.x - 10, h.y + 14);
+        ctx.lineTo(h.x, h.y - 12);
+        ctx.lineTo(h.x + 10, h.y + 14);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.ph * 3);
+        ctx.fillStyle = '#ff4d6d';
+        for (let i = 0; i < 8; i++) {
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-3, -h.r - 4, 6, 10);
+        }
+        ctx.beginPath(); ctx.arc(0, 0, h.r - 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#802033'; ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // sparks
+    for (const s of sparksList) {
+      if (s.x < viewL || s.x > viewR) continue;
+      const bob = Math.sin(s.t * 4) * 4;
+      ctx.save();
+      ctx.translate(s.x, s.y + bob);
+      ctx.rotate(s.t * 2);
+      ctx.fillStyle = S.dashArmed ? '#ffd166' : '#ffe9a3';
+      ctx.shadowColor = '#ffd166';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.moveTo(0, -7); ctx.lineTo(2.5, -2.5); ctx.lineTo(0, 0); ctx.lineTo(-2.5, -2.5);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // particles
+    for (const q of parts) {
+      ctx.globalAlpha = Math.max(0, q.life / q.max);
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // player
+    if (S.phase === 'playing' || S.phase === 'ready') {
+      const blink = P.invuln > 0 && Math.floor(P.invuln * 12) % 2 === 0;
+      if (!blink) {
+        ctx.save();
+        // dash trail
+        if (P.dashT > 0) {
+          ctx.globalAlpha = 0.4;
+          ctx.fillStyle = '#6ef7cf';
+          ctx.fillRect(P.x - 18, P.y + 4, P.w, P.h - 8);
+          ctx.globalAlpha = 1;
+        }
+        // body
+        ctx.fillStyle = S.dashArmed ? '#ffd166' : '#6ef7cf';
+        ctx.shadowColor = S.dashArmed ? '#ffd166' : '#6ef7cf';
+        ctx.shadowBlur = 12;
+        const squash = P.onGround ? 1 : (P.vy < 0 ? 1.08 : 0.94);
+        const hh = P.h * squash, ww = P.w * (2 - squash);
+        ctx.fillRect(P.x + (P.w - ww) / 2, P.y + (P.h - hh), ww, hh);
+        ctx.shadowBlur = 0;
+        // visor
+        ctx.fillStyle = '#06251c';
+        ctx.fillRect(P.x + (P.w - ww) / 2 + ww * 0.55, P.y + (P.h - hh) + 5, ww * 0.3, 4);
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+
+    // HUD extras (screen-space): dash meter
+    if (S.phase === 'playing') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10,14,30,0.7)';
+      ctx.fillRect(12, 12, 120, 14);
+      ctx.strokeStyle = '#2c3454';
+      ctx.strokeRect(12.5, 12.5, 119, 13);
+      if (S.dashArmed) {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(14, 14, 116, 10);
+        ctx.fillStyle = '#06251c';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('DASH READY', 30, 22.5);
+      } else {
+        ctx.fillStyle = '#ffe9a3';
+        ctx.fillRect(14, 14, 116 * (S.sparks / SPARKS_PER_DASH), 10);
+      }
+      ctx.restore();
+    }
+  }
+
+  // ----- Main loop -----
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    stepOnce(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ----- Boot -----
+  S.best = loadBest();
+  reset(1234);
+  S.phase = 'ready';
+  overlayTitle.textContent = 'Volt Runner';
+  overlayText.textContent =
+    'Auto-run through the neon grid. Jump with Space/↑/W or tap the top half. ' +
+    'Slide on walls and jump off them. Collect 5 sparks to arm a dash — press Shift/X ' +
+    'or double-tap jump for a mid-air burst. Don\'t touch the red. Don\'t fall.';
+  overlayButton.textContent = 'Run';
+  syncHud();
+  requestAnimationFrame(frame);
+
+  overlayButton.addEventListener('click', start);
+
+  // ----- Test hook -----
+  window.__voltRunner = {
+    state: S,
+    player: P,
+    SAVE_KEY,
+    SPARKS_PER_DASH,
+    start,
+    reset,
+    stepOnce,
+    score,
+    loadBest,
+    setPlayer(x, y, vx, vy) { P.x = x; P.y = y; P.vx = vx || 0; P.vy = vy || 0; },
+    setInput(opts) {
+      if ('left' in opts) input.left = !!opts.left;
+      if ('right' in opts) input.right = !!opts.right;
+      if ('jump' in opts) { if (opts.jump) pressJump(); else input.jumpHeld = false; }
+    },
+    pressJump,
+    tryDash,
+    armDash() { S.dashArmed = true; S.sparks = SPARKS_PER_DASH; },
+    addSparks(n) {
+      for (let i = 0; i < n && !S.dashArmed; i++) {
+        S.sparks++;
+        if (S.sparks >= SPARKS_PER_DASH) S.dashArmed = true;
+      }
+    },
+    setInvuln(t) { P.invuln = t; },
+    setTime(t) { S.time = t; },
+    clearHazards() { hazards = []; },
+    clearSparks() { sparksList = []; },
+    clearPlatforms(keep) {
+      // keep: optional predicate; removes everything else
+      platforms = keep ? platforms.filter(keep) : [];
+    },
+    addPlatform,
+    addSpike(x, y) { hazards.push({ x, y, r: 11, type: 'spike' }); },
+    addSaw,
+    addSpark(x, y) { sparksList.push({ x, y, t: 0 }); },
+    platformCount() { return platforms.length; },
+    hazardCount() { return hazards.length; },
+    sparkCount() { return sparksList.length; },
+    distance() { return Math.floor((P.x - S.startX) / 10); },
+  };
+})();

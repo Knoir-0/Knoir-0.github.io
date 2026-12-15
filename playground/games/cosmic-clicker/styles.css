@@ -298,6 +298,136 @@ button {
 }
 
 /* --------------------------------------------------------------------------
+   5.6 Star Scene — orbiting motes + click shockwave
+   -------------------------------------------------------------------------- */
+.star-scene {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.star-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 155%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px dashed rgba(139, 156, 255, 0.16);
+  animation: orbitSpin 26s linear infinite;
+  pointer-events: none;
+}
+
+.star-orbit--2 {
+  width: 195%;
+  translate: -50% -50%;
+  animation: orbitSpin 40s linear infinite reverse;
+  border-color: rgba(77, 227, 255, 0.12);
+}
+
+.star-orbit--3 {
+  width: 240%;
+  translate: -50% -50%;
+  animation: orbitSpin 58s linear infinite;
+  border-color: rgba(155, 107, 255, 0.10);
+}
+
+.orbit-mote {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--color-cyan);
+  box-shadow: 0 0 10px rgba(77, 227, 255, 0.9), 0 0 22px rgba(77, 227, 255, 0.5);
+}
+
+.mote-2 {
+  top: auto;
+  bottom: -4px;
+  background: var(--color-violet);
+  box-shadow: 0 0 10px rgba(155, 107, 255, 0.9), 0 0 22px rgba(155, 107, 255, 0.5);
+  width: 6px;
+  height: 6px;
+}
+
+.mote-3 {
+  top: 50%;
+  left: -4px;
+  background: var(--color-star);
+  box-shadow: 0 0 10px rgba(255, 216, 107, 0.9), 0 0 22px rgba(255, 179, 71, 0.5);
+  width: 7px;
+  height: 7px;
+}
+
+@keyframes orbitSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Click shockwave — retriggered from JS via the .zap class */
+.shockwave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 216, 107, 0.65);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shockwave.zap {
+  animation: shockwaveAnim 550ms ease-out;
+}
+
+@keyframes shockwaveAnim {
+  0%   { opacity: 0.9; transform: scale(0.95); }
+  100% { opacity: 0;   transform: scale(1.75); }
+}
+
+/* --------------------------------------------------------------------------
+   5.7 Frenzy mood — everything runs hotter while a buff is active
+   -------------------------------------------------------------------------- */
+body.frenzy-active .clickable-star {
+  filter: saturate(1.35) brightness(1.15);
+}
+
+body.frenzy-active .game-container {
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(255, 120, 60, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(255, 179, 71, 0.10), transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
+}
+
+/* --------------------------------------------------------------------------
+   5.8 Animated space canvas backdrop
+   -------------------------------------------------------------------------- */
+.space-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* --------------------------------------------------------------------------
+   5.9 Reduced motion — keep the game playable, drop the flourish
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .star-orbit,
+  .shockwave.zap {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
    6. Floating "+1" Click Feedback
    -------------------------------------------------------------------------- */
 .float-text {

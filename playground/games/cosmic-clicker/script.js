@@ -226,6 +226,8 @@ function updateBuffBar() {
     .map((b) => `<span class="buff-chip">${b.icon} ${b.label} — ${Math.ceil((b.until - now) / 1000)}s</span>`)
     .join('');
   if (els.buffBar.innerHTML !== html) els.buffBar.innerHTML = html;
+  // Warm-up glow on the star + scene while any buff is active.
+  document.body.classList.toggle('frenzy-active', buffs.length > 0);
 }
 
 /* --------------------------------------------------------------------------
@@ -308,6 +310,7 @@ function collectGoldenStar() {
     spawnFloatingText(`FRENZY ×${FRENZY_MULTIPLIER}!`, cx, cy);
     toast(`🔥 Stardust Frenzy! Production ×${FRENZY_MULTIPLIER} for ${FRENZY_DURATION_MS / 1000}s`, 'bonus');
   }
+  spawnClickParticles(cx, cy, { count: 26, gold: true, spread: 1.3 });
 
   updateStats();
   updateShopAffordability();
@@ -455,6 +458,229 @@ function pulseElement(el) {
 }
 
 /* --------------------------------------------------------------------------
+   5.5 CANVAS VISUALS — drifting starfield, shooting stars, click particles
+   -------------------------------------------------------------------------- */
+const visuals = {
+  canvas: null,
+  ctx: null,
+  width: 0,
+  height: 0,
+  dpr: 1,
+  stars: [],       // background twinkling stars
+  particles: [],   // short-lived burst particles
+  shooters: [],    // shooting stars
+  moteTimer: 0,    // passive-income motes spawn timer (seconds)
+  shootTimer: 0,   // shooting-star spawn timer (seconds)
+  reducedMotion: false,
+};
+
+function initVisuals() {
+  const canvas = $('space-canvas');
+  if (!canvas || !canvas.getContext) return;
+  visuals.canvas = canvas;
+  visuals.ctx = canvas.getContext('2d');
+  visuals.reducedMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  resizeVisualsCanvas();
+  window.addEventListener('resize', resizeVisualsCanvas);
+  seedVisualStars();
+  if (visuals.reducedMotion) return; // static starfield only — no animation loop
+  requestAnimationFrame(visualsFrame);
+}
+
+function resizeVisualsCanvas() {
+  const { canvas, ctx } = visuals;
+  if (!canvas || !ctx) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  visuals.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  visuals.width = rect.width;
+  visuals.height = rect.height;
+  canvas.width = Math.round(rect.width * visuals.dpr);
+  canvas.height = Math.round(rect.height * visuals.dpr);
+  ctx.setTransform(visuals.dpr, 0, 0, visuals.dpr, 0, 0);
+  if (visuals.stars.length === 0) seedVisualStars();
+}
+
+function seedVisualStars() {
+  const count = Math.round(Math.min(140, (visuals.width * visuals.height) / 6000));
+  visuals.stars = [];
+  for (let i = 0; i < count; i++) {
+    visuals.stars.push({
+      x: Math.random() * visuals.width,
+      y: Math.random() * visuals.height,
+      r: randRange(0.4, 1.6),
+      speed: randRange(2, 9),               // slow downward drift, px/s
+      twinkle: Math.random() * Math.PI * 2, // phase
+      twinkleSpeed: randRange(0.6, 2.2),
+      hue: Math.random() < 0.85 ? 0 : (Math.random() < 0.5 ? 190 : 265), // some cyan/violet
+    });
+  }
+}
+
+/**
+ * Burst of sparkly particles at a screen position (clientX/clientY coords).
+ * opts: { count, gold, spread } — gold tints the burst amber (golden stars).
+ */
+function spawnClickParticles(x, y, opts) {
+  if (visuals.reducedMotion || !visuals.canvas) return;
+  const rect = visuals.canvas.getBoundingClientRect();
+  const px = x - rect.left;
+  const py = y - rect.top;
+  if (px < -60 || py < -60 || px > visuals.width + 60 || py > visuals.height + 60) return;
+  const count = (opts && opts.count) || 14;
+  const gold = !!(opts && opts.gold);
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = randRange(40, 220) * ((opts && opts.spread) || 1);
+    visuals.particles.push({
+      x: px,
+      y: py,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 30,
+      life: randRange(0.35, 0.8),
+      age: 0,
+      r: randRange(1, 3),
+      gold,
+      hue: gold ? 45 : (Math.random() < 0.5 ? 230 : 190),
+    });
+  }
+  if (visuals.particles.length > 400) {
+    visuals.particles.splice(0, visuals.particles.length - 400);
+  }
+}
+
+/** Re-trigger the star's shockwave ring (CSS animation restart trick). */
+function triggerShockwave() {
+  const wave = document.querySelector('.star-scene .shockwave');
+  if (!wave) return;
+  wave.classList.remove('zap');
+  void wave.offsetWidth; // reflow so the animation restarts
+  wave.classList.add('zap');
+}
+
+/** Pop the big score readout with the .bump class when the number changes. */
+let lastScoreText = '';
+function bumpScoreOnUpdate() {
+  if (!els.stardustCount) return;
+  const text = els.stardustCount.textContent;
+  if (text === lastScoreText) return;
+  lastScoreText = text;
+  els.stardustCount.classList.add('bump');
+  clearTimeout(bumpScoreOnUpdate._t);
+  bumpScoreOnUpdate._t = setTimeout(() => {
+    els.stardustCount.classList.remove('bump');
+  }, 120);
+}
+
+let visualsLastTime = 0;
+function visualsFrame(now) {
+  const { ctx, width, height } = visuals;
+  if (!ctx) return;
+  const dt = Math.min((now - visualsLastTime) / 1000 || 0.016, 0.05);
+  visualsLastTime = now;
+
+  ctx.clearRect(0, 0, width, height);
+
+  const frenzy = getBuffMultiplier() > 1;
+
+  // --- background twinkling stars (slow drift + sinusoidal twinkle) ---
+  for (const s of visuals.stars) {
+    s.y += s.speed * dt;
+    if (s.y > height + 2) { s.y = -2; s.x = Math.random() * width; }
+    s.twinkle += s.twinkleSpeed * dt;
+    const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(s.twinkle));
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    if (s.hue === 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    } else {
+      ctx.fillStyle = `hsla(${s.hue}, 90%, 75%, ${alpha})`;
+    }
+    ctx.fill();
+  }
+
+  // --- shooting stars, roughly every 4–9 seconds ---
+  visuals.shootTimer -= dt;
+  if (visuals.shootTimer <= 0 && visuals.shooters.length < 2) {
+    visuals.shootTimer = randRange(4, 9);
+    visuals.shooters.push({
+      x: randRange(width * 0.1, width * 0.9),
+      y: randRange(0, height * 0.3),
+      vx: randRange(260, 420) * (Math.random() < 0.5 ? -1 : 1),
+      vy: randRange(120, 220),
+      age: 0,
+      life: randRange(0.6, 1.1),
+    });
+  }
+  for (let i = visuals.shooters.length - 1; i >= 0; i--) {
+    const sh = visuals.shooters[i];
+    sh.age += dt;
+    sh.x += sh.vx * dt;
+    sh.y += sh.vy * dt;
+    if (sh.age >= sh.life) { visuals.shooters.splice(i, 1); continue; }
+    const fade = 1 - sh.age / sh.life;
+    const tail = 0.09;
+    const grad = ctx.createLinearGradient(
+      sh.x - sh.vx * tail, sh.y - sh.vy * tail, sh.x, sh.y
+    );
+    grad.addColorStop(0, 'rgba(139, 156, 255, 0)');
+    grad.addColorStop(1, `rgba(255, 255, 255, ${0.9 * fade})`);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(sh.x - sh.vx * tail, sh.y - sh.vy * tail);
+    ctx.lineTo(sh.x, sh.y);
+    ctx.stroke();
+  }
+
+  // --- passive-income motes rising from the star ---
+  visuals.moteTimer -= dt;
+  if (visuals.moteTimer <= 0 && els.starButton && getProduction() > 0) {
+    visuals.moteTimer = frenzy ? 0.35 : randRange(0.9, 1.6);
+    const rect = els.starButton.getBoundingClientRect();
+    const canvasRect = visuals.canvas.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2 - canvasRect.left;
+    const cy = rect.top + rect.height / 2 - canvasRect.top;
+    for (let i = 0; i < (frenzy ? 3 : 1); i++) {
+      visuals.particles.push({
+        x: cx + randRange(-rect.width / 2, rect.width / 2),
+        y: cy + randRange(-20, 20),
+        vx: randRange(-12, 12),
+        vy: randRange(-70, -40),
+        life: randRange(0.9, 1.5),
+        age: 0,
+        r: randRange(1, 2.2),
+        gold: frenzy,
+        hue: frenzy ? 30 : 210,
+      });
+    }
+  }
+
+  // --- burst particles ---
+  for (let i = visuals.particles.length - 1; i >= 0; i--) {
+    const p = visuals.particles[i];
+    p.age += dt;
+    if (p.age >= p.life) { visuals.particles.splice(i, 1); continue; }
+    p.vy += 140 * dt; // light gravity
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    const fade = 1 - p.age / p.life;
+    if (p.gold) {
+      ctx.fillStyle = `rgba(255, 216, 107, ${fade})`;
+    } else {
+      ctx.fillStyle = `hsla(${p.hue}, 95%, 72%, ${fade})`;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * fade + 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  requestAnimationFrame(visualsFrame);
+}
+
+/* --------------------------------------------------------------------------
    6. CLICK HANDLER
    -------------------------------------------------------------------------- */
 function handleStarClick(event) {
@@ -476,6 +702,8 @@ function handleStarClick(event) {
     y = rect.top + rect.height / 2;
   }
   spawnFloatingText(`+${formatNumber(earned)}`, x, y);
+  spawnClickParticles(x, y);
+  triggerShockwave();
 
   pulseElement(els.starButton);
   updateStats();
@@ -593,6 +821,7 @@ function updateStats() {
   }
 
   updatePrestigeButton();
+  bumpScoreOnUpdate();
 }
 
 /* --------------------------------------------------------------------------
@@ -810,6 +1039,9 @@ function init() {
 
   // Achievements panel (module script has already run — defer guarantees order).
   renderAchievementsPanel();
+
+  // Canvas visuals: starfield, particles, shockwaves (no-ops if canvas missing).
+  initVisuals();
 
   // Golden stars: first one a little after startup, then every 40–90s.
   scheduleGoldenStar(randRange(GOLDEN_FIRST_DELAY_MS, GOLDEN_FIRST_DELAY_MS * 2));

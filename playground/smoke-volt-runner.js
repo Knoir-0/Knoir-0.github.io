@@ -1,0 +1,243 @@
+// Headless smoke test for Volt Runner (games/volt-runner).
+// Usage: node smoke-volt-runner.js
+const { spawn } = require('child_process');
+const http = require('http');
+const path = require('path');
+
+const CHROME = '/Applications/Chromium.app/Contents/MacOS/Chromium';
+const PORT = 8808;
+const CDP = 9238;
+const GAME_URL = `http://127.0.0.1:${PORT}/games/volt-runner/index.html`;
+
+function serve() {
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const p = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+      require('fs').readFile(p, (err, data) => {
+        if (err) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': mime[path.extname(p)] || 'text/plain' });
+        res.end(data);
+      });
+    }).listen(PORT, () => resolve(srv));
+  });
+}
+
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => {
+      let d = '';
+      res.on('data', (c) => (d += c));
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
+    }).on('error', reject);
+  });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  require('fs').rmSync('/tmp/volt-runner-smoke-profile', { recursive: true, force: true });
+  const srv = await serve();
+  const chrome = spawn(CHROME, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    `--remote-debugging-port=${CDP}`, '--user-data-dir=/tmp/volt-runner-smoke-profile',
+    '--window-size=900,900', 'about:blank',
+  ], { stdio: 'ignore' });
+
+  try {
+    let targets = null;
+    for (let i = 0; i < 40; i++) {
+      await sleep(250);
+      try { targets = await getJson(`http://127.0.0.1:${CDP}/json`); break; } catch {}
+    }
+    if (!targets) throw new Error('CDP not reachable');
+    const page = targets.find((t) => t.type === 'page');
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    let id = 0;
+    const pending = new Map();
+    const errors = [];
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+      if (msg.method === 'Runtime.exceptionThrown') {
+        errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+      }
+      if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        errors.push(msg.params.args.map((a) => a.value).join(' '));
+      }
+    };
+    await new Promise((r) => (ws.onopen = r));
+    const send = (method, params = {}) =>
+      new Promise((resolve) => { const i = ++id; pending.set(i, resolve); ws.send(JSON.stringify({ id: i, method, params })); });
+    const evalJs = async (expr) => {
+      const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+      if (r.result?.exceptionDetails) {
+        const desc = r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text || 'eval error';
+        errors.push(desc);
+        console.log('EVAL ERROR:', desc);
+      }
+      return r.result?.result?.value;
+    };
+
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Page.navigate', { url: GAME_URL });
+    await sleep(700);
+
+    const results = [];
+    const check = (name, ok, extra = '') => results.push({ name, ok, extra });
+
+    // Fresh profile every run so best-score assertions are clean.
+    await evalJs(`localStorage.clear()`);
+
+    // 1. Boot
+    check('page loads without JS errors', errors.length === 0, errors.join(' | '));
+    check('test hook exposed', await evalJs(`!!window.__voltRunner`));
+    check('overlay visible at boot', await evalJs(
+      `!document.getElementById('overlay').classList.contains('hidden')`));
+    check('overlay title is Volt Runner', await evalJs(
+      `document.getElementById('overlay-title').textContent === 'Volt Runner'`));
+    check('HUD shows score 0', await evalJs(
+      `document.getElementById('score-value').textContent === '0'`));
+    check('back link intact', await evalJs(
+      `!!document.querySelector('a.back-link[href="../../index.html"]')`));
+    check('terrain generated at boot', await evalJs(
+      `window.__voltRunner.platformCount() >= 2`));
+
+    // 2. Start via button
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(150);
+    check('overlay hides on start', await evalJs(
+      `document.getElementById('overlay').classList.contains('hidden')`));
+    check('phase is playing after start', await evalJs(
+      `window.__voltRunner.state.phase === 'playing'`));
+
+    // 3. Auto-run: player accelerates right and distance grows
+    const s1 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      h.setPlayer(h.player.x, h.player.y, 0, 0);
+      const before = h.distance();
+      for (let i = 0; i < 125; i++) h.stepOnce(0.016);  // ~2s
+      return { before, after: h.distance(), vx: h.player.vx, phase: h.state.phase };
+    })()`);
+    check('auto-run moves the player right (~2s -> 30m+)',
+      s1.after >= s1.before + 30 && s1.phase === 'playing', JSON.stringify(s1));
+
+    // 4. Jump: vy goes negative and the player leaves the ground
+    const s2 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      for (let i = 0; i < 10; i++) h.stepOnce(0.016);  // settle on ground
+      const grounded = h.player.onGround;
+      h.pressJump();
+      for (let i = 0; i < 6; i++) h.stepOnce(0.016);
+      return { grounded, vy: h.player.vy, onGround: h.player.onGround, y: h.player.y };
+    })()`);
+    check('jump launches upward and leaves ground',
+      s2.grounded && s2.vy < 0 && !s2.onGround, JSON.stringify(s2));
+
+    // 5. Spark pickup: 5 sparks arm the dash
+    const s3 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      let armed = false;
+      for (let i = 0; i < 6 && !armed; i++) {
+        h.addSpark(h.player.x + 10, h.player.y + 10);  // on top of the player
+        h.stepOnce(0.016);
+        armed = h.state.dashArmed;
+      }
+      return { armed, sparks: h.state.sparks, score: h.score() };
+    })()`);
+    check('5 sparks arm the dash', s3.armed && s3.sparks >= 5 && s3.score >= 75, JSON.stringify(s3));
+
+    // 6. Dash: vx spikes to DASH_SPEED then decays, dash disarms
+    const s4 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      h.armDash();
+      h.tryDash();
+      h.stepOnce(0.016);
+      const dashVx = h.player.vx;
+      for (let i = 0; i < 30; i++) h.stepOnce(0.016);  // ~0.5s, dash expires
+      return { dashVx, vx: h.player.vx, armed: h.state.dashArmed };
+    })()`);
+    check('dash gives a speed burst and consumes the charge',
+      s4.dashVx >= 550 && !s4.armed && s4.vx < s4.dashVx, JSON.stringify(s4));
+
+    // 7. Spike kills when not invulnerable
+    const s5 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      h.setInvuln(0);
+      h.addSpike(h.player.x + 8, h.player.y + 13);
+      h.stepOnce(0.016);
+      return { phase: h.state.phase, reason: h.state.deathReason };
+    })()`);
+    check('spike hit ends the run', s5.phase === 'over' && s5.reason === 'hit', JSON.stringify(s5));
+    check('overlay reappears on game over', await evalJs(
+      `!document.getElementById('overlay').classList.contains('hidden')`));
+
+    // 8. Falling into the void ends the run with reason 'fall'
+    const s6 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      h.setInvuln(999);
+      h.setPlayer(h.player.x, 700, h.player.vx, 200);  // below the death line
+      h.stepOnce(0.016);
+      return { phase: h.state.phase, reason: h.state.deathReason };
+    })()`);
+    check('falling off the world ends the run',
+      s6.phase === 'over' && s6.reason === 'fall', JSON.stringify(s6));
+
+    // 9. Best score persists
+    const s7 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      for (let i = 0; i < 300; i++) h.stepOnce(0.016);  // ~5s of running
+      const mid = h.score();
+      h.setInvuln(0);
+      h.setPlayer(h.player.x, 700, h.player.vx, 200);
+      h.stepOnce(0.016);
+      return { mid, phase: h.state.phase, stored: localStorage.getItem(h.SAVE_KEY) };
+    })()`);
+    check('best score saved to localStorage on game over',
+      s7.phase === 'over' && Number(s7.stored) === s7.mid && s7.mid > 0, JSON.stringify(s7));
+
+    // 10. Play again resets cleanly (rAF also steps concurrently — allow small drift,
+    //     same gotcha as orbit-dodge/jelly-jump smokes)
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(150);
+    const s8 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      const s = h.state;
+      return { phase: s.phase, score: h.score(), dashes: s.dashArmed, sparks: s.sparks,
+               invuln: h.player.invuln > 0, vx: h.player.vx,
+               plat: h.platformCount() };
+    })()`);
+    check('play again starts a fresh run',
+      s8.phase === 'playing' && s8.score <= 5 && !s8.dashes && s8.sparks === 0 &&
+      s8.invuln && s8.vx > 0 && s8.vx < 260 && s8.plat >= 2, JSON.stringify(s8));
+
+    check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
+
+    let failed = 0;
+    for (const r of results) {
+      console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);
+      if (!r.ok) failed++;
+    }
+    console.log(failed === 0 ? 'VOLT RUNNER SMOKE OK' : `VOLT RUNNER SMOKE FAILED (${failed})`);
+    ws.close();
+  } finally {
+    chrome.kill();
+    srv.close();
+  }
+  process.exit(0);
+})().catch((e) => { console.error('SMOKE ERROR', e); process.exit(1); });

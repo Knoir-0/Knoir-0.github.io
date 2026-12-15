@@ -368,6 +368,12 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--volt {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(110, 247, 207, 0.3), transparent 70%),
+    var(--color-nebula);
+}
+
 .game-card-art--tile2048 {
   background:
     radial-gradient(circle at 50% 120%, rgba(255, 216, 107, 0.32), transparent 70%),

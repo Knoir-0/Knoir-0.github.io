@@ -11,7 +11,9 @@
 </head>
 <body>
   <div class="game-container">
-    <!-- ===== Top Bar ===== -->
+    <!-- Animated deep-space backdrop -->
+    <canvas id="space-canvas" class="space-canvas" aria-hidden="true"></canvas>
+    <!-- Top Bar -->
     <header class="game-topbar">
       <a class="back-link" href="../../index.html" aria-label="Back to game launcher">&larr; Arcade</a>
     </header>
@@ -26,10 +28,16 @@
       <div class="per-second" id="stardust-per-second">0 stardust / sec</div>
       <div id="buff-bar" class="buff-bar" aria-live="polite"></div>
 
-      <button id="star-button" class="clickable-star" type="button" aria-label="Click the star to earn stardust">
-        <span class="star-core" aria-hidden="true">☀</span>
-        <span class="star-glow" aria-hidden="true"></span>
-      </button>
+      <div class="star-scene">
+        <div class="star-orbit" aria-hidden="true"><span class="orbit-mote mote-1"></span></div>
+        <div class="star-orbit star-orbit--2" aria-hidden="true"><span class="orbit-mote mote-2"></span></div>
+        <div class="star-orbit star-orbit--3" aria-hidden="true"><span class="orbit-mote mote-3"></span></div>
+        <span class="shockwave" aria-hidden="true"></span>
+        <button id="star-button" class="clickable-star" type="button" aria-label="Click the star to earn stardust">
+          <span class="star-core" aria-hidden="true">☀</span>
+          <span class="star-glow" aria-hidden="true"></span>
+        </button>
+      </div>
 
       <p class="click-hint">Click the star — or press <strong>Space</strong> — to collect <strong>stardust</strong>. Catch the golden &#9733; for surprises!</p>
       <p id="click-feedback" class="click-feedback" aria-live="polite"></p>
