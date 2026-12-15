@@ -83,10 +83,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 1. Boot
     check('page loads without JS errors', errors.length === 0, errors.join(' | '));
-    check('18 game cards rendered', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length`) === 18);
-    check('all 18 cards visible at boot', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 18);
+    check('21 game cards rendered', await evalJs(
+      `document.querySelectorAll('.game-card[data-genre]').length`) === 21);
+    check('all 21 cards visible at boot', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 21);
     check('all game links intact', await evalJs(
       `[...document.querySelectorAll('.game-card[data-genre]')].every(c => c.tagName === 'A' && /^games\\/.+\\/index\\.html$/.test(c.getAttribute('href')))`));
     check('empty state hidden at boot', await evalJs(`document.getElementById('grid-empty').hidden`));
@@ -133,8 +133,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('clearing search restores all 18 cards', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 18);
+    check('clearing search restores all 21 cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 21);
     check('empty state hidden again', await evalJs(`document.getElementById('grid-empty').hidden`));
 
     // 7. "/" shortcut focuses search
@@ -157,6 +157,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('Escape exits party mode', await evalJs(`!document.body.classList.contains('party-mode')`));
     check('footer message restored', await evalJs(
       `document.querySelector('.arcade-footer p').textContent.includes('vanilla')`));
+
+    // 8b. 🌈 Title Tap easter egg — click the title 5x for rainbow mode
+    await evalJs(`window.__launcher.setBodyRainbow(false)`);
+    await evalJs(`(() => { const t = document.querySelector('.arcade-title');
+      for (let i = 0; i < 5; i++) t.click(); })()`);
+    await sleep(50);
+    check('title clicks toggle rainbow mode', await evalJs(
+      `document.body.classList.contains('title-rainbow')`));
+    check('rainbow toast appears', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('RAINBOW'))`));
+    await evalJs(`window.__launcher.setBodyRainbow(false)`);
+    check('rainbow mode toggles off', await evalJs(
+      `!document.body.classList.contains('title-rainbow')`));
 
     // 9. 🎲 Surprise Me button
     check('surprise button exists', await evalJs(`!!document.getElementById('surprise-me')`));

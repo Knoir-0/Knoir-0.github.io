@@ -138,5 +138,38 @@
     }
   });
 
+  // ===== Secret #2: Title Tap =====
+  // Click the big "Playground Arcade" title 5 times (within 3s between clicks)
+  // and the title goes full rainbow. Some people just want to watch it shine.
+  var titleEl = document.querySelector('.arcade-title');
+  if (titleEl) {
+    var titleClicks = 0;
+    var titleTimer = null;
+    var rainbowTimer = null;
+    titleEl.addEventListener('click', function () {
+      titleClicks++;
+      if (titleTimer) clearTimeout(titleTimer);
+      titleTimer = setTimeout(function () { titleClicks = 0; }, 3000);
+      if (titleClicks < 5) return;
+      titleClicks = 0;
+      document.body.classList.add('title-rainbow');
+      var toast = document.createElement('div');
+      toast.className = 'party-toast';
+      toast.setAttribute('role', 'status');
+      toast.textContent = '\u{1F308} RAINBOW MODE — you clicked a title. Magnificent.';
+      document.body.appendChild(toast);
+      setTimeout(function () { toast.remove(); }, 2600);
+      if (rainbowTimer) clearTimeout(rainbowTimer);
+      rainbowTimer = setTimeout(function () {
+        document.body.classList.remove('title-rainbow');
+      }, 6000);
+    });
+    // Test hook for smoke-launcher.js
+    window.__launcher.titleClicks = function () { return titleClicks; };
+    window.__launcher.setBodyRainbow = function (on) {
+      document.body.classList.toggle('title-rainbow', !!on);
+    };
+  }
+
   console.info('%c\u{1F579} psst — try the Konami code on this page.', 'color:#4de3ff');
 })();

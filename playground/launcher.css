@@ -451,6 +451,29 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--slice {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(45, 211, 111, 0.30), transparent 55%),
+    radial-gradient(circle at 75% 75%, rgba(251, 95, 122, 0.30), transparent 55%),
+    var(--color-nebula);
+}
+
+.game-card-art--peg {
+  background:
+    radial-gradient(circle at 25% 30%, rgba(255, 107, 203, 0.35), transparent 50%),
+    radial-gradient(circle at 75% 65%, rgba(77, 227, 255, 0.28), transparent 50%),
+    radial-gradient(circle at 55% 85%, rgba(255, 212, 94, 0.22), transparent 45%),
+    var(--color-nebula);
+}
+
+.game-card-art--halo {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 95, 122, 0.30), transparent 40%),
+    radial-gradient(circle at 30% 25%, rgba(125, 255, 178, 0.28), transparent 50%),
+    radial-gradient(circle at 75% 70%, rgba(77, 227, 255, 0.25), transparent 50%),
+    var(--color-nebula);
+}
+
 .game-card-icon {
   font-size: 2.4rem;
   filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.7));
@@ -621,7 +644,36 @@ body.party-mode .game-card-icon {
   body.party-mode .arcade,
   body.party-mode .game-grid > .game-card,
   body.party-mode .game-card-icon,
+  body.title-rainbow .arcade-title,
   .party-toast {
     animation: none;
   }
+}
+
+/* 🌈 Title Tap easter egg — click the title 5x */
+body.title-rainbow .arcade-title {
+  animation: titleHueSpin 1.2s linear infinite;
+  cursor: pointer;
+}
+
+body.title-rainbow .arcade-title-accent {
+  background: linear-gradient(
+    90deg,
+    #ff5f6d, #ffc371, #7af25c, #4de3ff, #b48bff, #ff6bcb, #ff5f6d
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: titleGradientSlide 2s linear infinite;
+}
+
+@keyframes titleHueSpin {
+  from { filter: hue-rotate(0deg); }
+  to   { filter: hue-rotate(360deg); }
+}
+
+@keyframes titleGradientSlide {
+  from { background-position: 0% 50%; }
+  to   { background-position: 300% 50%; }
 }
