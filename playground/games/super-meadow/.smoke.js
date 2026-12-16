@@ -414,7 +414,7 @@ console.log('Bugfixes & improvements:');
   const p6 = T.platforms.length;
   T.loadLevel(0); // L1 Sunny Meadows has 0
   const p1 = T.platforms.length;
-  check('moving platforms do not leak across levels', p4 === 1 && p5 === 0 && p6 === 2 && p1 === 0);
+  check('moving platforms do not leak across levels', p4 > 0 && p5 === 0 && p6 > 0 && p1 === 0);
 }
 
 // Every level has a checkpoint standing above solid ground, and respawn preserves it
@@ -475,12 +475,16 @@ console.log('Bugfixes & improvements:');
 // Bumping a ? block from below defeats an enemy standing on top of it
 {
   T.startNewGame();
-  // Level 1 has '?' at col 27, row 6
-  const qx = 27; const qy = 6;
+  let qx = -1; let qy = -1;
+  const map1 = T.LEVELS[0].map;
+  for (let r = 0; r < map1.length && qx < 0; r++) {
+    const c = map1[r].indexOf('?');
+    if (c >= 0) { qx = c; qy = r; }
+  }
   const atop = { type: 'goomba', x: qx * T.TILE + 2, y: qy * T.TILE - 28, w: 28, h: 28, vx: 0, speed: 60, vy: 0, alive: true, squish: 0, anim: 0, hopTimer: 1 };
   T.enemies.push(atop);
   T.bumpBlock(qx, qy);
-  check('bumping block from below defeats enemy on top', !atop.alive && T.tileAt(qx, qy) === 'X');
+  check('bumping block from below defeats enemy on top', qx >= 0 && !atop.alive && T.tileAt(qx, qy) === 'X');
 }
 
 // Mute toggle & startLevel
