@@ -3,59 +3,78 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Snake - the classic arcade snake game. Eat, grow, and don't crash. Chase the high score.">
-  <title>Snake</title>
+  <meta name="description" content="Snake - the classic arcade snake game with Portal mode, golden bonus fruit, combos, and smooth neon visuals.">
+  <title>Snake — Playground Arcade</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="script.js" defer></script>
 </head>
 <body>
   <div class="game-container">
-    <!-- ===== Top Bar ===== -->
     <header class="game-topbar">
-      <a class="back-link" href="../../index.html" aria-label="Back to game launcher">&larr; Arcade</a>
+      <a class="back-link" href="../../index.html">&larr; Arcade</a>
       <h1 class="game-title">Snake</h1>
-      <div class="score-group">
-        <div class="score-box">
-          <span class="score-label">Score</span>
-          <span class="score-value" id="score">0</span>
+      <div class="topbar-right">
+        <div class="score-group">
+          <div class="score-box">
+            <span class="score-label">Score</span>
+            <span class="score-value" id="score">0</span>
+          </div>
+          <div class="score-box">
+            <span class="score-label">Best</span>
+            <span class="score-value" id="high-score">0</span>
+          </div>
         </div>
-        <div class="score-box">
-          <span class="score-label">Best</span>
-          <span class="score-value" id="high-score">0</span>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause game" title="Pause (P)">&#10074;&#10074;</button>
+          <button class="icon-btn" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute (M)">&#128266;</button>
         </div>
       </div>
     </header>
 
-    <!-- ===== Main Play Area ===== -->
     <main class="main-area">
-      <div class="board-wrap">
+      <div class="mode-bar" aria-label="Game options">
+        <div class="seg-group" role="group" aria-label="Wall mode">
+          <button class="seg-btn is-active" type="button" data-mode="classic" aria-pressed="true">Classic</button>
+          <button class="seg-btn" type="button" data-mode="portal" aria-pressed="false">Portal</button>
+        </div>
+        <div class="seg-group" role="group" aria-label="Speed">
+          <button class="seg-btn" type="button" data-speed="chill" aria-pressed="false">Chill</button>
+          <button class="seg-btn is-active" type="button" data-speed="normal" aria-pressed="true">Normal</button>
+          <button class="seg-btn" type="button" data-speed="turbo" aria-pressed="false">Turbo</button>
+        </div>
+        <div class="status-pills">
+          <span class="status-pill" id="length-pill">Len 3</span>
+          <span class="status-pill status-pill--combo hidden" id="combo-pill">x2</span>
+        </div>
+      </div>
+
+      <div class="board-wrap" id="board-wrap">
         <canvas id="board" width="480" height="480" aria-label="Snake game board" role="img"></canvas>
 
-        <!-- Overlay: start / pause / game over -->
         <div class="overlay" id="overlay">
           <h2 class="overlay-title" id="overlay-title">Snake</h2>
           <p class="overlay-text" id="overlay-text">
-            Use <strong>arrow keys</strong> or <strong>WASD</strong> to move.<br>
-            Eat the food, grow long, don't crash.
+            Use <strong>arrow keys</strong> or <strong>WASD</strong> to steer.<br>
+            Chain apples quickly for <strong>combo multipliers</strong> &amp; grab <strong>golden stars</strong>!
           </p>
           <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
         </div>
       </div>
 
       <p class="controls-hint">
-        <kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd> or
-        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move &middot;
-        <kbd>P</kbd> to pause
+        <kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>WASD</kbd> steer
+        &middot; <kbd>P</kbd> pause
+        &middot; <kbd>M</kbd> mute
       </p>
 
-      <!-- Touch controls (shown on small screens) -->
-      <div class="touch-controls" aria-label="Touch controls">
-        <button class="touch-btn touch-up" data-dir="up" type="button" aria-label="Move up">&uarr;</button>
-        <button class="touch-btn touch-left" data-dir="left" type="button" aria-label="Move left">&larr;</button>
-        <button class="touch-btn touch-down" data-dir="down" type="button" aria-label="Move down">&darr;</button>
-        <button class="touch-btn touch-right" data-dir="right" type="button" aria-label="Move right">&rarr;</button>
+      <div class="touch-controls" aria-label="Directional controls">
+        <button class="touch-btn touch-up" data-dir="up" type="button" aria-label="Up">&uarr;</button>
+        <button class="touch-btn touch-left" data-dir="left" type="button" aria-label="Left">&larr;</button>
+        <button class="touch-btn touch-down" data-dir="down" type="button" aria-label="Down">&darr;</button>
+        <button class="touch-btn touch-right" data-dir="right" type="button" aria-label="Right">&rarr;</button>
       </div>
     </main>
   </div>
+
+  <script src="script.js" defer></script>
 </body>
 </html>

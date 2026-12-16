@@ -1,165 +1,513 @@
 /* ==========================================================================
    Memory Match — script.js
-   4x4 pair-matching game. Vanilla JS, no dependencies.
+   Multi-size cosmic pair-matching game with streak combos, fast-flip UX,
+   one-shot Peek, keyboard grid navigation, star ratings, and Web Audio SFX.
    ========================================================================== */
+
 (function () {
   'use strict';
 
-  var EMOJIS = ['\u{1F31F}', '\u{1F680}', '\u{1FA90}', '\u2604\uFE0F', '\u{1F30C}', '\u{1F319}', '\u2728', '\u{1F6F0}\uFE0F'];
-  var BEST_KEY = 'memory-match-best';
+  var ALL_SYMBOLS = [
+    { icon: '🌟', name: 'Star' },
+    { icon: '🚀', name: 'Rocket' },
+    { icon: '🪐', name: 'Saturn' },
+    { icon: '🌙', name: 'Moon' },
+    { icon: '☄️', name: 'Comet' },
+    { icon: '🛸', name: 'UFO' },
+    { icon: '🌌', name: 'Galaxy' },
+    { icon: '⚡', name: 'Bolt' },
+    { icon: '🔮', name: 'Orb' },
+    { icon: '💎', name: 'Gem' },
+    { icon: '🌠', name: 'Meteor' },
+    { icon: '🛰️', name: 'Probe' },
+  ];
 
+  var MODES = {
+    '4x4': { pairs: 8,  cols: 4, key: 'memory-match-best' },
+    '4x5': { pairs: 10, cols: 5, key: 'memory-match-best-4x5' },
+    '6x4': { pairs: 12, cols: 6, key: 'memory-match-best-6x4' },
+  };
+
+  var MUTE_KEY = 'memory-match-muted';
+  var MISMATCH_DELAY_MS = 700;
+  var PEEK_DURATION_MS = 1300;
+
+  // DOM
   var boardEl = document.getElementById('board');
   var movesEl = document.getElementById('moves');
-  var matchesEl = document.getElementById('matches');
   var timerEl = document.getElementById('timer');
+  var streakEl = document.getElementById('streak');
   var bestEl = document.getElementById('best');
-  var overlayEl = document.getElementById('overlay');
-  var overlayTextEl = document.getElementById('overlay-text');
-  var overlayBestEl = document.getElementById('overlay-best');
+  var streakToastEl = document.getElementById('streak-toast');
+  var peekBtn = document.getElementById('peek-btn');
+  var restartBtn = document.getElementById('restart-btn');
+  var muteBtn = document.getElementById('mute-btn');
+  var modeBtns = document.querySelectorAll('[data-size]');
+  var overlayEl = document.getElementById('victory-overlay');
+  var victoryStarsEl = document.getElementById('victory-stars');
+  var finalMovesEl = document.getElementById('final-moves');
+  var finalTimeEl = document.getElementById('final-time');
+  var finalAccuracyEl = document.getElementById('final-accuracy');
+  var finalStreakEl = document.getElementById('final-streak');
+  var newBestEl = document.getElementById('new-best');
   var playAgainBtn = document.getElementById('play-again');
 
-  var first = null;        // first flipped card element
-  var lock = false;        // input lock during mismatch reveal
+  // State
+  var modeKey = '4x4';
+  var flipped = [];
+  var mismatchPair = null;
+  var mismatchTimer = null;
+  var peekTimer = null;
+  var peekUsed = false;
+  var isPeeking = false;
   var moves = 0;
-  var matched = 0;
+  var matches = 0;
+  var streak = 0;
+  var bestStreak = 0;
   var seconds = 0;
   var timerId = null;
-  var started = false;
+  var won = false;
+  var muted = false;
+  var cardElements = [];
 
-  function shuffle(arr) {
-    for (var i = arr.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  // Web Audio
+  var audioCtx = null;
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
     }
-    return arr;
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(function () {});
+    }
+    return audioCtx;
   }
 
-  function formatTime(s) {
-    var m = Math.floor(s / 60);
-    var r = s % 60;
-    return m + ':' + (r < 10 ? '0' : '') + r;
+  function playTone(freq, dur, type, vol, endFreq) {
+    var ac = ensureAudio();
+    if (!ac) return;
+    try {
+      var now = ac.currentTime;
+      var osc = ac.createOscillator();
+      var gain = ac.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      gain.gain.setValueAtTime(vol || 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    } catch (e) { /* ignore */ }
+  }
+
+  function sfxFlip() {
+    playTone(340, 0.05, 'sine', 0.05, 440);
+  }
+
+  function sfxMatch(st) {
+    var base = 440 * Math.pow(1.08, Math.min(st - 1, 8));
+    playTone(base, 0.1, 'triangle', 0.1, base * 1.25);
+    setTimeout(function () { playTone(base * 1.5, 0.14, 'triangle', 0.1); }, 70);
+  }
+
+  function sfxMismatch() {
+    playTone(230, 0.09, 'sawtooth', 0.05, 175);
+  }
+
+  function sfxWin() {
+    [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+      setTimeout(function () { playTone(f, 0.2, 'triangle', 0.11); }, i * 85);
+    });
+  }
+
+  // Helpers
+  function shuffle(array) {
+    var copy = array.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function formatTime(totalSeconds) {
+    var mins = Math.floor(totalSeconds / 60);
+    var secs = totalSeconds % 60;
+    return mins + ':' + (secs < 10 ? '0' : '') + secs;
   }
 
   function loadBest() {
     try {
-      var v = parseInt(localStorage.getItem(BEST_KEY), 10);
-      return isNaN(v) ? null : v;
-    } catch (e) { return null; }
+      var raw = localStorage.getItem(MODES[modeKey].key);
+      var parsed = parseInt(raw, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    } catch (e) {
+      return null;
+    }
   }
 
-  function saveBest(mv) {
-    try { localStorage.setItem(BEST_KEY, String(mv)); } catch (e) { /* ignore */ }
+  function saveBest(moveCount) {
+    try { localStorage.setItem(MODES[modeKey].key, String(moveCount)); } catch (e) { /* ignore */ }
+  }
+
+  function loadMute() {
+    try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { muted = false; }
+    updateMuteUI();
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) { /* ignore */ }
+    updateMuteUI();
+  }
+
+  function updateMuteUI() {
+    muteBtn.classList.toggle('is-muted', muted);
+    muteBtn.textContent = muted ? '\u{1F507}' : '\u{1F50A}';
+    muteBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
   }
 
   function renderBest() {
     var best = loadBest();
-    bestEl.textContent = best === null ? '\u2014' : best + ' moves';
+    bestEl.textContent = best !== null ? String(best) : '\u2014';
+  }
+
+  function updateStreakUI() {
+    streakEl.textContent = streak > 0 ? streak + 'x' : '0';
+    streakEl.classList.toggle('is-hot', streak >= 2);
+  }
+
+  function showStreakToast(st) {
+    if (st < 2) return;
+    streakToastEl.classList.remove('hidden');
+    streakToastEl.textContent = st + 'x Streak!';
+    streakToastEl.style.animation = 'none';
+    void streakToastEl.offsetWidth;
+    streakToastEl.style.animation = '';
   }
 
   function startTimer() {
-    if (started) return;
-    started = true;
+    if (timerId !== null) return;
     timerId = setInterval(function () {
-      seconds++;
+      seconds += 1;
       timerEl.textContent = formatTime(seconds);
     }, 1000);
   }
 
   function stopTimer() {
-    if (timerId) { clearInterval(timerId); timerId = null; }
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
   }
 
-  function updateHud() {
-    movesEl.textContent = String(moves);
-    matchesEl.textContent = matched / 2 + ' / ' + (EMOJIS.length);
+  function clearPendingMismatch() {
+    if (mismatchTimer !== null) {
+      clearTimeout(mismatchTimer);
+      mismatchTimer = null;
+    }
+    if (mismatchPair) {
+      mismatchPair.forEach(function (card) {
+        card.classList.remove('flipped', 'mismatch');
+        card.setAttribute('aria-label', 'Hidden card');
+      });
+      mismatchPair = null;
+    }
+  }
+
+  function createCard(item, index) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'card';
+    btn.dataset.symbol = item.icon;
+    btn.dataset.name = item.name;
+    btn.dataset.index = String(index);
+    btn.setAttribute('aria-label', 'Hidden card');
+
+    btn.innerHTML =
+      '<span class="card-inner">' +
+        '<span class="card-face card-back" aria-hidden="true">&#10022;</span>' +
+        '<span class="card-face card-front" aria-hidden="true">' + item.icon + '</span>' +
+      '</span>';
+
+    btn.addEventListener('click', function () {
+      onCardClick(btn);
+    });
+    return btn;
   }
 
   function onCardClick(card) {
-    if (lock) return;
-    if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    if (isPeeking || won) return;
+    if (card.classList.contains('matched')) return;
+
+    // Smart fast-flip: clicking a 3rd card closes an open mismatch immediately
+    if (mismatchPair) {
+      if (mismatchPair.indexOf(card) !== -1) return;
+      clearPendingMismatch();
+    }
+
+    if (card.classList.contains('flipped')) return;
 
     startTimer();
     card.classList.add('flipped');
+    card.setAttribute('aria-label', card.dataset.name + ' — revealed');
+    flipped.push(card);
+    sfxFlip();
 
-    if (first === null) {
-      first = card;
-      return;
-    }
+    if (flipped.length < 2) return;
 
-    // Second card of the pair attempt
-    moves++;
-    var a = first, b = card;
-    first = null;
+    moves += 1;
+    movesEl.textContent = String(moves);
 
-    if (a.dataset.emoji === b.dataset.emoji) {
-      a.classList.add('matched');
-      b.classList.add('matched');
+    var a = flipped[0];
+    var b = flipped[1];
+    flipped = [];
+
+    if (a.dataset.symbol === b.dataset.symbol) {
       a.classList.remove('flipped');
       b.classList.remove('flipped');
-      matched += 2;
-      updateHud();
-      if (matched === EMOJIS.length * 2) win();
+      a.classList.add('matched');
+      b.classList.add('matched');
+      a.setAttribute('aria-label', a.dataset.name + ' — matched');
+      b.setAttribute('aria-label', b.dataset.name + ' — matched');
+
+      matches += 1;
+      streak += 1;
+      if (streak > bestStreak) bestStreak = streak;
+      updateStreakUI();
+      showStreakToast(streak);
+      sfxMatch(streak);
+
+      if (matches === MODES[modeKey].pairs) {
+        onVictory();
+      }
     } else {
-      lock = true;
-      updateHud();
-      setTimeout(function () {
-        a.classList.remove('flipped');
-        b.classList.remove('flipped');
-        lock = false;
-      }, 800);
+      streak = 0;
+      updateStreakUI();
+      a.classList.add('mismatch');
+      b.classList.add('mismatch');
+      mismatchPair = [a, b];
+      sfxMismatch();
+
+      mismatchTimer = setTimeout(function () {
+        clearPendingMismatch();
+      }, MISMATCH_DELAY_MS);
     }
   }
 
-  function win() {
+  function triggerPeek() {
+    if (peekUsed || isPeeking || won) return;
+    clearPendingMismatch();
+    // Flip back any single uncompleted open card cleanly
+    flipped.forEach(function (c) {
+      c.classList.remove('flipped');
+      c.setAttribute('aria-label', 'Hidden card');
+    });
+    flipped = [];
+
+    peekUsed = true;
+    isPeeking = true;
+    peekBtn.disabled = true;
+    moves += 2;
+    movesEl.textContent = String(moves);
+    startTimer();
+    sfxFlip();
+
+    cardElements.forEach(function (c) {
+      if (!c.classList.contains('matched')) c.classList.add('peeking');
+    });
+
+    peekTimer = setTimeout(function () {
+      cardElements.forEach(function (c) { c.classList.remove('peeking'); });
+      isPeeking = false;
+      peekTimer = null;
+    }, PEEK_DURATION_MS);
+  }
+
+  function computeStars(moveCount, pairCount) {
+    if (moveCount <= Math.ceil(pairCount * 1.5)) return 3;
+    if (moveCount <= Math.ceil(pairCount * 2.1)) return 2;
+    return 1;
+  }
+
+  function onVictory() {
+    won = true;
     stopTimer();
-    var best = loadBest();
-    var isNewBest = best === null || moves < best;
+    peekBtn.disabled = true;
+    sfxWin();
+
+    var pairCount = MODES[modeKey].pairs;
+    var stars = computeStars(moves, pairCount);
+    var starStr = '';
+    for (var s = 0; s < 3; s++) starStr += s < stars ? '\u2605' : '\u2606';
+    victoryStarsEl.textContent = starStr;
+
+    var accuracy = moves > 0 ? Math.min(100, Math.round((pairCount / moves) * 100)) : 100;
+    finalMovesEl.textContent = String(moves);
+    finalTimeEl.textContent = formatTime(seconds);
+    finalAccuracyEl.textContent = accuracy + '%';
+    finalStreakEl.textContent = Math.max(1, bestStreak) + 'x';
+
+    var prevBest = loadBest();
+    var isNewBest = prevBest === null || moves < prevBest;
     if (isNewBest) {
       saveBest(moves);
       renderBest();
     }
-    overlayTextEl.textContent = 'Cleared in ' + moves + ' moves and ' + formatTime(seconds) + '.';
-    overlayBestEl.textContent = isNewBest
-      ? '\u{1F3C6} New best!'
-      : 'Best: ' + best + ' moves';
-    overlayEl.classList.remove('hidden');
-    playAgainBtn.focus();
+    newBestEl.classList.toggle('hidden', !isNewBest);
+
+    setTimeout(function () {
+      overlayEl.classList.remove('hidden');
+      playAgainBtn.focus();
+    }, 320);
   }
 
-  function buildBoard() {
+  function setMode(nextKey) {
+    if (!MODES[nextKey] || modeKey === nextKey) return;
+    modeKey = nextKey;
+    modeBtns.forEach(function (btn) {
+      var active = btn.dataset.size === modeKey;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    init();
+  }
+
+  function init() {
+    stopTimer();
+    clearPendingMismatch();
+    if (peekTimer !== null) {
+      clearTimeout(peekTimer);
+      peekTimer = null;
+    }
+
+    flipped = [];
+    peekUsed = false;
+    isPeeking = false;
+    moves = 0;
+    matches = 0;
+    streak = 0;
+    bestStreak = 0;
+    seconds = 0;
+    won = false;
+
+    movesEl.textContent = '0';
+    timerEl.textContent = '0:00';
+    updateStreakUI();
+    renderBest();
+    peekBtn.disabled = false;
+    streakToastEl.classList.add('hidden');
+    overlayEl.classList.add('hidden');
+
+    var cfg = MODES[modeKey];
+    boardEl.className = 'board board--' + modeKey;
+    var pool = ALL_SYMBOLS.slice(0, cfg.pairs);
+    var deck = shuffle(pool.concat(pool));
+
     boardEl.innerHTML = '';
-    var deck = shuffle(EMOJIS.concat(EMOJIS).slice());
-    deck.forEach(function (emoji) {
-      var card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'card';
-      card.dataset.emoji = emoji;
-      card.setAttribute('aria-label', 'Hidden card');
-      card.innerHTML =
-        '<span class="card-inner">' +
-          '<span class="card-face card-back" aria-hidden="true">?</span>' +
-          '<span class="card-face card-front" aria-hidden="true">' + emoji + '</span>' +
-        '</span>';
-      card.addEventListener('click', function () { onCardClick(card); });
-      boardEl.appendChild(card);
+    cardElements = [];
+    deck.forEach(function (item, idx) {
+      var el = createCard(item, idx);
+      boardEl.appendChild(el);
+      cardElements.push(el);
     });
   }
 
-  function reset() {
-    stopTimer();
-    first = null;
-    lock = false;
-    moves = 0;
-    matched = 0;
-    seconds = 0;
-    started = false;
-    timerEl.textContent = '0:00';
-    updateHud();
-    renderBest();
-    overlayEl.classList.add('hidden');
-    buildBoard();
-  }
+  // Keyboard navigation + shortcuts
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'm' || e.key === 'M') {
+      toggleMute();
+      return;
+    }
+    if (e.key === 'r' || e.key === 'R') {
+      init();
+      return;
+    }
 
-  playAgainBtn.addEventListener('click', reset);
-  reset();
+    // Arrow navigation across cards
+    var active = document.activeElement;
+    if (active && active.classList && active.classList.contains('card')) {
+      var idx = parseInt(active.dataset.index, 10);
+      var cols = MODES[modeKey].cols;
+      var total = cardElements.length;
+      var nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % total;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + total) % total;
+      else if (e.key === 'ArrowDown') nextIdx = (idx + cols) % total;
+      else if (e.key === 'ArrowUp') nextIdx = (idx - cols + total) % total;
+
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        cardElements[nextIdx].focus();
+      }
+    }
+  });
+
+  modeBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setMode(btn.dataset.size);
+      btn.blur();
+    });
+  });
+
+  peekBtn.addEventListener('click', function () {
+    triggerPeek();
+    peekBtn.blur();
+  });
+
+  restartBtn.addEventListener('click', function () {
+    init();
+    restartBtn.blur();
+  });
+
+  muteBtn.addEventListener('click', function () {
+    toggleMute();
+    muteBtn.blur();
+  });
+
+  playAgainBtn.addEventListener('click', init);
+
+  // Test hook
+  window.__memoryMatch = {
+    state: function () {
+      return {
+        mode: modeKey,
+        pairs: MODES[modeKey].pairs,
+        moves: moves,
+        matches: matches,
+        streak: streak,
+        bestStreak: bestStreak,
+        won: won,
+        peekUsed: peekUsed,
+        muted: muted,
+        best: loadBest(),
+      };
+    },
+    cards: function () {
+      return cardElements.map(function (el, idx) {
+        return {
+          index: idx,
+          symbol: el.dataset.symbol,
+          name: el.dataset.name,
+          matched: el.classList.contains('matched'),
+          flipped: el.classList.contains('flipped'),
+        };
+      });
+    },
+    clickCard: function (idx) {
+      if (cardElements[idx]) cardElements[idx].click();
+    },
+    setMode: setMode,
+    peek: triggerPeek,
+    restart: init,
+    toggleMute: toggleMute,
+  };
+
+  loadMute();
+  init();
 })();

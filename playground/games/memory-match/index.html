@@ -5,55 +5,83 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Memory Match — Playground Arcade</title>
   <link rel="stylesheet" href="styles.css" />
-  <script src="script.js" defer></script>
 </head>
 <body>
-  <main class="arcade">
-    <nav class="arcade-nav">
-      <a class="back-link" href="../../index.html">&larr; Back to Arcade</a>
+  <div class="page">
+    <nav class="top-nav">
+      <a href="../../index.html" class="back-link">&larr; Arcade</a>
+      <h1 class="game-title">Memory Match</h1>
+      <div class="nav-actions">
+        <button class="nav-btn" id="peek-btn" type="button" title="Peek all cards for 1.3s (+2 moves)">&#128065; Peek</button>
+        <button class="nav-btn" id="restart-btn" type="button" title="Restart round (R)">&#8635; Reset</button>
+        <button class="nav-btn nav-btn--icon" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute (M)">&#128266;</button>
+      </div>
     </nav>
 
-    <header class="arcade-header">
-      <h1 class="arcade-title">Memory <span class="arcade-title-accent">Match</span></h1>
-      <p class="arcade-tagline">Flip the cards. Find the pairs. Beat your best.</p>
+    <div class="mode-strip" role="group" aria-label="Grid size">
+      <button class="mode-btn is-active" type="button" data-size="4x4" aria-pressed="true">4&times;4 Classic</button>
+      <button class="mode-btn" type="button" data-size="4x5" aria-pressed="false">4&times;5 Nebula</button>
+      <button class="mode-btn" type="button" data-size="6x4" aria-pressed="false">6&times;4 Supernova</button>
+    </div>
+
+    <header class="hud" aria-label="Game stats">
+      <div class="stat">
+        <span class="stat-label">Moves</span>
+        <span class="stat-value" id="moves">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Time</span>
+        <span class="stat-value" id="timer">0:00</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Streak</span>
+        <span class="stat-value stat-value--streak" id="streak">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Best</span>
+        <span class="stat-value" id="best">&mdash;</span>
+      </div>
     </header>
 
-    <section class="hud" aria-label="Game status">
-      <div class="hud-pill">
-        <span class="hud-label">Moves</span>
-        <span class="hud-value" id="moves">0</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">Matches</span>
-        <span class="hud-value" id="matches">0 / 8</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">Time</span>
-        <span class="hud-value" id="timer">0:00</span>
-      </div>
-      <div class="hud-pill hud-pill--star">
-        <span class="hud-label">Best</span>
-        <span class="hud-value" id="best">&mdash;</span>
-      </div>
-    </section>
+    <main class="board-wrap">
+      <div class="streak-toast hidden" id="streak-toast" aria-live="polite"></div>
+      <div class="board board--4x4" id="board" role="grid" aria-label="Memory cards"></div>
+    </main>
 
-    <section class="board-wrap">
-      <div class="board" id="board" role="grid" aria-label="Memory match board"></div>
-    </section>
+    <p class="hint">
+      Click or press <kbd>Enter</kbd> to flip cards &middot; <kbd>&uarr;&darr;&larr;&rarr;</kbd> navigate &middot; <kbd>R</kbd> reset &middot; <kbd>M</kbd> mute
+    </p>
+  </div>
 
-    <footer class="arcade-footer">
-      <p>Tip: use Tab + Enter to play with the keyboard</p>
-    </footer>
-  </main>
-
-  <div class="overlay hidden" id="overlay">
-    <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
-      <div class="overlay-emoji" aria-hidden="true">&#127775;</div>
-      <h2 class="overlay-title" id="overlay-title">Constellation Cleared!</h2>
-      <p class="overlay-text" id="overlay-text"></p>
-      <p class="overlay-best" id="overlay-best"></p>
-      <button class="overlay-button" id="play-again" type="button">Play Again</button>
+  <!-- Victory overlay -->
+  <div class="overlay hidden" id="victory-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="modal">
+      <div class="victory-stars" id="victory-stars" aria-label="Star rating">&#9733;&#9733;&#9733;</div>
+      <h2 class="modal-title" id="victory-title">Constellation Complete!</h2>
+      <p class="modal-subtitle" id="victory-subtitle">All pairs matched across the cosmos.</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <span class="stat-label">Moves</span>
+          <span class="stat-value" id="final-moves">0</span>
+        </div>
+        <div class="modal-stat">
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="final-time">0:00</span>
+        </div>
+        <div class="modal-stat">
+          <span class="stat-label">Accuracy</span>
+          <span class="stat-value" id="final-accuracy">100%</span>
+        </div>
+        <div class="modal-stat">
+          <span class="stat-label">Best Streak</span>
+          <span class="stat-value" id="final-streak">1x</span>
+        </div>
+      </div>
+      <p class="new-best hidden" id="new-best">New Personal Best!</p>
+      <button class="play-again" id="play-again" type="button">Play Again</button>
     </div>
   </div>
+
+  <script src="script.js"></script>
 </body>
 </html>

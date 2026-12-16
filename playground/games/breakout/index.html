@@ -1,59 +1,60 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Breakout — Playground Arcade</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="arcade">
-    <nav class="arcade-nav">
-      <a class="back-link" href="../../index.html">&larr; Back to Arcade</a>
+  <div class="page">
+    <nav class="top-nav">
+      <a href="../../index.html" class="back-link">&larr; Arcade</a>
+      <h1 class="game-title">Breakout</h1>
+      <div class="nav-actions">
+        <button class="nav-btn" id="pause-btn" type="button" title="Pause (P)">Pause</button>
+        <button class="nav-btn nav-btn--icon" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute (M)">&#128266;</button>
+      </div>
     </nav>
 
-    <header class="arcade-header">
-      <h1 class="arcade-title">BR<span class="arcade-title-accent">EAKOUT</span></h1>
-      <p class="arcade-tagline">Smash every brick. Don't drop the ball.</p>
+    <header class="hud" aria-label="Game stats">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <span class="stat-value" id="score">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Best</span>
+        <span class="stat-value" id="high-score">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Level</span>
+        <span class="stat-value" id="level">1</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Lives</span>
+        <span class="stat-value lives" id="lives">&hearts;&hearts;&hearts;</span>
+      </div>
     </header>
 
-    <section class="hud" aria-label="Game status">
-      <div class="hud-pill">
-        <span class="hud-label">Score</span>
-        <span class="hud-value" id="score">0</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">Lives</span>
-        <span class="hud-value" id="lives">3</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">Level</span>
-        <span class="hud-value" id="level">1</span>
-      </div>
-      <div class="hud-pill hud-pill--star">
-        <span class="hud-label">Best</span>
-        <span class="hud-value" id="high-score">0</span>
-      </div>
-    </section>
-
-    <div class="board-wrap">
-      <canvas id="board" width="720" height="540" aria-label="Breakout game board"></canvas>
+    <main class="stage">
+      <canvas id="canvas" width="520" height="600" aria-label="Breakout game canvas"></canvas>
 
       <div class="overlay" id="overlay">
-        <div class="overlay-panel">
-          <h2 class="overlay-title" id="overlay-title">Breakout</h2>
-          <p class="overlay-text" id="overlay-text">
-            Move with &larr; &rarr; or A / D, or your mouse. Launch with Space or click.
+        <div class="modal">
+          <h2 class="modal-title" id="overlay-title">Breakout</h2>
+          <p class="modal-text" id="overlay-text">
+            Shatter neon fortresses, trigger explosive chains, and catch power-up capsules!
           </p>
-          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+          <p class="modal-score hidden" id="overlay-score"></p>
+          <button class="action-btn" id="overlay-btn" type="button">Start Game</button>
         </div>
       </div>
-    </div>
+    </main>
 
-    <footer class="arcade-footer">
-      <p>P pauses &middot; Space launches &middot; Clear the wall to advance</p>
-    </footer>
-  </main>
+    <p class="hint">
+      Mouse / touch or <kbd>&larr;</kbd> <kbd>&rarr;</kbd> / <kbd>A</kbd> <kbd>D</kbd> to move &middot; <kbd>Space</kbd> launch &middot; <kbd>P</kbd> pause &middot; <kbd>M</kbd> mute
+    </p>
+  </div>
 
   <script src="script.js"></script>
 </body>

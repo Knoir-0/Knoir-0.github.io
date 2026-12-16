@@ -9,21 +9,21 @@
   --color-panel:      rgba(20, 26, 58, 0.72);
   --color-panel-edge: rgba(120, 140, 255, 0.25);
 
+  --color-star:       #ffd86b;
   --color-cyan:       #4de3ff;
   --color-violet:     #9b6bff;
-  --color-star:       #ffd86b;
+  --color-pink:       #ff5d9e;
+  --color-emerald:    #4dffb8;
 
   --color-text:       #e8ecff;
   --color-text-dim:   #8a93c4;
   --color-text-faint: #565f8f;
 
-  --glow-cyan: 0 0 12px rgba(77, 227, 255, 0.6);
+  --glow-cyan:        0 0 14px rgba(77, 227, 255, 0.55);
+  --glow-pink:        0 0 16px rgba(255, 93, 158, 0.55);
 
-  --radius-lg: 18px;
-  --radius-md: 12px;
-
-  --speed-fast: 120ms;
-  --speed-med:  250ms;
+  --radius-lg:        18px;
+  --radius-md:        12px;
 }
 
 *,
@@ -40,29 +40,28 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   background:
-    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.12), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.1), transparent 60%),
     radial-gradient(ellipse 100% 100% at 50% 50%, var(--color-space), var(--color-void) 90%);
-  background-attachment: fixed;
 }
 
 /* --------------------------------------------------------------------------
    Layout
    -------------------------------------------------------------------------- */
-.arcade {
-  min-height: 100vh;
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 2.5rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1.4rem;
-  padding: 1.6rem 1.2rem 2rem;
+  gap: 0.9rem;
 }
 
-.arcade-nav {
-  width: 100%;
-  max-width: 760px;
+.top-nav {
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .back-link {
@@ -72,11 +71,11 @@ body {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid var(--color-panel-edge);
+  padding: 0.4rem 0.8rem;
   border-radius: 999px;
   background: var(--color-panel);
-  transition: border-color var(--speed-med) ease, box-shadow var(--speed-med) ease, transform var(--speed-fast) ease;
+  border: 1px solid var(--color-panel-edge);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .back-link:hover {
@@ -84,96 +83,115 @@ body {
   box-shadow: var(--glow-cyan);
 }
 
-.back-link:active {
-  transform: scale(0.97);
-}
-
-/* --------------------------------------------------------------------------
-   Header
-   -------------------------------------------------------------------------- */
-.arcade-header {
-  text-align: center;
-}
-
-.arcade-title {
-  font-size: clamp(2rem, 6vw, 3.2rem);
+.game-title {
+  font-size: clamp(1.3rem, 4vw, 1.8rem);
   font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
-.arcade-title-accent {
-  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  letter-spacing: 0.02em;
+  background: linear-gradient(135deg, var(--color-pink), var(--color-violet) 55%, var(--color-cyan));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.arcade-tagline {
-  margin-top: 0.4rem;
-  color: var(--color-text-dim);
-  letter-spacing: 0.06em;
-  font-size: 0.95rem;
-}
-
-/* --------------------------------------------------------------------------
-   HUD pills
-   -------------------------------------------------------------------------- */
-.hud {
+.nav-actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.7rem;
+  gap: 0.4rem;
 }
 
-.hud-pill {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.45rem 1rem;
-  border: 1px solid var(--color-panel-edge);
-  border-radius: 999px;
-  background: var(--color-panel);
-}
-
-.hud-label {
-  font-size: 0.7rem;
+.nav-btn {
+  font: inherit;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-text-dim);
+  padding: 0.38rem 0.7rem;
+  border-radius: 999px;
+  color: var(--color-text);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  cursor: pointer;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 100ms ease;
 }
 
-.hud-value {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: var(--color-cyan);
-  font-variant-numeric: tabular-nums;
-  min-width: 2ch;
-  text-align: right;
+.nav-btn--icon {
+  padding: 0.38rem 0.6rem;
 }
 
-.hud-pill--star .hud-value {
+.nav-btn:hover {
+  border-color: var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.nav-btn:active {
+  transform: scale(0.95);
+}
+
+.nav-btn.is-active,
+.nav-btn.is-muted {
+  border-color: var(--color-star);
   color: var(--color-star);
 }
 
 /* --------------------------------------------------------------------------
-   Board + glowing canvas
+   HUD
    -------------------------------------------------------------------------- */
-.board-wrap {
-  position: relative;
-  width: 100%;
-  max-width: 760px;
+.hud {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
 }
 
-#board {
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.55rem 0.4rem;
+  border-radius: var(--radius-md);
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  backdrop-filter: blur(8px);
+}
+
+.stat-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.stat-value {
+  font-size: 1.18rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.stat-value.lives {
+  color: var(--color-pink);
+  text-shadow: var(--glow-pink);
+  letter-spacing: 0.06em;
+}
+
+/* --------------------------------------------------------------------------
+   Stage & Canvas
+   -------------------------------------------------------------------------- */
+.stage {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--color-panel-edge);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 24px rgba(77, 227, 255, 0.12);
+  background: #070a1c;
+  touch-action: none;
+}
+
+#canvas {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-panel-edge);
-  background: linear-gradient(180deg, rgba(11, 14, 33, 0.95), rgba(5, 6, 15, 0.98));
-  box-shadow: 0 0 24px rgba(77, 227, 255, 0.12), inset 0 0 40px rgba(155, 107, 255, 0.06);
-  touch-action: none;
+  aspect-ratio: 520 / 600;
 }
 
 /* --------------------------------------------------------------------------
@@ -184,82 +202,95 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-lg);
+  padding: 1.25rem;
   background: rgba(5, 6, 15, 0.78);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(5px);
 }
 
 .overlay.hidden {
   display: none;
 }
 
-.overlay-panel {
-  width: min(88%, 400px);
+.modal {
+  width: 100%;
+  max-width: 340px;
+  padding: 1.8rem 1.5rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, rgba(28, 36, 78, 0.96), rgba(14, 18, 42, 0.96));
+  border: 1px solid var(--color-cyan);
+  box-shadow: var(--glow-cyan);
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.8rem;
-  padding: 2rem 1.6rem;
-  text-align: center;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-panel-edge);
-  background: linear-gradient(135deg, rgba(30, 38, 82, 0.95), rgba(18, 23, 52, 0.95));
+  gap: 0.85rem;
 }
 
-.overlay-title {
-  font-size: 1.6rem;
+.modal-title {
+  font-size: 1.55rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.overlay-text {
+.modal-text {
+  font-size: 0.92rem;
   color: var(--color-text-dim);
-  font-size: 0.95rem;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
-.overlay-button {
-  margin-top: 0.4rem;
+.modal-score {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-star);
+}
+
+.modal-score.hidden {
+  display: none;
+}
+
+.action-btn {
+  margin-top: 0.2rem;
   padding: 0.7rem 1.8rem;
-  font: inherit;
+  border: none;
+  border-radius: 999px;
+  font-size: 0.92rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-void);
-  background: linear-gradient(135deg, var(--color-star), var(--color-cyan));
-  border: none;
-  border-radius: 999px;
+  background: linear-gradient(135deg, var(--color-cyan), var(--color-emerald));
   cursor: pointer;
-  transition: transform var(--speed-fast) ease, box-shadow var(--speed-med) ease;
+  box-shadow: var(--glow-cyan);
+  transition: transform 150ms ease, box-shadow 150ms ease;
 }
 
-.overlay-button:hover {
-  box-shadow: var(--glow-cyan);
+.action-btn:hover {
   transform: translateY(-2px);
 }
 
-.overlay-button:active {
-  transform: scale(0.97);
+.action-btn:active {
+  transform: translateY(0);
 }
 
 /* --------------------------------------------------------------------------
-   Footer
+   Hint
    -------------------------------------------------------------------------- */
-.arcade-footer {
-  margin-top: auto;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-faint);
+.hint {
   text-align: center;
+  font-size: 0.78rem;
+  color: var(--color-text-faint);
 }
 
-/* --------------------------------------------------------------------------
-   Responsive
-   -------------------------------------------------------------------------- */
-@media (max-width: 560px) {
-  .arcade {
-    padding: 1rem 0.75rem 1.5rem;
-    gap: 1rem;
-  }
+kbd {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 5px;
+  border: 1px solid var(--color-panel-edge);
+  background: var(--color-panel);
+  font-family: inherit;
+  font-size: 0.72rem;
+  color: var(--color-text-dim);
 }
