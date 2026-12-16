@@ -39,7 +39,7 @@ vm.createContext(sandbox);
 
 // Expose internals for testing
 const testSrc = src + `
-;globalThis.__test = { game, LEVELS, input, loadLevel, updatePlayer, updateEnemies, updateItems, tileAt, isSolid, startNewGame, levelClear, respawn, hurtPlayer, STATE, TILE, ROWS, START_HEARTS, MAX_HEARTS, COMBO_WINDOW, COIN_SCORE, updatePlatforms, platformCollide, get player() { return player; }, get enemies() { return enemies; }, get pickups() { return pickups; }, get items() { return items; }, get platforms() { return platforms; } };
+;globalThis.__test = { game, LEVELS, input, loadLevel, updatePlayer, updateEnemies, updateItems, tileAt, isSolid, startNewGame, startLevel, levelClear, respawn, hurtPlayer, bumpBlock, toggleMute, STATE, TILE, ROWS, START_HEARTS, MAX_HEARTS, COMBO_WINDOW, COIN_SCORE, COINS_PER_LIFE, STOMP_BOUNCE, STOMP_BOUNCE_HOLD, updatePlatforms, platformCollide, get player() { return player; }, get enemies() { return enemies; }, get pickups() { return pickups; }, get items() { return items; }, get platforms() { return platforms; }, get checkpoint() { return checkpoint; } };
 `;
 vm.runInContext(testSrc, sandbox);
 const T = sandbox.__test;
@@ -399,6 +399,99 @@ check('level 1 has a hopper', T.enemies.some((e) => e.type === 'hopper'));
   T.updateItems(1 / 60);
   check('heart pickup restores a heart', T.game.hearts === 2);
   check('mushroom pickup adds a life', T.game.lives === livesBefore + 1);
+}
+
+// 6. Bugfix & new-feature regression checks
+console.log('Bugfixes & improvements:');
+
+// Moving platforms cleared between levels (no leak from L4/L6 to L5/L1)
+{
+  T.loadLevel(3); // L4 Cavern Climb has 1 moving platform
+  const p4 = T.platforms.length;
+  T.loadLevel(4); // L5 Pipe Works has 0
+  const p5 = T.platforms.length;
+  T.loadLevel(5); // L6 Sky Gardens has 2
+  const p6 = T.platforms.length;
+  T.loadLevel(0); // L1 Sunny Meadows has 0
+  const p1 = T.platforms.length;
+  check('moving platforms do not leak across levels', p4 === 1 && p5 === 0 && p6 === 2 && p1 === 0);
+}
+
+// Every level has a checkpoint standing above solid ground, and respawn preserves it
+{
+  let allValidCp = true;
+  for (let i = 0; i < T.LEVELS.length; i++) {
+    T.loadLevel(i);
+    if (!T.checkpoint || !T.isSolid(T.tileAt(T.checkpoint.x, T.checkpoint.y + 1))) {
+      allValidCp = false;
+    }
+  }
+  check('all 9 levels have checkpoint on solid ground', allValidCp);
+
+  T.startNewGame();
+  const cp = T.checkpoint;
+  T.player.x = cp.x * T.TILE;
+  T.player.y = (cp.y + 1) * T.TILE - T.player.h;
+  T.updatePlayer(1 / 60);
+  check('touching checkpoint activates game.checkpoint', !!T.game.checkpoint && T.game.checkpoint.x === cp.x);
+  T.game.hearts = 0;
+  T.respawn();
+  check(
+    'respawn restores player at checkpoint with refilled hearts',
+    !!T.game.checkpoint &&
+    Math.abs(T.player.x - (cp.x * T.TILE + 4)) < 2 &&
+    T.game.hearts === T.START_HEARTS
+  );
+}
+
+// 50 coins grants a 1-UP extra life
+{
+  T.startNewGame();
+  T.game.coins = T.COINS_PER_LIFE - 1;
+  const livesBefore = T.game.lives;
+  T.items.push({ x: T.player.x, y: T.player.y, taken: false, anim: 0 });
+  T.updateItems(1 / 60);
+  check('50th coin awards 1-UP extra life', T.game.coins === T.COINS_PER_LIFE && T.game.lives === livesBefore + 1);
+}
+
+// Hold-Jump stomp gives higher bounce than normal stomp
+{
+  T.startNewGame();
+  const e1 = { type: 'goomba', x: 200, y: 292, w: 28, h: 28, vx: 0, speed: 60, vy: 0, alive: true, squish: 0, anim: 0, hopTimer: 1 };
+  T.enemies.push(e1);
+  T.player.x = 200; T.player.y = 266; T.player.vy = 200; T.input.jump = false;
+  T.updateEnemies(1 / 60);
+  const vyTap = T.player.vy;
+
+  const e2 = { type: 'goomba', x: 260, y: 292, w: 28, h: 28, vx: 0, speed: 60, vy: 0, alive: true, squish: 0, anim: 0, hopTimer: 1 };
+  T.enemies.push(e2);
+  T.player.x = 260; T.player.y = 266; T.player.vy = 200; T.input.jump = true;
+  T.updateEnemies(1 / 60);
+  const vyHold = T.player.vy;
+  T.input.jump = false;
+  check('hold-jump stomp bounces higher than unheld stomp', vyTap === -T.STOMP_BOUNCE && vyHold === -T.STOMP_BOUNCE_HOLD);
+}
+
+// Bumping a ? block from below defeats an enemy standing on top of it
+{
+  T.startNewGame();
+  // Level 1 has '?' at col 27, row 6
+  const qx = 27; const qy = 6;
+  const atop = { type: 'goomba', x: qx * T.TILE + 2, y: qy * T.TILE - 28, w: 28, h: 28, vx: 0, speed: 60, vy: 0, alive: true, squish: 0, anim: 0, hopTimer: 1 };
+  T.enemies.push(atop);
+  T.bumpBlock(qx, qy);
+  check('bumping block from below defeats enemy on top', !atop.alive && T.tileAt(qx, qy) === 'X');
+}
+
+// Mute toggle & startLevel
+{
+  const m0 = T.game.muted;
+  T.toggleMute();
+  const m1 = T.game.muted;
+  T.toggleMute();
+  check('mute toggle flips muted state', m1 === !m0 && T.game.muted === m0);
+  T.startLevel(3);
+  check('startLevel jumps directly to chosen level', T.game.levelIndex === 3 && T.game.state === T.STATE.PLAYING);
 }
 
 console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED' : `\n${failures} FAILURES`);

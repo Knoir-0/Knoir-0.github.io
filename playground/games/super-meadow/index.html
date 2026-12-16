@@ -43,29 +43,33 @@
         <div class="overlay" id="overlay">
           <h2 class="overlay-title" id="overlay-title">Super Meadow</h2>
           <p class="overlay-text" id="overlay-text">
-            Run and jump across <strong>9 levels</strong> of meadows, caverns, and skies.<br>
+            Run and jump across <strong>9 levels</strong> of meadows, caverns, skies, and castles.<br>
             <strong>&larr;</strong> <strong>&rarr;</strong> to move &middot;
-            <strong>Space</strong> / <strong>&uarr;</strong> to jump (tap again mid-air to double jump) &middot;
-            stomp goombles and hoppers, grab coins for combos, ride moving platforms, bounce off springs, smash bricks — and reach the flag!
+            <strong>Space</strong> / <strong>&uarr;</strong> to jump (tap again mid-air to double jump, hold while stomping for a super bounce) &middot;
+            chain coins for combos, hit checkpoints, and reach the flag!
           </p>
           <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+          <div class="level-select" id="level-select" aria-label="Level select"></div>
         </div>
       </div>
 
-      <!-- HUD: lives + timer -->
+      <!-- HUD: lives + actions + timer -->
       <div class="hud">
         <div class="lives" id="lives" aria-label="Lives remaining"></div>
-        <div class="timer-wrap">
-          <span class="timer-label">Time</span>
-          <span class="timer-value" id="timer">300</span>
+        <div class="hud-right">
+          <button class="hud-btn" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute / Unmute (M)">🔊</button>
+          <button class="hud-btn" id="pause-btn" type="button" aria-label="Pause game" title="Pause (P)">⏸</button>
+          <div class="timer-wrap">
+            <span class="timer-label">Time</span>
+            <span class="timer-value" id="timer">300</span>
+          </div>
         </div>
       </div>
 
       <p class="controls-hint">
-        <kbd>&larr;</kbd><kbd>&rarr;</kbd> or <kbd>A</kbd><kbd>D</kbd> to move &middot;
-        <kbd>Space</kbd>/<kbd>&uarr;</kbd>/<kbd>W</kbd> to jump (twice = double jump) &middot;
-        bounce on <kbd>R</kbd> springs, ride <kbd>P</kbd> platforms &middot; smash <kbd>B</kbd> bricks &middot;
-        touch <kbd>C</kbd> checkpoints &middot; <kbd>P</kbd> to pause
+        <kbd>&larr;</kbd><kbd>&rarr;</kbd> or <kbd>A</kbd><kbd>D</kbd> move &middot;
+        <kbd>Space</kbd>/<kbd>&uarr;</kbd>/<kbd>W</kbd> jump &amp; double jump (hold on stomp for super bounce) &middot;
+        <kbd>P</kbd>/<kbd>Esc</kbd> pause &middot; <kbd>M</kbd> mute
       </p>
 
       <!-- Touch controls (shown on small screens) -->

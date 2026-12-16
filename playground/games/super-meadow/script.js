@@ -19,21 +19,23 @@ const ACCEL = 2400;
 const FRICTION = 1900;
 const JUMP_VEL = 760;        // px/s (jump height ~ 4 tiles)
 const MAX_FALL = 900;
-const STOMP_BOUNCE = 420;    // px/s bounce after stomping a goomba
-const SPRING_VEL = 1050;     // px/s mega bounce from a spring tile
-const SPRING_ENEMY_VEL = 720; // stronger bounce when launched by an enemy
+const STOMP_BOUNCE = 420;      // px/s bounce after stomping a goomba
+const STOMP_BOUNCE_HOLD = 650; // px/s higher bounce when holding jump on stomp
+const SPRING_VEL = 1050;       // px/s mega bounce from a spring tile
+const SPRING_ENEMY_VEL = 720;  // stronger bounce when launched by an enemy
 
-const LEVEL_TIME = 300;      // seconds per level
+const LEVEL_TIME = 300;        // seconds per level
 const START_LIVES = 3;
-const START_HEARTS = 2;      // damage buffer before a hit is lethal
+const START_HEARTS = 2;        // damage buffer before a hit is lethal
 const MAX_HEARTS = 4;
-const DOUBLE_JUMP_VEL = 680; // slightly weaker second jump
+const DOUBLE_JUMP_VEL = 680;   // slightly weaker second jump
 
 const COIN_SCORE = 50;
+const COINS_PER_LIFE = 50;     // every 50 coins awards a 1-UP extra life
 const STOMP_SCORE = 100;
 const FLAG_SCORE = 1000;
-const TIME_BONUS = 5;        // score per remaining second
-const COMBO_WINDOW = 1.1;    // seconds between coins to keep a combo alive
+const TIME_BONUS = 5;          // score per remaining second
+const COMBO_WINDOW = 1.1;      // seconds between coins to keep a combo alive
 
 /* --------------------------------------------------------------------------
    Level definitions
@@ -62,12 +64,12 @@ const LEVELS = [
       '.......=====..............B?B................====...........o.o.............',
       '..........................###.......g............h....................F.....',
       '..S..........g............###..........g....g..g..g..g..g..g................',
-      '..........................###...............................................',
+      '..........................###.........c.....................................',
       '############.#########.####################.#######################.########',
       '############.#########.####################.#######################.########',
       '############.#########.####################.#######################.########',
       '############.#########.####################.#######################.########',
-      '############.#########.###############c####.#######################.########',
+      '############.#########.####################.#######################.########',
     ],
   },
   {
@@ -81,7 +83,7 @@ const LEVELS = [
       '.........=======..........ooo..........h............B?B...............====..',
       '............................................................#####...........',
       '........................................................#########...........',
-      '..S......g.....g..........g...R.M........g..g......#########.#########g#F#..',
+      '..S......g.....g..........g...R.M..c.....g..g......#########.#########g#F#..',
       '################...###################......###############.....##########.#',
       '################...###################......###############.....##########.#',
       '################...###################......###############.....##########.#',
@@ -125,7 +127,7 @@ const LEVELS = [
       '.................................o.####.....====.......B?B..................',
       '.........................====...............................................',
       '......................................................................F.....',
-      '..............g............g..........g....g..g..g..g..g....................',
+      '..............g............g.....c....g....g..g..g..g..g....................',
       '####################.k.##################...################################',
       '####################...##################...################################',
       '####################...##################...################################',
@@ -144,7 +146,7 @@ const LEVELS = [
       '.........=========...............................................========...',
       '..................................ooo.................................F.....',
       '.....................g............=====.....................................',
-      '..S......g...................g...............R..............................',
+      '..S......g...................g......c........R..............................',
       '#######PP#####PP########PP#####PP########PP#####PP########PP#####PP#########',
       '#######PP#####PP########PP#####PP########PP#####PP########PP#####PP#########',
       '#######PP#####PP########PP#####PP########PP#####PP########PP#####PP#########',
@@ -170,7 +172,7 @@ const LEVELS = [
       '..............o............................o......................====......',
       '.............===.....oo...........====.........oo................B?B........',
       '..S..................====......................====.........................',
-      '..................g..........g....................g..........g..............',
+      '..................g..........g......c.............g..........g..............',
       '####################.k.##################...############k#####...###########',
       '####################...##################...##################...###########',
     ],
@@ -187,7 +189,7 @@ const LEVELS = [
       '..........ooo.................................................ooo...........',
       '.........=========...........................................========.......',
       '..S...................................................................F.....',
-      '.......g..........g..........gR.........g..........g..........g.............',
+      '.......g..........g..........gR..c......g..........g..........g.............',
       '#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^################',
       '#################################################################^^^^^^^^^^^',
       '#################################################################^^^^^^^^^^^',
@@ -207,7 +209,7 @@ const LEVELS = [
       '..........ooo.......................ooo.......................ooo...........',
       '.........=========.................=========.................========.......',
       '..S...................................................................F.....',
-      '.......s..........s..........s............s.....s..s..s..s..................',
+      '.......s..........s..........s...c........s.....s..s..s..s..................',
       '#####BB...#####BB...#####BB...#####BB...#####BB...#####BB...#####BB...#####B',
       '#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^',
       '############################################################################',
@@ -228,7 +230,7 @@ const LEVELS = [
       '............................................................................',
       '............................................................................',
       '..S...................................................................F.....',
-      '.......g..........g..........s..........g..........s..........g.............',
+      '.......g..........g..........s...c......g..........s..........g.............',
       '#####BB...#####BB...#####BB...#####BB...#####BB...#####BB...#####BB...#####B',
       '#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^^^^^#####^',
       '############################################################################',
@@ -255,6 +257,9 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayText = document.getElementById('overlay-text');
 const overlayButton = document.getElementById('overlay-button');
+const levelSelectEl = document.getElementById('level-select');
+const muteBtn = document.getElementById('mute-btn');
+const pauseBtn = document.getElementById('pause-btn');
 
 /* --------------------------------------------------------------------------
    Game state
@@ -278,6 +283,7 @@ const game = {
   combo: 0,
   comboTimer: 0,
   bestLevel: loadBestLevel(),
+  muted: loadMuted(),
   checkpoint: null,   // { x, y } respawn point set by touching a checkpoint flag
   banner: null,       // { text, life, max } brief level-intro banner
 };
@@ -291,6 +297,9 @@ let pickups = [];         // hearts and 1-UP mushrooms
 let flag = null;          // { x, y (tile), baseY }
 let platforms = [];       // moving platforms: { x, y, w, h, baseX, minX, maxX, dir, speed, dx }
 let checkpoint = null;    // mid-level respawn { x, y } while flag is on screen
+let bumpedBlocks = [];    // { tx, ty, offset, vel } visual bounce for hit ? blocks
+let springAnims = [];     // { tx, ty, timer } spring squash/rebound animation
+let ambientMotes = [];    // drifting theme particles (embers, cave sparkles, sky pollen)
 let levelTimeAccum = 0;
 
 /* --------------------------------------------------------------------------
@@ -316,12 +325,36 @@ function saveBestLevel() {
   catch { /* ignore */ }
 }
 
+function loadMuted() {
+  try { return localStorage.getItem('super-meadow-muted') === '1'; }
+  catch { return false; }
+}
+
+function saveMuted() {
+  try { localStorage.setItem('super-meadow-muted', game.muted ? '1' : '0'); }
+  catch { /* ignore */ }
+}
+
+function renderMuteBtn() {
+  if (!muteBtn) return;
+  muteBtn.textContent = game.muted ? '🔇' : '🔊';
+  muteBtn.classList.toggle('muted', game.muted);
+  if (muteBtn.setAttribute) muteBtn.setAttribute('aria-pressed', game.muted ? 'true' : 'false');
+}
+
+function toggleMute() {
+  game.muted = !game.muted;
+  saveMuted();
+  renderMuteBtn();
+}
+
 /* --------------------------------------------------------------------------
     Audio (tiny WebAudio synth SFX — no assets needed)
     -------------------------------------------------------------------------- */
 let audioCtx = null;
 
 function ensureAudio() {
+  if (game.muted) return;
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -332,7 +365,7 @@ function ensureAudio() {
 }
 
 function tone(freq, dur, type = 'square', vol = 0.05, slideTo = 0, delay = 0) {
-  if (!audioCtx) return;
+  if (game.muted || !audioCtx) return;
   try {
     const t0 = audioCtx.currentTime + delay;
     const osc = audioCtx.createOscillator();
@@ -394,9 +427,19 @@ const KEY_MAP = {
 };
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyP') {
+  if (e.code === 'KeyP' || e.code === 'Escape') {
     if (game.state === STATE.PLAYING) pauseGame();
     else if (game.state === STATE.PAUSED) resumeGame();
+    return;
+  }
+  if (e.code === 'KeyM') {
+    toggleMute();
+    return;
+  }
+  if ((e.code === 'Enter' || e.code === 'Space') && game.state !== STATE.PLAYING) {
+    e.preventDefault();
+    ensureAudio();
+    handleOverlayAction();
     return;
   }
   ensureAudio();
@@ -432,13 +475,32 @@ document.querySelectorAll('.touch-btn').forEach((btn) => {
   btn.addEventListener('pointerleave', press(false));
 });
 
-overlayButton.addEventListener('click', () => {
-  ensureAudio();
+function handleOverlayAction() {
   if (game.state === STATE.MENU) startNewGame();
+  else if (game.state === STATE.PAUSED) resumeGame();
   else if (game.state === STATE.LEVEL_CLEAR) nextLevel();
   else if (game.state === STATE.DEAD) respawn();
   else if (game.state === STATE.GAME_OVER || game.state === STATE.VICTORY) startNewGame();
+}
+
+overlayButton.addEventListener('click', () => {
+  ensureAudio();
+  handleOverlayAction();
 });
+
+if (muteBtn) {
+  muteBtn.addEventListener('click', () => {
+    toggleMute();
+    if (!game.muted) ensureAudio();
+  });
+}
+
+if (pauseBtn) {
+  pauseBtn.addEventListener('click', () => {
+    if (game.state === STATE.PLAYING) pauseGame();
+    else if (game.state === STATE.PAUSED) resumeGame();
+  });
+}
 
 /* --------------------------------------------------------------------------
    Level loading
@@ -456,12 +518,17 @@ function loadLevel(index) {
   enemies = [];
   items = [];
   pickups = [];
+  platforms = [];
+  bumpedBlocks = [];
+  springAnims = [];
   flag = null;
+  checkpoint = null;
   game.particles = [];
   game.floaters = [];
   game.cameraX = 0;
   game.timeLeft = LEVEL_TIME;
   levelTimeAccum = 0;
+  seedAmbientMotes(def.theme);
 
   for (let y = 0; y < grid.length; y++) {
     for (let x = 0; x < gridW; x++) {
@@ -515,12 +582,16 @@ function makePlayer(px, py) {
     x: px, y: py, w: 24, h: 30,
     vx: 0, vy: 0,
     onGround: false,
+    wasOnGround: false,
     facing: 1,
     invuln: 0,
     anim: 0,
     dead: false,
     airJumps: 1,       // double jump available while airborne
     jumpCut: false,    // variable-jump cut only applies to the current jump
+    scaleX: 1,
+    scaleY: 1,
+    skidTimer: 0,
   };
 }
 
@@ -579,8 +650,11 @@ function springBounce(ent) {
       if (isPlayer) {
         ent.jumpCut = true;          // spring launch ignores variable-jump cut
         ent.airJumps = 1;            // spring restores the double jump
+        ent.scaleX = 0.78;
+        ent.scaleY = 1.28;
         game.shake = Math.max(game.shake, 0.06);
       }
+      springAnims.push({ tx, ty, timer: 0.28 });
       spawnDust(ent.x + ent.w / 2, ent.y + ent.h);
       sfx.spring();
       return;
@@ -685,8 +759,19 @@ function updatePlayer(dt) {
   if (input.left) target -= MOVE_SPEED;
   if (input.right) target += MOVE_SPEED;
   if (target !== 0) {
+    // Skid dust when reversing at speed on ground
+    if (p.onGround && Math.sign(target) !== Math.sign(p.vx) && Math.abs(p.vx) > 130) {
+      p.skidTimer -= dt;
+      if (p.skidTimer <= 0) {
+        spawnDust(p.x + p.w / 2, p.y + p.h);
+        p.skidTimer = 0.08;
+      }
+    }
     p.facing = target > 0 ? 1 : -1;
-    p.vx += Math.sign(target * MOVE_SPEED - p.vx) * ACCEL * dt;
+    const diff = target - p.vx;
+    const step = ACCEL * dt;
+    if (Math.abs(diff) <= step) p.vx = target;
+    else p.vx += Math.sign(diff) * step;
     if (Math.abs(p.vx) > MOVE_SPEED) p.vx = Math.sign(p.vx) * MOVE_SPEED;
   } else {
     const drop = FRICTION * dt;
@@ -705,6 +790,8 @@ function updatePlayer(dt) {
       p.coyote = 0;
       p.jumpBuffer = 0;
       p.jumpCut = false;
+      p.scaleX = 0.82;
+      p.scaleY = 1.22;
       spawnDust(p.x + p.w / 2, p.y + p.h);
       sfx.jump();
     } else if (p.airJumps > 0 && p.vy > -JUMP_VEL * 0.9) {
@@ -713,6 +800,8 @@ function updatePlayer(dt) {
       p.airJumps -= 1;
       p.jumpBuffer = 0;
       p.jumpCut = false;
+      p.scaleX = 0.8;
+      p.scaleY = 1.24;
       spawnSparkle(p.x + p.w / 2, p.y + p.h, '#9ad7ff');
       sfx.doubleJump();
     }
@@ -726,10 +815,25 @@ function updatePlayer(dt) {
   }
 
   // Gravity
+  const prevVy = p.vy;
+  const wasOnGround = p.onGround;
   p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL);
 
   moveEntity(p, dt);
   platformCollide(p, dt);
+
+  // Landing squash & dust
+  if (p.onGround && !wasOnGround && prevVy > 180) {
+    p.scaleX = 1.24;
+    p.scaleY = 0.78;
+    spawnDust(p.x + p.w / 2, p.y + p.h);
+  }
+  p.wasOnGround = p.onGround;
+
+  // Smooth squash-and-stretch recovery
+  const ease = Math.min(1, dt * 14);
+  p.scaleX += (1 - p.scaleX) * ease;
+  p.scaleY += (1 - p.scaleY) * ease;
 
   // Head bump on question/brick blocks
   if (p.headHit) {
@@ -756,9 +860,10 @@ function updatePlayer(dt) {
     killPlayer();
   }
 
-  // Camera follows player
-  const targetCam = p.x + p.w / 2 - VIEW_W * 0.4;
-  game.cameraX = Math.max(0, Math.min(targetCam, gridW * TILE - VIEW_W));
+  // Smooth camera with subtle facing look-ahead
+  const lookAhead = p.facing * 42;
+  const targetCam = Math.max(0, Math.min(p.x + p.w / 2 + lookAhead - VIEW_W * 0.4, gridW * TILE - VIEW_W));
+  game.cameraX += (targetCam - game.cameraX) * Math.min(1, dt * 10);
 
   // Touching a checkpoint flag sets the mid-level respawn point (once)
   if (checkpoint && !game.checkpoint &&
@@ -778,24 +883,57 @@ function updatePlayer(dt) {
   }
 }
 
+function awardCoin(fx, fy) {
+  game.coins += 1;
+  game.combo += 1;
+  game.comboTimer = COMBO_WINDOW;
+  const pts = COIN_SCORE * Math.min(game.combo, 8);
+  addScore(pts);
+  addFloater(fx, fy, `+${pts}${game.combo > 1 ? ` x${Math.min(game.combo, 8)}` : ''}`);
+  sfx.coin(game.combo);
+  if (game.coins > 0 && game.coins % COINS_PER_LIFE === 0) {
+    game.lives += 1;
+    renderLives();
+    addFloater(fx, fy - 18, '1-UP!');
+    spawnSparkle(fx, fy, '#58d858');
+    sfx.powerup();
+  }
+}
+
+function knockEnemiesAbove(tx, ty) {
+  const bx1 = tx * TILE - 4;
+  const bx2 = (tx + 1) * TILE + 4;
+  const topY = ty * TILE;
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const onTileX = e.x + e.w > bx1 && e.x < bx2;
+    const onTileY = Math.abs((e.y + e.h) - topY) <= 10;
+    if (onTileX && onTileY) {
+      e.alive = false;
+      e.squish = 0.4;
+      addScore(STOMP_SCORE);
+      addFloater(e.x + e.w / 2, e.y, `+${STOMP_SCORE}`);
+      spawnDust(e.x + e.w / 2, e.y + e.h / 2);
+      sfx.stomp();
+    }
+  }
+}
+
 function bumpBlock(tx, ty) {
   const c = tileAt(tx, ty);
   if (c === '?') {
     grid[ty][tx] = 'X'; // used block
-    game.coins += 1;
-    game.combo += 1;
-    game.comboTimer = COMBO_WINDOW;
-    const pts = COIN_SCORE * Math.min(game.combo, 8);
-    addScore(pts);
+    bumpedBlocks.push({ tx, ty, offset: -8, vel: 55 });
+    knockEnemiesAbove(tx, ty);
     spawnCoinPop(tx * TILE + TILE / 2, ty * TILE);
-    addFloater(tx * TILE + TILE / 2, ty * TILE, `+${pts}${game.combo > 1 ? ` x${Math.min(game.combo, 8)}` : ''}`);
-    sfx.coin(game.combo);
+    awardCoin(tx * TILE + TILE / 2, ty * TILE);
   } else if (c === 'B') {
     // Bricks shatter when head-bumped from below; side hits just jiggle them
     grid[ty][tx] = '.';
+    knockEnemiesAbove(tx, ty);
     addScore(10);
     game.shake = Math.max(game.shake, 0.1);
-    spawnSparkle(tx * TILE + TILE / 2, ty * TILE + TILE / 2, '#b06a30');
+    spawnBrickDebris(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
     sfx.brick();
     const roll = Math.random();
     if (roll < 0.1) {
@@ -844,8 +982,11 @@ function updateEnemies(dt) {
       if (stomping && e.type !== 'spiky') {
         e.alive = false;
         e.squish = 0.4;
-        player.vy = -STOMP_BOUNCE; // bounce
+        player.vy = -(input.jump ? STOMP_BOUNCE_HOLD : STOMP_BOUNCE); // hold jump for higher bounce
+        player.jumpCut = false;
         player.airJumps = 1;       // stomps refill the double jump
+        player.scaleX = 0.84;
+        player.scaleY = 1.2;
         // Chain bonus: consecutive stomps without touching the ground score 2x, 4x, ...
         const chain = player.airStomps || 0;
         const pts = STOMP_SCORE * Math.pow(2, chain);
@@ -876,14 +1017,8 @@ function updateItems(dt) {
     const box = { x: it.x + 6, y: it.y + 4, w: 20, h: 24 };
     if (!player.dead && overlaps(player, box)) {
       it.taken = true;
-      game.coins += 1;
-      game.combo += 1;
-      game.comboTimer = COMBO_WINDOW;
-      const pts = COIN_SCORE * Math.min(game.combo, 8);
-      addScore(pts);
-      addFloater(it.x + TILE / 2, it.y, `+${pts}${game.combo > 1 ? ` x${Math.min(game.combo, 8)}` : ''}`);
       spawnSparkle(it.x + TILE / 2, it.y + TILE / 2, '#ffd86b');
-      sfx.coin(game.combo);
+      awardCoin(it.x + TILE / 2, it.y);
     }
   }
 
@@ -954,13 +1089,16 @@ function respawn() {
   hideOverlay();
   game.state = STATE.PLAYING;
   game.hearts = START_HEARTS; // hearts refill on respawn (lives do not)
+  const savedCp = game.checkpoint;
   loadLevel(game.levelIndex);
   // Resume from the level's checkpoint flag if one was touched
-  if (game.checkpoint) {
-    player.x = game.checkpoint.x * TILE + 4;
-    player.y = game.checkpoint.y * TILE - player.h + 2;
+  if (savedCp) {
+    game.checkpoint = savedCp;
+    player.x = savedCp.x * TILE + 4;
+    player.y = savedCp.y * TILE - player.h + 2;
     player.vx = 0;
     player.vy = 0;
+    game.cameraX = Math.max(0, Math.min(player.x + player.w / 2 - VIEW_W * 0.4, gridW * TILE - VIEW_W));
   }
   renderHud();
   renderLives();
@@ -1070,10 +1208,33 @@ function renderTimer() {
 /* --------------------------------------------------------------------------
    Overlay
    -------------------------------------------------------------------------- */
+function renderLevelSelect() {
+  if (!levelSelectEl) return;
+  levelSelectEl.innerHTML = '';
+  const show = game.state === STATE.MENU || game.state === STATE.GAME_OVER ||
+               game.state === STATE.VICTORY || game.state === STATE.PAUSED;
+  levelSelectEl.classList.toggle('hidden', !show);
+  if (!show) return;
+  LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const cleared = idx < game.bestLevel;
+    const current = idx === game.levelIndex && game.state !== STATE.MENU;
+    btn.className = 'level-btn' + (cleared ? ' level-btn--cleared' : '') + (current ? ' level-btn--current' : '');
+    btn.textContent = `${idx + 1}. ${lvl.name}${cleared ? ' ★' : ''}`;
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      startLevel(idx);
+    });
+    levelSelectEl.appendChild(btn);
+  });
+}
+
 function showOverlay(title, html, buttonLabel) {
   overlayTitle.textContent = title;
   overlayText.innerHTML = html;
   overlayButton.textContent = buttonLabel;
+  renderLevelSelect();
   overlay.classList.remove('hidden');
 }
 
@@ -1083,12 +1244,10 @@ function hideOverlay() {
 
 function pauseGame() {
   game.state = STATE.PAUSED;
-  showOverlay('Paused', 'Press <strong>P</strong> or the button to resume.', 'Resume');
-  overlayButton.onclick = () => { resumeGame(); };
+  showOverlay('Paused', 'Press <strong>P</strong> / <strong>Esc</strong> or click Resume to continue.', 'Resume');
 }
 
 function resumeGame() {
-  overlayButton.onclick = null;
   hideOverlay();
   game.state = STATE.PLAYING;
 }
@@ -1125,6 +1284,44 @@ function spawnSparkle(x, y, color) {
   }
 }
 
+function spawnBrickDebris(x, y) {
+  const dirs = [
+    { vx: -130, vy: -320 },
+    { vx: 130, vy: -320 },
+    { vx: -70, vy: -220 },
+    { vx: 70, vy: -220 },
+  ];
+  for (const d of dirs) {
+    game.particles.push({
+      x, y,
+      vx: d.vx + (Math.random() - 0.5) * 40,
+      vy: d.vy,
+      life: 0.65,
+      max: 0.65,
+      color: '#b06a30',
+      size: 7,
+      debris: true,
+      rot: Math.random() * Math.PI,
+      vrot: (Math.random() - 0.5) * 14,
+    });
+  }
+}
+
+function seedAmbientMotes(theme) {
+  ambientMotes = [];
+  const count = theme === 'castle' ? 28 : theme === 'cave' ? 24 : 18;
+  for (let i = 0; i < count; i++) {
+    ambientMotes.push({
+      x: Math.random() * VIEW_W,
+      y: Math.random() * VIEW_H,
+      r: 1.2 + Math.random() * 2.2,
+      vx: theme === 'castle' ? (Math.random() - 0.5) * 18 : -8 - Math.random() * 14,
+      vy: theme === 'castle' ? -25 - Math.random() * 35 : (Math.random() - 0.5) * 10,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+}
+
 function spawnCoinPop(x, y) {
   game.particles.push({
     x, y: y - 4,
@@ -1144,7 +1341,8 @@ function updateFx(dt) {
     pt.life -= dt;
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
-    if (!pt.coin) pt.vy += 600 * dt;
+    if (!pt.coin) pt.vy += (pt.debris ? 950 : 600) * dt;
+    if (pt.debris) pt.rot += pt.vrot * dt;
   }
   game.particles = game.particles.filter((pt) => pt.life > 0);
 
@@ -1153,6 +1351,22 @@ function updateFx(dt) {
     f.y -= 40 * dt;
   }
   game.floaters = game.floaters.filter((f) => f.life > 0);
+
+  for (const b of bumpedBlocks) {
+    b.offset += b.vel * dt;
+    b.vel += 280 * dt;
+    if (b.offset >= 0) b.offset = 0;
+  }
+  bumpedBlocks = bumpedBlocks.filter((b) => b.offset < 0);
+
+  for (const sp of springAnims) sp.timer -= dt;
+  springAnims = springAnims.filter((sp) => sp.timer > 0);
+
+  for (const m of ambientMotes) {
+    m.x = (m.x + m.vx * dt + VIEW_W) % VIEW_W;
+    m.y = (m.y + m.vy * dt + VIEW_H) % VIEW_H;
+    m.phase += dt * 3;
+  }
 
   if (game.shake > 0) game.shake -= dt;
 }
@@ -1192,7 +1406,13 @@ function render() {
   for (let ty = 0; ty < ROWS; ty++) {
     for (let tx = startX; tx < endX; tx++) {
       const c = tileAt(tx, ty);
-      if (c !== '.') drawTile(c, tx * TILE - cam, ty * TILE, theme);
+      if (c !== '.') {
+        let bumpY = 0;
+        for (const b of bumpedBlocks) {
+          if (b.tx === tx && b.ty === ty) { bumpY = b.offset; break; }
+        }
+        drawTile(c, tx * TILE - cam, ty * TILE + bumpY, theme, tx, ty);
+      }
     }
   }
 
@@ -1243,6 +1463,12 @@ function render() {
       ctx.beginPath();
       ctx.ellipse(pt.x - cam, pt.y, pt.size * 0.6, pt.size, 0, 0, Math.PI * 2);
       ctx.fill();
+    } else if (pt.debris) {
+      ctx.save();
+      ctx.translate(pt.x - cam, pt.y);
+      ctx.rotate(pt.rot);
+      ctx.fillRect(-pt.size / 2, -pt.size / 2, pt.size, pt.size * 0.75);
+      ctx.restore();
     } else {
       ctx.fillRect(pt.x - cam - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
     }
@@ -1261,6 +1487,11 @@ function render() {
   }
   ctx.globalAlpha = 1;
 
+  // In-canvas HUD: level progress bar + active coin combo badge
+  if (game.state === STATE.PLAYING && player && flag) {
+    drawCanvasHud();
+  }
+
   // Level intro banner
   if (game.banner) {
     const a = Math.max(0, Math.min(1, (game.banner.max - game.banner.life) / 0.3, game.banner.life / 0.5));
@@ -1278,7 +1509,74 @@ function render() {
   ctx.restore();
 }
 
+function drawCanvasHud() {
+  // Subtle level progress track at top-center
+  const barW = 200;
+  const barH = 6;
+  const barX = (VIEW_W - barW) / 2;
+  const barY = 14;
+  const totalPx = Math.max(1, flag.x * TILE);
+  const pct = Math.max(0, Math.min(1, player.x / totalPx));
+
+  ctx.fillStyle = 'rgba(5, 6, 15, 0.45)';
+  ctx.fillRect(barX - 4, barY - 4, barW + 8, barH + 8);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = '#58d858';
+  ctx.fillRect(barX, barY, barW * pct, barH);
+
+  // Checkpoint marker on progress bar
+  if (checkpoint) {
+    const cpPct = Math.max(0, Math.min(1, (checkpoint.x * TILE) / totalPx));
+    ctx.fillStyle = game.checkpoint ? '#58d858' : '#ffd86b';
+    ctx.fillRect(barX + barW * cpPct - 2, barY - 3, 4, barH + 6);
+  }
+  // Goal flag dot
+  ctx.fillStyle = '#ff5d8f';
+  ctx.fillRect(barX + barW - 2, barY - 3, 4, barH + 6);
+
+  // Player dot
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(barX + barW * pct, barY + barH / 2, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Active coin combo pill (top-left)
+  if (game.combo >= 2 && game.comboTimer > 0) {
+    const mult = Math.min(game.combo, 8);
+    const ratio = Math.max(0, Math.min(1, game.comboTimer / COMBO_WINDOW));
+    ctx.fillStyle = 'rgba(5, 6, 15, 0.65)';
+    ctx.fillRect(14, 12, 108, 30);
+    ctx.strokeStyle = 'rgba(255, 216, 107, 0.65)';
+    ctx.strokeRect(14.5, 12.5, 107, 29);
+    ctx.fillStyle = '#ffd86b';
+    ctx.font = 'bold 13px "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`COMBO x${mult}`, 22, 28);
+    ctx.fillStyle = 'rgba(255, 216, 107, 0.25)';
+    ctx.fillRect(22, 34, 92, 4);
+    ctx.fillStyle = '#ffd86b';
+    ctx.fillRect(22, 34, 92 * ratio, 4);
+  }
+}
+
 function drawBackdrop(theme, cam) {
+  const themeName = LEVELS[game.levelIndex].theme || 'meadow';
+
+  // Sun in meadow & sky themes
+  if (themeName === 'meadow' || themeName === 'sky') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 232, 130, 0.22)';
+    ctx.beginPath();
+    ctx.arc(VIEW_W - 110, 74, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath();
+    ctx.arc(VIEW_W - 110, 74, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Far hills
   ctx.fillStyle = theme.hillFar;
   for (let i = 0; i < 8; i++) {
@@ -1306,9 +1604,31 @@ function drawBackdrop(theme, cam) {
     ctx.arc(bx - 24, by + 8, 15, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // Castle lava ambient glow along bottom
+  if (themeName === 'castle') {
+    const glow = ctx.createLinearGradient(0, VIEW_H - 90, 0, VIEW_H);
+    glow.addColorStop(0, 'rgba(255, 70, 30, 0)');
+    glow.addColorStop(1, 'rgba(255, 70, 30, 0.22)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, VIEW_H - 90, VIEW_W, 90);
+  }
+
+  // Ambient drifting motes (embers / cave crystals / pollen)
+  const moteColor = themeName === 'castle' ? '#ff7b3a'
+    : themeName === 'cave' ? '#b388ff'
+    : 'rgba(255, 255, 230, 0.85)';
+  ctx.fillStyle = moteColor;
+  for (const m of ambientMotes) {
+    ctx.globalAlpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(m.phase));
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
-function drawTile(c, x, y, theme) {
+function drawTile(c, x, y, theme, tx, ty) {
   switch (c) {
     case '#':
       ctx.fillStyle = theme.ground;
@@ -1330,9 +1650,12 @@ function drawTile(c, x, y, theme) {
       ctx.moveTo(x + (TILE * 3) / 4, y + TILE / 2); ctx.lineTo(x + (TILE * 3) / 4, y + TILE);
       ctx.stroke();
       break;
-    case '?':
+    case '?': {
+      const shimmer = 0.5 + 0.5 * Math.sin(performance.now() / 240);
       ctx.fillStyle = '#e8a33d';
       ctx.fillRect(x, y, TILE, TILE);
+      ctx.fillStyle = `rgba(255, 240, 160, ${0.15 + shimmer * 0.25})`;
+      ctx.fillRect(x + 2, y + 2, TILE - 4, 8);
       ctx.strokeStyle = 'rgba(0,0,0,0.35)';
       ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
       ctx.fillStyle = '#fff';
@@ -1340,6 +1663,7 @@ function drawTile(c, x, y, theme) {
       ctx.textAlign = 'center';
       ctx.fillText('?', x + TILE / 2, y + TILE - 8);
       break;
+    }
     case 'X':
       ctx.fillStyle = '#7a6a55';
       ctx.fillRect(x, y, TILE, TILE);
@@ -1371,26 +1695,32 @@ function drawTile(c, x, y, theme) {
         ctx.fill();
       }
       break;
-    case 'R':
-      // Spring: coil base + bouncy top plate
+    case 'R': {
+      // Spring: coil base + bouncy top plate with squash/rebound animation
+      let compress = 0;
+      for (const sp of springAnims) {
+        if (sp.tx === tx && sp.ty === ty) {
+          compress = Math.sin((sp.timer / 0.28) * Math.PI) * 6;
+          break;
+        }
+      }
       ctx.fillStyle = '#8a8aa0';
-      ctx.fillRect(x + 6, y + 16, 20, 4);
+      ctx.fillRect(x + 6, y + 16 + compress * 0.5, 20, 4);
       ctx.fillRect(x + 6, y + 24, 20, 4);
       ctx.strokeStyle = '#c8c8d8';
       ctx.beginPath();
-      ctx.moveTo(x + 8, y + 20); ctx.lineTo(x + 24, y + 24);
-      ctx.moveTo(x + 24, y + 20); ctx.lineTo(x + 8, y + 24);
+      ctx.moveTo(x + 8, y + 20 + compress * 0.5); ctx.lineTo(x + 24, y + 24);
+      ctx.moveTo(x + 24, y + 20 + compress * 0.5); ctx.lineTo(x + 8, y + 24);
       ctx.stroke();
       ctx.fillStyle = '#ff5d5d';
-      ctx.fillRect(x + 2, y + 8, 28, 8);
+      ctx.fillRect(x + 2, y + 8 + compress, 28, 8);
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.fillRect(x + 2, y + 8, 28, 3);
+      ctx.fillRect(x + 2, y + 8 + compress, 28, 3);
       break;
+    }
     case 'c': {
       // Checkpoint flag: grey until touched, green once active
-      const on = !!(game.checkpoint && checkpoint &&
-        game.checkpoint.x * TILE + TILE - game.cameraX === x &&
-        game.checkpoint.y * TILE === y);
+      const on = !!(game.checkpoint && game.checkpoint.x === tx && game.checkpoint.y === ty);
       ctx.fillStyle = '#d8d8e8';
       ctx.fillRect(x + TILE / 2 - 2, y - TILE * 2, 4, TILE * 3);
       ctx.fillStyle = on ? '#58d858' : '#9aa0b8';
@@ -1401,6 +1731,12 @@ function drawTile(c, x, y, theme) {
       ctx.lineTo(x + TILE / 2 + 2, y - TILE * 2 + 18);
       ctx.closePath();
       ctx.fill();
+      if (on) {
+        ctx.fillStyle = '#ffd86b';
+        ctx.beginPath();
+        ctx.arc(x + TILE / 2, y - TILE * 2, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
       break;
     }
   }
@@ -1570,9 +1906,9 @@ function drawPlayer() {
   const legSwing = run ? Math.sin(p.anim) * 5 : 0;
 
   ctx.save();
-  ctx.translate(x + p.w / 2, y + p.h / 2);
-  ctx.scale(p.facing, 1);
-  ctx.translate(-p.w / 2, -p.h / 2);
+  ctx.translate(x + p.w / 2, y + p.h);
+  ctx.scale(p.facing * (p.scaleX || 1), p.scaleY || 1);
+  ctx.translate(-p.w / 2, -p.h);
 
   // Legs
   ctx.fillStyle = '#2b4c9b';
@@ -1606,21 +1942,27 @@ function drawPlayer() {
 /* --------------------------------------------------------------------------
    Game flow
    -------------------------------------------------------------------------- */
-function startNewGame() {
-  game.levelIndex = 0;
+function startLevel(index) {
+  const clamped = Math.max(0, Math.min(LEVELS.length - 1, index));
+  game.levelIndex = clamped;
   game.score = 0;
   game.coins = 0;
   game.lives = START_LIVES;
   game.hearts = START_HEARTS;
   game.combo = 0;
   game.comboTimer = 0;
-  game.bestLevel = Math.max(game.bestLevel, 1);
+  game.bestLevel = Math.max(game.bestLevel, clamped + 1);
   saveBestLevel();
-  loadLevel(0);
+  loadLevel(clamped);
   game.state = STATE.PLAYING;
   hideOverlay();
   renderHud();
   renderLives();
+  renderTimer();
+}
+
+function startNewGame() {
+  startLevel(0);
 }
 
 /* --------------------------------------------------------------------------
@@ -1642,12 +1984,6 @@ function frame(now) {
       updatePlayer(dt);
       updateEnemies(dt);
       updateItems(dt);
-
-      // Checkpoint flag becomes active once the flag pole scrolls into view
-      if (checkpoint && !game.checkpoint && flag &&
-          checkpoint.x * TILE < game.cameraX + VIEW_W) {
-        game.checkpoint = { x: checkpoint.x, y: checkpoint.y };
-      }
 
       // Level timer
       game.timeLeft -= dt;
@@ -1694,4 +2030,6 @@ loadLevel(0);          // show level 1 behind the start overlay
 renderHud();
 renderLives();
 renderTimer();
+renderMuteBtn();
+renderLevelSelect();
 requestAnimationFrame(frame);
