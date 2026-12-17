@@ -5,7 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#eef0eb" id="themeColorMeta" />
   <title>Jacob Banker — Senior Full Stack Developer</title>
-  <meta name="description" content="Jacob Banker — Senior Full Stack Developer. Building reliable, high-performance web applications and scalable systems." />
+  <meta name="description" content="Senior full-stack engineer with 7+ years building multi-tenant web platforms, data ingestion pipelines, and cloud infrastructure." />
+  <link rel="canonical" href="https://knoir.dev/" />
+  <meta property="og:type" content="profile" />
+  <meta property="og:url" content="https://knoir.dev/" />
+  <meta property="og:site_name" content="Jacob Banker" />
+  <meta property="og:title" content="Jacob Banker — Senior Full Stack Developer" />
+  <meta property="og:description" content="Senior full-stack engineer with 7+ years building multi-tenant web platforms, data ingestion pipelines, and cloud infrastructure." />
+  <meta property="og:image" content="https://knoir.dev/profile/profile.jpeg" />
+  <meta property="og:image:alt" content="Jacob Banker" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Jacob Banker",
+      "alternateName": "Knoir-0",
+      "jobTitle": "Senior Full Stack Developer",
+      "url": "https://knoir.dev/",
+      "image": "https://knoir.dev/profile/profile.jpeg",
+      "knowsAbout": [
+        "TypeScript",
+        "Java",
+        "Spring Boot",
+        "Python",
+        "Kotlin",
+        "Rust",
+        "C++",
+        "React",
+        "Angular",
+        "Node.js",
+        "GraphQL",
+        "PostgreSQL",
+        "MySQL",
+        "MongoDB",
+        "AWS",
+        "GCP",
+        "Azure"
+      ],
+      "sameAs": [
+        "https://github.com/Knoir-0",
+        "https://www.linkedin.com/in/jacob-banker-77a94197/",
+        "https://www.printables.com/@knoir_4400065/models"
+      ]
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2324472d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='26' fill='%23f7f8f5'%3EJB%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -587,13 +630,45 @@
         gap: 0.38rem;
       }
     }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .theme-toggle:hover,
+      .theme-toggle:active,
+      .cat-btn:active,
+      .dock-item:hover,
+      .dock-item:active,
+      .playground-link:hover,
+      .playground-link:active,
+      .playground-link:hover .playground-link-arrow {
+        transform: none;
+      }
+    }
   </style>
 </head>
 <body>
   <main class="card">
     <header class="top">
       <div class="identity">
-        <img class="avatar" src="profile/profile.jpeg" alt="Jacob Banker" />
+        <img class="avatar" src="profile/profile.jpeg" alt="Jacob Banker" width="62" height="62" decoding="async" />
         <div class="identity-text">
           <h1>Jacob Banker</h1>
           <div class="role">Senior Full Stack Developer</div>
@@ -601,8 +676,8 @@
       </div>
 
       <div class="top-actions">
-        <a class="handle" href="https://github.com/Knoir-0" target="_blank" rel="noopener">@Knoir-0</a>
-        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme" title="Toggle light / dark theme">
+        <a class="handle" href="https://github.com/Knoir-0" target="_blank" rel="noopener noreferrer">@Knoir-0</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch color theme" title="Toggle light / dark theme">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2"></path>
@@ -622,16 +697,16 @@
     </header>
 
     <p class="bio">
-      Experienced in building reliable, high-performance web applications at scale. Skilled at architecting efficient systems and ensuring infrastructure runs smoothly.
+      Senior full-stack engineer with 7+ years building multi-tenant web platforms, data ingestion pipelines, and cloud infrastructure - from Spring Boot and PostgreSQL backends to React and Angular frontends.
     </p>
 
     <section class="stack-box" aria-label="Technical Skills">
-      <div class="cat-tabs" role="tablist" aria-label="Skill categories">
-        <button class="cat-btn active" type="button" role="tab" aria-selected="true" data-cat="all">All</button>
-        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="lang">Languages &amp; Core</button>
-        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="web">Web</button>
-        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="data">Database</button>
-        <button class="cat-btn" type="button" role="tab" aria-selected="false" data-cat="cloud">Cloud</button>
+      <div class="cat-tabs" role="group" aria-label="Filter skills by category">
+        <button class="cat-btn active" type="button" aria-pressed="true" data-cat="all">All</button>
+        <button class="cat-btn" type="button" aria-pressed="false" data-cat="lang">Languages &amp; Core</button>
+        <button class="cat-btn" type="button" aria-pressed="false" data-cat="web">Web</button>
+        <button class="cat-btn" type="button" aria-pressed="false" data-cat="data">Database</button>
+        <button class="cat-btn" type="button" aria-pressed="false" data-cat="cloud">Cloud</button>
       </div>
       <div class="chips" id="chips">
         <span class="chip" data-cat="lang">TypeScript</span>
@@ -676,41 +751,59 @@
     </a>
 
     <nav class="dock" aria-label="External Links">
-      <a class="dock-item" href="https://github.com/Knoir-0" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"/></svg>
+      <a class="dock-item" href="https://github.com/Knoir-0" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"/></svg>
         GitHub
       </a>
-      <a class="dock-item" href="https://www.linkedin.com/in/jacob-banker-77a94197/" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 11l0 5"/><path d="M8 8l0 .01"/><path d="M12 16l0 -5"/><path d="M16 16v-3a2 2 0 0 0 -4 0"/></svg>
+      <a class="dock-item" href="https://www.linkedin.com/in/jacob-banker-77a94197/" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 11l0 5"/><path d="M8 8l0 .01"/><path d="M12 16l0 -5"/><path d="M16 16v-3a2 2 0 0 0 -4 0"/></svg>
         LinkedIn
       </a>
-      <a class="dock-item" href="https://www.printables.com/@knoir_4400065/models" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"/><path d="M12 12l8 -4.5"/><path d="M12 12l0 9"/><path d="M12 12l-8 -4.5"/></svg>
+      <a class="dock-item" href="https://www.printables.com/@knoir_4400065/models" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"/><path d="M12 12l8 -4.5"/><path d="M12 12l0 9"/><path d="M12 12l-8 -4.5"/></svg>
         Printables
       </a>
-      <button class="dock-item" id="copyMail" type="button" title="Copy j4username@gmail.com">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/></svg>
+      <button class="dock-item" id="copyMail" type="button" title="Copy j4username@gmail.com" aria-label="Copy email address j4username@gmail.com">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/></svg>
         <span id="mailText">Email</span>
       </button>
     </nav>
+    <div class="sr-only" id="liveStatus" aria-live="polite" aria-atomic="true"></div>
   </main>
 
   <script>
     const root = document.documentElement;
     const themeToggle = document.getElementById('themeToggle');
     const themeColorMeta = document.getElementById('themeColorMeta');
+    const liveStatus = document.getElementById('liveStatus');
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function announce(message) {
+      if (!liveStatus) return;
+      liveStatus.textContent = '';
+      requestAnimationFrame(() => {
+        liveStatus.textContent = message;
+      });
+    }
 
     function applyTheme(theme) {
       root.dataset.theme = theme;
       if (themeColorMeta) {
         themeColorMeta.setAttribute('content', theme === 'dark' ? '#0a0d0b' : '#eef0eb');
       }
+      if (themeToggle) {
+        const nextLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+        themeToggle.setAttribute('aria-label', nextLabel);
+        themeToggle.setAttribute('title', nextLabel);
+      }
     }
+
+    applyTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
 
     themeToggle.addEventListener('click', () => {
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
       applyTheme(next);
+      announce(`Switched to ${next} mode`);
       try {
         const systemTheme = mediaQuery.matches ? 'dark' : 'light';
         if (next === systemTheme) {
@@ -738,22 +831,27 @@
       btn.addEventListener('click', () => {
         catBtns.forEach((b) => {
           b.classList.remove('active');
-          b.setAttribute('aria-selected', 'false');
+          b.setAttribute('aria-pressed', 'false');
         });
         btn.classList.add('active');
-        btn.setAttribute('aria-selected', 'true');
+        btn.setAttribute('aria-pressed', 'true');
         const cat = btn.dataset.cat;
+        let visibleCount = 0;
         chips.forEach((c) => {
           if (cat === 'all') {
             c.classList.remove('dim', 'lit');
+            visibleCount++;
           } else if (c.dataset.cat === cat) {
             c.classList.remove('dim');
             c.classList.add('lit');
+            visibleCount++;
           } else {
             c.classList.remove('lit');
             c.classList.add('dim');
           }
         });
+        const label = btn.textContent.trim();
+        announce(cat === 'all' ? `Showing all ${visibleCount} skills` : `Highlighting ${visibleCount} ${label} skills`);
       });
     });
 
@@ -765,6 +863,7 @@
         await navigator.clipboard.writeText('j4username@gmail.com');
         copyMail.classList.add('copied');
         mailText.textContent = 'Copied!';
+        announce('Email address copied to clipboard');
         clearTimeout(copyResetTimer);
         copyResetTimer = setTimeout(() => {
           copyMail.classList.remove('copied');
