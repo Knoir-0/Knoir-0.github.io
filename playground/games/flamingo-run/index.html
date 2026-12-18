@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flamingo Beach — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-page">
+    <nav class="top-bar">
+      <a class="back-link" href="../../index.html">← Back to hub</a>
+      <div class="hud-row">
+        <span class="hud-pill"><span class="hud-label">Score</span> <span class="hud-value" id="score-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Best</span> <span class="hud-value" id="best-value">0</span></span>
+        <button class="hud-btn" id="pause-btn" type="button">Pause</button>
+        <button class="hud-btn" id="mute-btn" type="button">🔊</button>
+      </div>
+    </nav>
+
+    <section class="board-wrap" id="board-wrap">
+      <canvas id="board" width="800" height="300" aria-label="Flamingo Beach runner"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h1 class="overlay-title" id="overlay-title">Flamingo Beach</h1>
+          <p class="overlay-text" id="overlay-text">Loading…</p>
+          <button class="overlay-button" id="overlay-button" type="button">Run</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer">
+      A flamingo on holiday — and the tide waits for no bird. Hop the palm trees
+      (Space / ↑ / tap), duck under the seagulls (↓ / S), and survive as the
+      shoreline speeds up. Night falls every so often; the sand keeps score.
+      P / Esc pauses, M mutes.
+    </p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

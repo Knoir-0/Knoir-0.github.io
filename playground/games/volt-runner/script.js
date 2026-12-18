@@ -13,6 +13,8 @@
   const BASE_SPEED = 215;      // target speed at t=0
   const MAX_SPEED = 335;       // target speed ceiling
   const SPEED_RAMP = 1.6;      // px/s gained per second survived
+  const COMBO_WINDOW = 3;      // seconds to chain sparks for a score multiplier
+  const MUTE_KEY = 'voltRunnerMuted_v1';
   const GRAVITY = 1500;
   const MAX_FALL = 720;
   const JUMP_V = -545;
@@ -22,7 +24,7 @@
   const WALL_SLIDE_MAX = 140;  // capped fall speed while wall-sliding
   const COYOTE = 0.09;
   const BUFFER = 0.12;
-  const PW = 22, PH = 26;      // player size
+  const PW = 22, PH = 26;
   const DASH_SPEED = 560, DASH_TIME = 0.2;
   const SPARKS_PER_DASH = 5;
   const SPAWN_AHEAD = 900;     // generate terrain this far right of camera
@@ -40,6 +42,53 @@
   const scoreEl = document.getElementById('score-value');
   const bestEl = document.getElementById('best-value');
   const distEl = document.getElementById('dist-value');
+  const pauseBtn = document.getElementById('pause-btn');
+  const muteBtn = document.getElementById('mute-btn');
+
+  // ----- Audio (lazy WebAudio, created on first user gesture) -----
+  let audioCtx = null;
+  let muted = false;
+  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch { /* ignore */ }
+  function ensureAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(freq, dur, type, vol, slide) {
+    if (muted || !audioCtx) return;
+    try {
+      const t0 = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t0 + dur);
+      g.gain.setValueAtTime(vol || 0.06, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + dur);
+    } catch { /* ignore */ }
+  }
+  const sfx = {
+    jump() { beep(320, 0.12, 'square', 0.05, 220); },
+    wallJump() { beep(420, 0.1, 'square', 0.05, 180); },
+    dash() { beep(180, 0.22, 'sawtooth', 0.06, 480); },
+    spark() { beep(760, 0.09, 'triangle', 0.06, 240); },
+    arm() { beep(520, 0.18, 'square', 0.06, 520); },
+    nearMiss() { beep(980, 0.08, 'sine', 0.05, 200); },
+    death() { beep(220, 0.4, 'sawtooth', 0.08, -160); },
+    ui() { beep(440, 0.06, 'sine', 0.04, 60); },
+  };
+  function refreshMuteBtn() {
+    muteBtn.textContent = muted ? '\ud83d\udd07' : '\ud83d\udd0a';
+  }
+  function toggleMute() {
+    muted = !muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* ignore */ }
+    refreshMuteBtn();
+    if (!muted) { ensureAudio(); sfx.ui(); }
+  }
 
   // ----- State -----
   const S = {
@@ -49,6 +98,8 @@
     startX: 90,
     score: 0,
     best: 0,
+    combo: 0,
+    comboT: 0,
     sparks: 0,            // 0..SPARKS_PER_DASH
     dashArmed: false,
     shake: 0,
@@ -70,6 +121,7 @@
   let platforms = [];     // {x,y,w,h,type, ...}  type: 'ground'|'block'|'crumble'|'lifter'
   let hazards = [];       // {x,y,r,type:'spike'|'saw'}
   let sparksList = [];    // {x,y,t}
+  let popups = [];        // floating score text {x,y,life,text,color}
   let parts = [];         // particles {x,y,vx,vy,life,max,color,r}
   let genX = 0;           // world x generated up to
   let lastY = 0;          // top-y of last generated platform (for reachability)
@@ -228,7 +280,7 @@
   // ----- Reset / start -----
   function reset(seed) {
     rng = mulberry32(seed >>> 0);
-    S.time = 0; S.camX = 0; S.score = 0; S.sparks = 0;
+    S.time = 0; S.camX = 0; S.score = 0; S.sparks = 0; S.combo = 0; S.comboT = 0; popups = [];
     S.dashArmed = false; S.shake = 0; S.deathReason = '';
     platforms = []; hazards = []; sparksList = []; parts = [];
     genX = 0; lastY = 430;
@@ -247,11 +299,33 @@
   }
 
   function start() {
+    ensureAudio();
     if (S.phase === 'playing') return;
+    if (S.phase === 'paused') { togglePause(); return; }
     reset((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
     S.phase = 'playing';
     overlay.classList.add('hidden');
     syncHud();
+    sfx.ui();
+  }
+
+  function togglePause() {
+    if (S.phase === 'playing') {
+      S.phase = 'paused';
+      overlayTitle.textContent = 'Paused';
+      overlayText.textContent = 'The grid is holding its breath. Chained sparks and near-misses build your multiplier — spend it wisely.';
+      overlayButton.textContent = 'Resume';
+      overlay.classList.remove('hidden');
+      if (pauseBtn) pauseBtn.textContent = 'Resume';
+      sfx.ui();
+      syncHud();
+    } else if (S.phase === 'paused') {
+      S.phase = 'playing';
+      overlay.classList.add('hidden');
+      if (pauseBtn) pauseBtn.textContent = 'Pause';
+      sfx.ui();
+      syncHud();
+    }
   }
 
   function gameOver(reason) {
@@ -262,6 +336,7 @@
     burst(P.x + P.w / 2, P.y + P.h / 2, '#6ef7cf', 26);
     const s = score();
     if (s > S.best) { S.best = s; saveBest(s); }
+    sfx.death();
     overlayTitle.textContent = reason === 'fall' ? 'Lost the signal' : 'Flatlined';
     overlayText.textContent = (reason === 'fall'
       ? 'You fell into the neon void. '
@@ -269,6 +344,7 @@
       'Score ' + s + ' · ' + Math.floor((P.x - S.startX) / 10) + 'm · best ' + S.best + '.';
     overlayButton.textContent = 'Run it back';
     overlay.classList.remove('hidden');
+    if (pauseBtn) pauseBtn.textContent = 'Pause';
     syncHud();
   }
 
@@ -284,6 +360,11 @@
     }
   }
 
+  // ----- Popups -----
+  function popup(x, y, text, color) {
+    popups.push({ x, y, life: 0.9, text, color: color || '#ffe9a3' });
+  }
+
   // ----- Input -----
   function pressJump() {
     input.jumpHeld = true;
@@ -292,6 +373,8 @@
 
   window.addEventListener('keydown', (e) => {
     const k = e.key;
+    if (k === 'p' || k === 'P' || k === 'Escape') { togglePause(); e.preventDefault(); return; }
+    if (k === 'm' || k === 'M') { toggleMute(); e.preventDefault(); return; }
     if (k === 'ArrowLeft' || k === 'a' || k === 'A') { input.left = true; e.preventDefault(); }
     if (k === 'ArrowRight' || k === 'd' || k === 'D') { input.right = true; e.preventDefault(); }
     if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') {
@@ -327,6 +410,7 @@
     P.dashT = DASH_TIME;
     P.vy = 0;
     burst(P.x + P.w / 2, P.y + P.h / 2, '#ffd166', 14);
+    sfx.dash();
   }
 
   // ----- Physics -----
@@ -377,16 +461,19 @@
       if (P.onGround || P.coyote > 0) {
         P.vy = JUMP_V; P.buffer = 0; P.coyote = 0; P.onGround = false;
         burst(P.x + P.w / 2, P.y + P.h, '#9fffe0', 6);
+        sfx.jump();
       } else if (P.wallDir !== 0) {
         P.vy = WALL_JUMP_Y;
         P.vx = -P.wallDir * WALL_JUMP_X;
         P.buffer = 0; P.wallDir = 0;
         burst(P.x + (P.wallDir > 0 ? P.w : 0), P.y + P.h / 2, '#7ef3ff', 8);
+        sfx.wallJump();
       } else if (S.dashArmed && P.airJumps > 0) {
         // dash-jump: spend the dash for a strong air jump
         S.dashArmed = false; S.sparks = 0; P.airJumps--;
         P.vy = DJUMP_V; P.buffer = 0;
         burst(P.x + P.w / 2, P.y + P.h, '#ffd166', 10);
+        sfx.dash();
       }
     }
 
@@ -457,7 +544,19 @@
         const cx = clamp(h.x, P.x, P.x + P.w);
         const cy = clamp(h.y, P.y, P.y + P.h);
         const dx = h.x - cx, dy = h.y - cy;
-        if (dx * dx + dy * dy < h.r * h.r) { gameOver('hit'); return; }
+        const d2 = dx * dx + dy * dy;
+        if (d2 < h.r * h.r) { gameOver('hit'); return; }
+        // near-miss: hazard just passed behind the runner within a hair's breadth
+        if (!h.nearDone && h.x < P.x - 4) {
+          if (d2 < (h.r + 34) * (h.r + 34)) {
+            h.nearDone = true;
+            S.score += 25;
+            popup(h.x, h.y - 26, 'NEAR MISS +25', '#7ef3ff');
+            sfx.nearMiss();
+          } else {
+            h.nearDone = true;
+          }
+        }
       }
     }
 
@@ -467,10 +566,17 @@
       const dx = (P.x + P.w / 2) - sp.x, dy = (P.y + P.h / 2) - sp.y;
       if (dx * dx + dy * dy < 26 * 26) {
         sparksList.splice(i, 1);
-        S.score += 15;
+        S.combo++; S.comboT = COMBO_WINDOW;
+        const mult = Math.min(S.combo, 5);
+        const pts = 15 * mult;
+        S.score += pts;
+        popup(sp.x, sp.y - 24, '+' + pts + (mult > 1 ? '  x' + mult : ''), '#ffe9a3');
         if (!S.dashArmed) {
           S.sparks++;
-          if (S.sparks >= SPARKS_PER_DASH) { S.dashArmed = true; burst(sp.x, sp.y, '#ffd166', 12); }
+          if (S.sparks >= SPARKS_PER_DASH) { S.dashArmed = true; burst(sp.x, sp.y, '#ffd166', 12); popup(sp.x, sp.y - 46, 'DASH ARMED!', '#ffd166'); sfx.arm(); }
+          else sfx.spark();
+        } else {
+          sfx.spark();
         }
         burst(sp.x, sp.y, '#ffe9a3', 5);
       }
@@ -492,6 +598,16 @@
       }
     }
     for (const s of sparksList) s.t += dt;
+    if (S.comboT > 0) {
+      S.comboT -= dt;
+      if (S.comboT <= 0) { S.comboT = 0; S.combo = 0; }
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const q = popups[i];
+      q.life -= dt;
+      q.y -= 34 * dt;
+      if (q.life <= 0) popups.splice(i, 1);
+    }
     for (let i = parts.length - 1; i >= 0; i--) {
       const q = parts[i];
       q.life -= dt;
@@ -658,7 +774,7 @@
     ctx.restore();
 
     // HUD extras (screen-space): dash meter
-    if (S.phase === 'playing') {
+    if (S.phase === 'playing' || S.phase === 'paused') {
       ctx.save();
       ctx.fillStyle = 'rgba(10,14,30,0.7)';
       ctx.fillRect(12, 12, 120, 14);
@@ -675,6 +791,25 @@
         ctx.fillRect(14, 14, 116 * (S.sparks / SPARKS_PER_DASH), 10);
       }
       ctx.restore();
+      if (S.combo > 1 && S.comboT > 0) {
+        ctx.save();
+        ctx.globalAlpha = S.comboT < 1 ? Math.max(0.3, S.comboT) : 1;
+        ctx.fillStyle = '#ffd166';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('COMBO x' + Math.min(S.combo, 5), 12, 46);
+        ctx.fillStyle = 'rgba(255,209,102,0.4)';
+        ctx.fillRect(12, 51, 80 * (S.comboT / COMBO_WINDOW), 4);
+        ctx.restore();
+      }
+      const spd = Math.min(MAX_SPEED, BASE_SPEED + SPEED_RAMP * S.time);
+      if (spd > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(126,243,255,0.5)';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(Math.round(spd) + ' px/s', W - 12, 22);
+        ctx.restore();
+      }
     }
   }
 
@@ -690,6 +825,9 @@
 
   // ----- Boot -----
   S.best = loadBest();
+  refreshMuteBtn();
+  if (pauseBtn) pauseBtn.addEventListener('click', togglePause);
+  muteBtn.addEventListener('click', toggleMute);
   reset(1234);
   S.phase = 'ready';
   overlayTitle.textContent = 'Volt Runner';
@@ -745,5 +883,8 @@
     hazardCount() { return hazards.length; },
     sparkCount() { return sparksList.length; },
     distance() { return Math.floor((P.x - S.startX) / 10); },
+    togglePause,
+    toggleMute,
+    isMuted() { return muted; },
   };
 })();
