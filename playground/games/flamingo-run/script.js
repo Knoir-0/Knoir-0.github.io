@@ -27,8 +27,8 @@
     palmBig:    { w: 34, h: 70, y: 0, kind: 'palm' },
     palmCluster:{ w: 62, h: 56, y: 0, kind: 'palm' },
     crab:      { w: 28, h: 22, y: 0, kind: 'palm' },    // low beach hazard
-    gullLow:    { w: 38, h: 24, y: 34, kind: 'gull' },   // jump over
-    gullHigh:   { w: 38, h: 24, y: 96, kind: 'gull' },   // duck under
+    gullLow:    { w: 38, h: 24, y: 12, kind: 'gull' },   // jump over
+    gullHigh:   { w: 38, h: 24, y: 38, kind: 'gull' },   // duck under
   };
 
   // ---------- DOM ----------
@@ -55,6 +55,14 @@
   }
   const randRange = (a, b) => a + rand() * (b - a);
 
+  // ---------- Safe storage (survives file://, sandboxed iframes, private mode) ----------
+  function storageGet(key) {
+    try { return window.localStorage.getItem(key); } catch { return null; }
+  }
+  function storageSet(key, val) {
+    try { window.localStorage.setItem(key, val); } catch { /* ignore */ }
+  }
+
   // ---------- State ----------
   const state = {
     phase: 'ready',          // ready | playing | paused | over
@@ -62,7 +70,7 @@
     speed: SPEED_START,
     dist: 0,                 // px scrolled
     score: 0,
-    best: Number(localStorage.getItem(SAVE_KEY)) || 0,
+    best: Number(storageGet(SAVE_KEY)) || 0,
     milestone: 0,            // last milestone hit
     flashT: 0,               // milestone flash timer
     obstacles: [],
@@ -97,26 +105,34 @@
 
   // ---------- Audio ----------
   let audioCtx = null;
-  let muted = localStorage.getItem(MUTE_KEY) === '1';
+  let muted = storageGet(MUTE_KEY) === '1';
   function ensureAudio() {
     if (!audioCtx) {
       try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
       catch { audioCtx = null; }
     }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx && audioCtx.state === 'suspended') {
+      try {
+        const res = audioCtx.resume();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch { /* ignore */ }
+    }
   }
   function beep(freq, dur, type = 'square', gain = 0.05, slide = 0) {
     if (muted || !audioCtx) return;
-    const t = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g).connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + dur + 0.02);
+    try {
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+      g.gain.setValueAtTime(gain, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+    } catch { /* ignore */ }
   }
   const sfx = {
     jump: () => beep(300, 0.14, 'square', 0.045, 240),
@@ -130,7 +146,7 @@
   function refreshMuteBtn() { muteBtn.textContent = muted ? '🔇' : '🔊'; }
   function toggleMute() {
     muted = !muted;
-    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    storageSet(MUTE_KEY, muted ? '1' : '0');
     refreshMuteBtn();
     if (!muted) { ensureAudio(); sfx.ui(); }
   }
@@ -176,6 +192,7 @@
     player.onGround = true;
     player.ducking = false;
     player.legPhase = 0;
+    player.jumpHeld = false;
     scoreValue.textContent = '0';
     bestValue.textContent = String(state.best);
   }
@@ -195,7 +212,7 @@
     sfx.hit();
     if (state.score > state.best) {
       state.best = state.score;
-      localStorage.setItem(SAVE_KEY, String(state.best));
+      storageSet(SAVE_KEY, String(state.best));
     }
     bestValue.textContent = String(state.best);
     const isRecord = state.score >= state.best && state.score > 0;
@@ -690,9 +707,9 @@
   }
 
   // ---------- Main loop ----------
-  let lastT = performance.now();
+  let lastT = 0;
   function frame(now) {
-    const dt = Math.min(0.033, (now - lastT) / 1000);
+    const dt = lastT ? Math.max(0, Math.min(0.033, (now - lastT) / 1000)) : 0;
     lastT = now;
     stepOnce(dt);
     draw(nightFactor());
@@ -700,41 +717,57 @@
   }
 
   // ---------- Input ----------
+  function isJumpKey(e) {
+    return e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW'
+      || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W';
+  }
+  function isDuckKey(e) {
+    return e.code === 'ArrowDown' || e.code === 'KeyS'
+      || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S';
+  }
+
   document.addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    switch (e.code) {
-      case 'Space':
-      case 'ArrowUp':
-      case 'KeyW':
+    if (isJumpKey(e)) {
+      e.preventDefault();
+      ensureAudio();
+      if (state.phase === 'playing') pressJump();
+      else if (state.phase === 'ready' || state.phase === 'over') start();
+      else if (state.phase === 'paused') togglePause();
+      return;
+    }
+    if ((e.code === 'Enter' || e.key === 'Enter') && state.phase !== 'playing') {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag !== 'A' && document.activeElement !== pauseBtn && document.activeElement !== muteBtn) {
         e.preventDefault();
         ensureAudio();
-        if (state.phase === 'playing') pressJump();
-        else if (state.phase === 'ready' || state.phase === 'over') start();
-        else if (state.phase === 'paused') togglePause();
-        break;
-      case 'ArrowDown':
-      case 'KeyS':
-        e.preventDefault();
-        setDuck(true);
-        break;
-      case 'KeyP':
-      case 'Escape':
-        togglePause();
-        break;
-      case 'KeyM':
-        toggleMute();
-        break;
+        if (state.phase === 'paused') togglePause();
+        else start();
+      }
+      return;
+    }
+    if (isDuckKey(e)) {
+      e.preventDefault();
+      setDuck(true);
+      return;
+    }
+    if (e.code === 'KeyP' || e.code === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+      togglePause();
+    } else if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
+      toggleMute();
     }
   });
   document.addEventListener('keyup', (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') releaseJump();
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') setDuck(false);
+    if (isJumpKey(e)) releaseJump();
+    if (isDuckKey(e)) setDuck(false);
   });
 
   // Touch / pointer: tap to jump, swipe down to duck.
   let touchY = null;
+  let pointerActive = false;
   canvas.addEventListener('pointerdown', (e) => {
     ensureAudio();
+    pointerActive = true;
     touchY = e.clientY;
     if (state.phase === 'ready' || state.phase === 'over') { start(); return; }
     if (state.phase === 'paused') { togglePause(); return; }
@@ -746,17 +779,36 @@
       touchY = null;
     }
   });
-  const endPointer = () => { touchY = null; setDuck(false); releaseJump(); };
-  canvas.addEventListener('pointerup', endPointer);
-  canvas.addEventListener('pointercancel', endPointer);
+  const endPointer = () => {
+    if (!pointerActive) return;
+    pointerActive = false;
+    touchY = null;
+    setDuck(false);
+    releaseJump();
+  };
+  window.addEventListener('pointerup', endPointer);
+  window.addEventListener('pointercancel', endPointer);
+  window.addEventListener('blur', () => {
+    pointerActive = false;
+    touchY = null;
+    setDuck(false);
+    releaseJump();
+  });
 
   overlayButton.addEventListener('click', () => {
+    overlayButton.blur();
     ensureAudio();
     if (state.phase === 'paused') togglePause();
     else start();
   });
-  pauseBtn.addEventListener('click', togglePause);
-  muteBtn.addEventListener('click', toggleMute);
+  overlay.addEventListener('click', (e) => {
+    if (e.target !== overlay) return;
+    ensureAudio();
+    if (state.phase === 'paused') togglePause();
+    else start();
+  });
+  pauseBtn.addEventListener('click', () => { pauseBtn.blur(); togglePause(); });
+  muteBtn.addEventListener('click', () => { muteBtn.blur(); toggleMute(); });
 
   // ---------- Boot ----------
   reset(20240614);

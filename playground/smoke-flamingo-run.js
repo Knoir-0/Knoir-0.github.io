@@ -205,6 +205,70 @@ async function main() {
     })()`);
     check('score rises while running', scored);
 
+    // 11. High gull hits standing flamingo and clears ducking flamingo
+    const highGullBehavior = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      // Standing should collide
+      F.start(); F.clearObstacles(); F.state.nextGap = 99999; F.setDuck(false);
+      F.addObstacle('gullHigh');
+      for (let i = 0; i < 240 && F.state.phase === 'playing'; i++) F.stepOnce(1/60);
+      const hitStanding = F.state.phase === 'over';
+      // Ducking should survive past the gull
+      F.start(); F.clearObstacles(); F.state.nextGap = 99999; F.setDuck(true);
+      F.addObstacle('gullHigh');
+      for (let i = 0; i < 240 && F.state.phase === 'playing'; i++) F.stepOnce(1/60);
+      const clearedDucking = F.state.phase === 'playing' && F.state.obstacles.length === 0;
+      F.setDuck(false);
+      return hitStanding && clearedDucking;
+    })()`);
+    check('high gull hits standing and clears ducking', highGullBehavior);
+
+    // 12. Real UI click on Start button + real rAF + Space key jump
+    await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html` });
+    await new Promise((r) => setTimeout(r, 700));
+    const btnPos = await evaluate(`(() => {
+      const r = document.getElementById('overlay-button').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: btnPos.x, y: btnPos.y, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: btnPos.x, y: btnPos.y, button: 'left', clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 450));
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 });
+    await new Promise((r) => setTimeout(r, 80));
+    const realUiPlay = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      return F.state.phase === 'playing'
+        && F.state.dist > 20
+        && document.getElementById('overlay').classList.contains('hidden')
+        && F.player.y < F.GROUND_Y;
+    })()`);
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 });
+    check('real UI click + rAF + Space jump plays smoothly', realUiPlay);
+
+    // 13. Regression: game still boots and plays when localStorage throws SecurityError
+    //     (Safari/Firefox file://, sandboxed iframes, private mode with storage blocked)
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        get() { throw new DOMException('The operation is insecure.', 'SecurityError'); }
+      });`,
+    });
+    await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html?nostorage=1` });
+    await new Promise((r) => setTimeout(r, 800));
+    const blockedStorageOk = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      if (!F) return false;
+      const readyText = document.getElementById('overlay-text').textContent;
+      if (/Loading/.test(readyText)) return false;
+      F.start();
+      F.clearObstacles();
+      F.addObstacle('crab');
+      for (let i = 0; i < 600 && F.state.phase === 'playing'; i++) F.stepOnce(1/60);
+      F.toggleMute();
+      return F.state.phase === 'over' && !document.getElementById('overlay').classList.contains('hidden');
+    })()`);
+    check('boots and plays when localStorage is blocked', blockedStorageOk);
+
     await new Promise((r) => setTimeout(r, 400));
     check('no page exceptions', exceptions.length === 0, exceptions.join(' | '));
   } finally {
