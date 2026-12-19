@@ -44,14 +44,17 @@
   var ENEMY_TYPES = {
     chaser: { r: 13, speed: 66, speedPerWave: 3, speedCap: 125, hp: 4, hpPerWave: 0.8, dmg: 12, score: 10, gems: 1, color: '#ff5d8f' },
     dart:   { r: 9,  speed: 150, speedPerWave: 4, speedCap: 260, hp: 2, hpPerWave: 0.2, dmg: 8,  score: 15, gems: 1, color: '#ffd86b' },
-    tank:   { r: 20, speed: 42, speedPerWave: 1.5, speedCap: 85, hp: 14, hpPerWave: 2, dmg: 22, score: 40, gems: 3, color: '#9b6bff' }
+    tank:   { r: 20, speed: 42, speedPerWave: 1.5, speedCap: 85, hp: 14, hpPerWave: 2, dmg: 22, score: 40, gems: 3, color: '#9b6bff' },
+    spitter: { r: 12, speed: 74, speedPerWave: 2.5, speedCap: 140, hp: 5, hpPerWave: 0.6, dmg: 10, score: 20, gems: 2, color: '#ff9d5c' },
+    splitter: { r: 16, speed: 58, speedPerWave: 2, speedCap: 110, hp: 9, hpPerWave: 1.2, dmg: 14, score: 25, gems: 2, color: '#7cffb0', splitInto: 2 },
+    mote:   { r: 7,  speed: 150, speedPerWave: 5, speedCap: 260, hp: 1, hpPerWave: 0.1, dmg: 6, score: 5, gems: 0, color: '#b9ffdd' }
   };
 
   // --------------------------------------------------------------------------
   // State
   // --------------------------------------------------------------------------
-  var mode = 'ready'; // ready | playing | levelup | over
-  var player, enemies, bullets, gems, particles, popups;
+  var mode = 'ready'; // ready | playing | paused | levelup | over
+  var player, enemies, bullets, foes, gems, particles, popups;
   var score, kills, wave, waveTimer, spawnTimer, survived, uidCounter;
   var pendingLevels, choices;
   var best = loadBest();
@@ -75,6 +78,7 @@
       speed: 230, speedCap: 420,
       fireRate: 3, dmg: 2, shots: 1, shotsCap: 5, pierce: 0, pierceCap: 4,
       magnet: 90, magnetCap: 340,
+      crit: 0, critCap: 0.6,
       level: 1, xp: 0,
       aim: -Math.PI / 2,
       fireTimer: 0,
@@ -83,6 +87,7 @@
     };
     enemies = [];
     bullets = [];
+    foes = [];
     gems = [];
     particles = [];
     popups = [];
@@ -147,11 +152,19 @@
     ensureAudio();
     if (mode === 'ready') { startGame(); return; }
     if (mode === 'over' && (k === ' ' || k === 'enter')) { resetAndHide(); return; }
+    if ((k === 'p' || k === 'escape') && (mode === 'playing' || mode === 'paused')) { togglePause(); return; }
     if (mode === 'playing' && (k === ' ' || k === 'shift')) tryDash();
   });
 
   document.addEventListener('keyup', function (e) {
     keys[e.key.toLowerCase()] = false;
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && mode === 'playing') togglePause();
+  });
+  window.addEventListener('blur', function () {
+    if (mode === 'playing') togglePause();
   });
 
   function canvasPoint(clientX, clientY) {
@@ -218,6 +231,16 @@
     blip(520, 0.12, 'triangle', 0.05, 240);
   }
 
+  function togglePause() {
+    if (mode === 'playing') {
+      mode = 'paused';
+      blip(300, 0.1, 'sine', 0.04, -80);
+    } else if (mode === 'paused') {
+      mode = 'playing';
+      blip(500, 0.1, 'sine', 0.04, 140);
+    }
+  }
+
   function resetAndHide() {
     resetState();
     elOverlay.classList.add('hidden');
@@ -243,13 +266,44 @@
   // --------------------------------------------------------------------------
   // Spawning
   // --------------------------------------------------------------------------
+  function makeEnemy(type, x, y) {
+    var def = ENEMY_TYPES[type];
+    var hp = Math.round(def.hp + def.hpPerWave * (wave - 1));
+    return {
+      uid: ++uidCounter,
+      type: type,
+      x: x, y: y,
+      r: def.r,
+      speed: Math.min(def.speedCap, def.speed + def.speedPerWave * (wave - 1)),
+      hp: hp,
+      maxHp: hp,
+      dmg: def.dmg,
+      score: def.score,
+      gems: def.gems,
+      color: def.color,
+      phase: Math.random() * Math.PI * 2,
+      hitFlash: 0,
+      fireCd: 1.2 + Math.random() * 1.2
+    };
+  }
+
+  function spawnMinion(type, x, y) {
+    if (enemies.length >= MAX_ENEMIES) return;
+    var def = ENEMY_TYPES[type];
+    var a = Math.random() * Math.PI * 2;
+    var dist = def.r + 6 + Math.random() * 12;
+    enemies.push(makeEnemy(type, x + Math.cos(a) * dist, y + Math.sin(a) * dist));
+  }
+
   function spawnEnemy(forceType) {
     if (enemies.length >= MAX_ENEMIES) return;
     var type = forceType;
     if (!type) {
       var roll = Math.random();
-      if (wave >= 3 && roll < 0.12) type = 'tank';
-      else if (wave >= 2 && roll < 0.4) type = 'dart';
+      if (wave >= 5 && roll < 0.1) type = 'splitter';
+      else if (wave >= 3 && roll < 0.22) type = 'tank';
+      else if (wave >= 4 && roll < 0.36) type = 'spitter';
+      else if (wave >= 2 && roll < 0.6) type = 'dart';
       else type = 'chaser';
     }
     var def = ENEMY_TYPES[type];
@@ -260,21 +314,7 @@
     else if (edge === 1) { x = W + def.r + 4; y = Math.random() * H; }
     else if (edge === 2) { x = Math.random() * W; y = H + def.r + 4; }
     else { x = -def.r - 4; y = Math.random() * H; }
-    enemies.push({
-      uid: ++uidCounter,
-      type: type,
-      x: x, y: y,
-      r: def.r,
-      speed: Math.min(def.speedCap, def.speed + def.speedPerWave * (wave - 1)),
-      hp: Math.round(def.hp + def.hpPerWave * (wave - 1)),
-      maxHp: Math.round(def.hp + def.hpPerWave * (wave - 1)),
-      dmg: def.dmg,
-      score: def.score,
-      gems: def.gems,
-      color: def.color,
-      phase: Math.random() * Math.PI * 2,
-      hitFlash: 0
-    });
+    enemies.push(makeEnemy(type, x, y));
   }
 
   function currentSpawnInterval() {
@@ -316,14 +356,16 @@
     var spread = 0.16 * (n - 1);
     for (var i = 0; i < n; i++) {
       var a = ang - spread / 2 + (n > 1 ? (spread * i) / (n - 1) : 0);
+      var crit = player.crit > 0 && Math.random() < player.crit;
       bullets.push({
         x: player.x + Math.cos(a) * (player.r + 4),
         y: player.y + Math.sin(a) * (player.r + 4),
         vx: Math.cos(a) * 500,
         vy: Math.sin(a) * 500,
-        r: 3.5,
+        r: crit ? 4.5 : 3.5,
         life: 0.95,
-        dmg: player.dmg,
+        dmg: crit ? player.dmg * 2.5 : player.dmg,
+        crit: crit,
         pierceLeft: player.pierce,
         hitIds: {}
       });
@@ -347,6 +389,8 @@
       });
     }
     shake = Math.min(10, shake + (e.type === 'tank' ? 6 : 2));
+    var splitInto = ENEMY_TYPES[e.type] ? (ENEMY_TYPES[e.type].splitInto || 0) : 0;
+    for (var s = 0; s < splitInto; s++) spawnMinion('mote', e.x, e.y);
     blip(e.type === 'tank' ? 120 : 220, 0.18, 'sawtooth', 0.05, -80);
   }
 
@@ -385,7 +429,10 @@
     { name: 'Overclocked Boots', desc: '+14% move speed', ok: function () { return player.speed < player.speedCap; }, apply: function () { player.speed = Math.min(player.speedCap, player.speed * 1.14); } },
     { name: 'Piercing Rounds', desc: 'Bullets pierce +1 enemy', ok: function () { return player.pierce < player.pierceCap; }, apply: function () { player.pierce = Math.min(player.pierceCap, player.pierce + 1); } },
     { name: 'Nano Repair', desc: 'Restore 45 HP', ok: function () { return player.hp < player.maxHp; }, apply: function () { player.hp = Math.min(player.maxHp, player.hp + 45); } },
-    { name: 'Magnet Core', desc: '+50% gem pickup range', ok: function () { return player.magnet < player.magnetCap; }, apply: function () { player.magnet = Math.min(player.magnetCap, player.magnet * 1.5); } }
+    { name: 'Magnet Core', desc: '+50% gem pickup range', ok: function () { return player.magnet < player.magnetCap; }, apply: function () { player.magnet = Math.min(player.magnetCap, player.magnet * 1.5); } },
+    { name: 'Precision Optics', desc: '+10% crit chance (crits hit 2.5x)', ok: function () { return player.crit < player.critCap; }, apply: function () { player.crit = Math.min(player.critCap, player.crit + 0.1); } },
+    { name: 'Reinforced Hull', desc: '+20 max HP, heal 20', ok: function () { return true; }, apply: function () { player.maxHp += 20; player.hp = Math.min(player.maxHp, player.hp + 20); } },
+    { name: 'Phase Capacitor', desc: '-18% dash cooldown', ok: function () { return player.dashCdMax > 1.0; }, apply: function () { player.dashCdMax *= 0.82; } }
   ];
 
   function showLevelUp() {
@@ -527,7 +574,8 @@
           e.hp -= b.dmg;
           e.hitFlash = 0.08;
           b.hitIds[e.uid] = true;
-          burst(b.x, b.y, '#e8ecff', 3, 90);
+          if (b.crit) popup(e.x, e.y - e.r - 10, 'CRIT!', '#ffd86b');
+          burst(b.x, b.y, b.crit ? '#ffd86b' : '#e8ecff', b.crit ? 6 : 3, 110);
           if (e.hp <= 0) {
             killEnemy(e, ei);
           }
@@ -555,6 +603,20 @@
         var sway = Math.sin(en.phase) * en.speed * 0.6;
         vx += (-ty / d) * sway;
         vy += (tx / d) * sway;
+      } else if (en.type === 'spitter') {
+        // Ranged kiter: holds ~190px and fires plasma bolts at the player.
+        var want = 190;
+        if (d < want - 30) { vx = -(tx / d) * en.speed; vy = -(ty / d) * en.speed; }
+        else if (d < want + 30) {
+          vx = (-ty / d) * en.speed * 0.8;
+          vy = (tx / d) * en.speed * 0.8;
+        } else { vx *= 0.4; vy *= 0.4; }
+        en.fireCd -= dt;
+        if (en.fireCd <= 0 && d < 360) {
+          en.fireCd = 2.1 + Math.random() * 0.9;
+          foes.push({ x: en.x, y: en.y, vx: (tx / d) * 250, vy: (ty / d) * 250, r: 5, life: 3.2, dmg: en.dmg });
+          blip(260, 0.08, 'sawtooth', 0.02, -60);
+        }
       }
       en.x += vx * dt;
       en.y += vy * dt;
@@ -580,6 +642,25 @@
       var pr = en.r + player.r - 2;
       if (pdx * pdx + pdy * pdy <= pr * pr) {
         damagePlayer(en.dmg, false);
+        if (mode !== 'playing') return;
+      }
+    }
+
+    // --- Enemy plasma ---
+    for (var fi = foes.length - 1; fi >= 0; fi--) {
+      var f = foes[fi];
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.life -= dt;
+      if (f.life <= 0 || f.x < -20 || f.x > W + 20 || f.y < -20 || f.y > H + 20) {
+        foes.splice(fi, 1);
+        continue;
+      }
+      var fdx = player.x - f.x, fdy = player.y - f.y;
+      var fr = f.r + player.r;
+      if (fdx * fdx + fdy * fdy <= fr * fr) {
+        foes.splice(fi, 1);
+        damagePlayer(f.dmg, false);
         if (mode !== 'playing') return;
       }
     }
@@ -681,13 +762,25 @@
     }
 
     // Bullets.
-    ctx.fillStyle = '#e8ecff';
-    ctx.shadowColor = '#4de3ff';
-    ctx.shadowBlur = 8;
     for (var bi = 0; bi < bullets.length; bi++) {
       var b = bullets[bi];
+      ctx.fillStyle = b.crit ? '#ffd86b' : '#e8ecff';
+      ctx.shadowColor = b.crit ? '#ffd86b' : '#4de3ff';
+      ctx.shadowBlur = b.crit ? 12 : 8;
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    // Enemy plasma.
+    for (var fi = 0; fi < foes.length; fi++) {
+      var f = foes[fi];
+      ctx.fillStyle = '#ff9d5c';
+      ctx.shadowColor = '#ff9d5c';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.shadowBlur = 0;
@@ -702,6 +795,22 @@
       ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
+      // Class ring: spitters get a charge ring, splitters a broken ring.
+      if (e.type === 'spitter') {
+        ctx.strokeStyle = 'rgba(255, 216, 107, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (e.type === 'splitter') {
+        ctx.strokeStyle = 'rgba(124, 255, 176, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       // Eye toward the player.
       var ex = player.x - e.x, ey = player.y - e.y;
       var el = Math.hypot(ex, ey) || 1;
@@ -780,7 +889,19 @@
       ctx.fillStyle = '#8a93c4';
       ctx.fillText('Press any key or tap to start', W / 2, H / 2 + 6);
       ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('WASD / arrows to move · Space to dash · guns aim themselves', W / 2, H / 2 + 34);
+      ctx.fillText('WASD / arrows to move · Space to dash · P pause · guns aim themselves', W / 2, H / 2 + 34);
+    }
+
+    // Paused overlay.
+    if (mode === 'paused') {
+      ctx.fillStyle = 'rgba(5, 6, 15, 0.6)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#e8ecff';
+      ctx.font = '800 28px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('PAUSED', W / 2, H / 2 - 8);
+      ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#8a93c4';
+      ctx.fillText('Press P or Esc to resume', W / 2, H / 2 + 22);
     }
 
     ctx.restore();
@@ -849,14 +970,17 @@
         wave: wave, level: player.level,
         xp: player.xp, xpNeed: xpNeedFor(player.level),
         kills: kills, survived: survived,
-        enemies: enemies.length, bullets: bullets.length, gems: gems.length,
+        enemies: enemies.length, bullets: bullets.length, gems: gems.length, foes: foes.length,
         fireRate: player.fireRate, dmg: player.dmg, shots: player.shots,
         speed: player.speed, pierce: player.pierce, magnet: player.magnet,
-        dashCd: player.dashCd,
+        crit: player.crit,
+        dashCd: player.dashCd, dashCdMax: player.dashCdMax,
         pendingLevels: pendingLevels
       };
     },
     start: function () { if (mode === 'ready') startGame(); },
+    pause: function () { if (mode === 'playing') togglePause(); },
+    resume: function () { if (mode === 'paused') togglePause(); },
     reset: resetAndHide,
     spawn: function (type) { spawnEnemy(type || 'chaser'); },
     hurt: function (n) { damagePlayer(n || 1, true); },

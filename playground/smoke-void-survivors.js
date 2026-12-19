@@ -129,11 +129,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('level-up overlay visible with 3 choices', await evalJs(
       `!document.getElementById('levelup-overlay').classList.contains('hidden') &&
        document.querySelectorAll('#upgrade-choices .upgrade-btn').length === 3`));
-    const statsBefore = { fireRate: s.fireRate, dmg: s.dmg, shots: s.shots, speed: s.speed, pierce: s.pierce, magnet: s.magnet, hp: s.hp };
+    const snapStats = (st) => ({ fireRate: st.fireRate, dmg: st.dmg, shots: st.shots, speed: st.speed, pierce: st.pierce, magnet: st.magnet, hp: st.hp, maxHp: st.maxHp, crit: st.crit, dashCdMax: st.dashCdMax });
+    const statsBefore = snapStats(s);
     await evalJs(`window.__voidSurvivors.chooseUpgrade(0)`);
     await sleep(100);
     s = await evalJs(`window.__voidSurvivors.state()`);
-    const statsAfter = { fireRate: s.fireRate, dmg: s.dmg, shots: s.shots, speed: s.speed, pierce: s.pierce, magnet: s.magnet, hp: s.hp };
+    const statsAfter = snapStats(s);
     check('upgrade applies and returns to playing', s.mode === 'playing' && JSON.stringify(statsBefore) !== JSON.stringify(statsAfter),
       `${JSON.stringify(statsBefore)} -> ${JSON.stringify(statsAfter)}`);
     check('level-up overlay hidden after pick', await evalJs(`document.getElementById('levelup-overlay').classList.contains('hidden')`));
