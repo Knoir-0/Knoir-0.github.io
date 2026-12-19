@@ -47,6 +47,10 @@ Open `games/minesweeper/index.html` (or click its card on the launcher). 9×9 bo
 
 Open `games/super-meadow/index.html` (or click its card on the launcher). A retro side-scrolling platformer with 9 themed levels. Move with arrow keys or A/D and jump with Up, W, or Space. Stomp goombas from above for 100 points — consecutive mid-air stomps without touching the ground score 2x, 4x, 8x, and so on, but spiky enemies can't be stomped. Grab coins, hit question blocks, dodge spikes and pits, and reach the flag pole to clear the level. You have 3 lives and 300 seconds per level, with bonus points for every second remaining. The high score is saved to localStorage.
 
+## Comet Catcher
+
+Open `games/comet-catcher/index.html` (or click its card on the launcher). Glide your stardust net with arrow keys, A/D, mouse, or touch. Catch falling stardust motes (1 point) and golden comets (5 points) — every 5 catches in a row raises your combo multiplier, and dropping a mote resets the streak. Avoid red comet shards: they drift toward your net, and each one you touch costs a life. The sky gets busier and faster the longer you survive. The high score is saved to localStorage.
+
 ## Features
 
 - **Clickable star** with glowing pulse animation and floating "+N" feedback

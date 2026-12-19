@@ -42,8 +42,8 @@ body {
 }
 
 .arcade-title-accent {
-  color: #e879f9;
-  text-shadow: 0 0 12px rgba(232, 121, 249, 0.7);
+  color: #ffb84d;
+  text-shadow: 0 0 12px rgba(255, 184, 77, 0.7);
 }
 
 .arcade-tagline {
@@ -77,13 +77,17 @@ body {
 
 .hud-value {
   font-weight: bold;
-  color: #e879f9;
+  color: #4de3ff;
   min-width: 1.2em;
   text-align: center;
 }
 
-.hud-value.rule {
-  font-size: 0.85rem;
+.hud-value.lives {
+  color: #f87171;
+  letter-spacing: 2px;
+}
+
+.hud-value.combo {
   color: #fbbf24;
 }
 
@@ -125,8 +129,8 @@ canvas#board {
 
 .overlay-title {
   margin: 0 0 8px;
-  color: #e879f9;
-  text-shadow: 0 0 14px rgba(232, 121, 249, 0.6);
+  color: #ffb84d;
+  text-shadow: 0 0 14px rgba(255, 184, 77, 0.6);
 }
 
 .overlay-text {
@@ -136,8 +140,8 @@ canvas#board {
 }
 
 .overlay-button {
-  background: #e879f9;
-  color: #1a0616;
+  background: #ffb84d;
+  color: #201002;
   border: none;
   padding: 10px 22px;
   border-radius: 8px;
@@ -147,8 +151,8 @@ canvas#board {
 }
 
 .overlay-button:hover {
-  background: #f3a8ff;
-  box-shadow: 0 0 16px rgba(232, 121, 249, 0.6);
+  background: #ffcd80;
+  box-shadow: 0 0 16px rgba(255, 184, 77, 0.6);
 }
 
 .arcade-footer {

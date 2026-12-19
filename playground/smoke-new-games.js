@@ -1,4 +1,4 @@
-// Headless smoke test for the three new games (Neon Tetris, Flappy Nebula, Synth Echo).
+// Headless smoke test for the two new games (Neon Tetris, Flappy Nebula).
 // Usage: node smoke-new-games.js
 const { spawn } = require('child_process');
 const http = require('http');
@@ -152,40 +152,6 @@ async function openPage(wsUrl) {
       await evalJs(`document.getElementById('overlay-button').click()`);
       await sleep(200);
       check('flappy: restart shows ready overlay', await evalJs(`!document.getElementById('overlay').classList.contains('hidden')`));
-      ws.close();
-    }
-
-    // ============ Synth Echo ============
-    {
-      const { ws, send, evalJs, errors } = await openPage(page.webSocketDebuggerUrl);
-      await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/games/simon/index.html` });
-      await sleep(1200);
-
-      check('simon: page loads without JS errors', errors.length === 0, errors.join(' | '));
-      check('simon: 4 pads present', await evalJs(`document.querySelectorAll('.pad').length === 4`));
-      check('simon: status Ready at boot', await evalJs(`document.getElementById('status').textContent === 'Ready'`));
-
-      await evalJs(`document.getElementById('overlay-button').click()`);
-      await sleep(300);
-      check('simon: overlay hides and status is Watch', await evalJs(
-        `document.getElementById('overlay').classList.contains('hidden') && document.getElementById('status').textContent === 'Watch'`
-      ));
-      check('simon: round counter shows 1', await evalJs(`document.getElementById('score').textContent === '1'`));
-
-      // Wait for playback to finish -> Repeat.
-      await sleep(1500);
-      check('simon: transitions to Repeat', await evalJs(`document.getElementById('status').textContent === 'Repeat'`));
-
-      // Press pads; if wrong the game ends, if right it advances. Either way no errors.
-      for (let i = 0; i < 6; i++) {
-        await evalJs(`document.querySelector('.pad[data-pad="0"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
-        await sleep(350);
-        const over = await evalJs(`!document.getElementById('overlay').classList.contains('hidden')`);
-        if (over) break;
-      }
-      check('simon: pad presses cause no JS errors', errors.length === 0, errors.join(' | '));
-      const status = await evalJs(`document.getElementById('status').textContent`);
-      check('simon: sane status after presses', ['Repeat', 'Watch', 'Nice', 'Over'].includes(status), `status=${status}`);
       ws.close();
     }
 

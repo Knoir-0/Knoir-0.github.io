@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comet Catcher — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back</a>
+    </nav>
+
+    <header class="arcade-header">
+      <h1 class="arcade-title">Comet <span class="arcade-title-accent">Catcher</span></h1>
+      <p class="arcade-tagline">Catch the stardust. Dodge the shards. Keep the streak alive.</p>
+    </header>
+
+    <section class="hud" aria-label="Game status">
+      <div class="hud-pill">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Best</span>
+        <span class="hud-value" id="best">0</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Lives</span>
+        <span class="hud-value lives" id="lives">❤❤❤</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Combo</span>
+        <span class="hud-value combo" id="combo">x1</span>
+      </div>
+    </section>
+
+    <div class="board-wrap">
+      <canvas id="board" width="480" height="360"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h2 class="overlay-title" id="overlay-title">Comet Catcher</h2>
+          <p class="overlay-text" id="overlay-text">
+            Slide your net with the mouse, touch, or arrow keys. Catch falling stardust for
+            points — gold motes pay big. Comet shards cost a life, so let them pass.
+            Three lives. Endless sky. How long can you keep the streak?
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Start</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="arcade-footer">
+      <p>Comet Catcher &middot; vanilla JS on a single canvas</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
