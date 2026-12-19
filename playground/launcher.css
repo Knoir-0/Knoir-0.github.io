@@ -502,6 +502,14 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--gravity {
+  background:
+    radial-gradient(circle at 62% 42%, rgba(253, 224, 71, 0.3), transparent 38%),
+    radial-gradient(circle at 25% 65%, rgba(244, 114, 182, 0.28), transparent 45%),
+    radial-gradient(circle at 78% 20%, rgba(52, 211, 153, 0.22), transparent 40%),
+    var(--color-nebula);
+}
+
 .game-card-art--orbit {
   background:
     radial-gradient(circle at 68% 30%, rgba(185, 168, 255, 0.32), transparent 45%),
@@ -676,10 +684,43 @@ body.party-mode .game-card-icon {
   to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 }
 
+/* 🪐 Gravity Flip (Konami interrupt) — the tiles float away */
+body.gravity-mode .game-grid {
+  perspective: 900px;
+}
+
+body.gravity-mode .game-grid > .game-card {
+  animation: gravityFloat 3.2s ease-in-out infinite alternate;
+  transition: transform 0.9s var(--ease-out-back);
+}
+
+body.gravity-mode .game-grid > .game-card:nth-child(3n)   { animation-delay: -0.9s; animation-duration: 2.7s; }
+body.gravity-mode .game-grid > .game-card:nth-child(3n+1) { animation-delay: -1.7s; animation-duration: 3.6s; }
+body.gravity-mode .game-grid > .game-card:nth-child(4n)   { animation-delay: -2.3s; }
+
+body.gravity-mode .game-card-icon {
+  display: inline-block;
+  animation: gravitySpin 4s linear infinite;
+}
+
+@keyframes gravityFloat {
+  0%   { transform: translateY(0) rotate(0deg) scale(1); }
+  35%  { transform: translateY(-26px) rotate(2.5deg) scale(1.03); }
+  70%  { transform: translateY(-10px) rotate(-3deg) scale(1.01); }
+  100% { transform: translateY(-34px) rotate(3.5deg) scale(1.04); }
+}
+
+@keyframes gravitySpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   body.party-mode .arcade,
   body.party-mode .game-grid > .game-card,
   body.party-mode .game-card-icon,
+  body.gravity-mode .game-grid > .game-card,
+  body.gravity-mode .game-card-icon,
   body.title-rainbow .arcade-title,
   .party-toast {
     animation: none;

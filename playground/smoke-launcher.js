@@ -83,10 +83,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 1. Boot
     check('page loads without JS errors', errors.length === 0, errors.join(' | '));
-    check('26 game cards rendered', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length`) === 26);
-    check('all 26 cards visible at boot', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 26);
+    check('27 game cards rendered', await evalJs(
+      `document.querySelectorAll('.game-card[data-genre]').length`) === 27);
+    check('all 27 cards visible at boot', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 27);
     check('all game links intact', await evalJs(
       `[...document.querySelectorAll('.game-card[data-genre]')].every(c => c.tagName === 'A' && /^games\\/.+\\/index\\.html$/.test(c.getAttribute('href')))`));
     check('empty state hidden at boot', await evalJs(`document.getElementById('grid-empty').hidden`));
@@ -115,9 +115,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = 'slingshot'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('search matches description text (Gravity Well via "slingshot")', await evalJs(
+    check('search matches description text (Gravity Well + Gravity Garden via "slingshot")', await evalJs(
       `(() => { const vis = [...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden);
-         return vis.length === 1 && vis[0].dataset.genre === 'Physics'; })()`));
+         const genres = vis.map(c => c.dataset.genre).sort().join(',');
+         return vis.length === 2 && genres === 'Arcade,Physics'; })()`));
 
     // 5. No matches -> empty state
     await evalJs(`(() => { const s = document.getElementById('game-search');
@@ -133,8 +134,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('clearing search restores all 26 cards', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 26);
+    check('clearing search restores all 27 cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 27);
     check('empty state hidden again', await evalJs(`document.getElementById('grid-empty').hidden`));
 
     // 7. "/" shortcut focuses search
@@ -170,6 +171,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`window.__launcher.setBodyRainbow(false)`);
     check('rainbow mode toggles off', await evalJs(
       `!document.body.classList.contains('title-rainbow')`));
+
+    // 8c. 🪐 Gravity Flip — Konami during party interrupts it
+    await evalJs(konami);
+    await sleep(50);
+    check('second Konami activates party mode', await evalJs(`document.body.classList.contains('party-mode')`));
+    await evalJs(konami);
+    await sleep(100);
+    check('Konami during party flips to gravity mode', await evalJs(
+      `document.body.classList.contains('gravity-mode') && !document.body.classList.contains('party-mode')`));
+    check('gravity toast appears', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('GRAVITY'))`));
+    check('gravity footer message swaps in', await evalJs(
+      `document.querySelector('.arcade-footer p').textContent.includes('Isaac')`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(50);
+    check('Escape exits gravity mode', await evalJs(
+      `!document.body.classList.contains('gravity-mode')`));
+    check('footer restored after gravity mode', await evalJs(
+      `document.querySelector('.arcade-footer p').textContent.includes('vanilla')`));
+    await evalJs(`window.__launcher.setGravity(false)`);
 
     // 9. 🎲 Surprise Me button
     check('surprise button exists', await evalJs(`!!document.getElementById('surprise-me')`));

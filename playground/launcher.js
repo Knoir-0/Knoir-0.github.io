@@ -119,11 +119,41 @@
     }
   }
 
+  // ===== Secret #3: Gravity Flip =====
+  // Enter the Konami code while the party is still raging and the tiles
+  // stop dancing... and start floating. Physics has left the building.
+  var gravityTimer = null;
+
+  function showGravityToast() {
+    var toast = document.createElement('div');
+    toast.className = 'party-toast';
+    toast.setAttribute('role', 'status');
+    toast.textContent = '\u{1FA90} GRAVITY MODE — the tiles have left the building!';
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.remove(); }, 2600);
+  }
+
+  function setGravity(on) {
+    document.body.classList.toggle('gravity-mode', on);
+    if (footerNote) {
+      footerNote.textContent = on
+        ? 'You found it. Sir Isaac would like a word.'
+        : footerPlain;
+    }
+    if (gravityTimer) { clearTimeout(gravityTimer); gravityTimer = null; }
+    if (on) {
+      showGravityToast();
+      gravityTimer = setTimeout(function () { setGravity(false); }, 12000);
+    }
+  }
+
   document.addEventListener('keydown', function (e) {
     var t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (e.key === 'Escape' && document.body.classList.contains('party-mode')) {
-      setParty(false);
+    if (e.key === 'Escape' &&
+        (document.body.classList.contains('party-mode') || document.body.classList.contains('gravity-mode'))) {
+      if (document.body.classList.contains('party-mode')) setParty(false);
+      if (document.body.classList.contains('gravity-mode')) setGravity(false);
       return;
     }
     var key = e.key.toLowerCase();
@@ -131,7 +161,13 @@
       konamiPos++;
       if (konamiPos === KONAMI.length) {
         konamiPos = 0;
-        setParty(!document.body.classList.contains('party-mode'));
+        if (document.body.classList.contains('party-mode')) {
+          // Interrupt the party with a gravity flip.
+          setParty(false);
+          setGravity(true);
+        } else {
+          setParty(!document.body.classList.contains('gravity-mode'));
+        }
       }
     } else {
       konamiPos = key === KONAMI[0] ? 1 : 0;
@@ -166,6 +202,7 @@
     });
     // Test hook for smoke-launcher.js
     window.__launcher.titleClicks = function () { return titleClicks; };
+    window.__launcher.setGravity = function (on) { setGravity(!!on); };
     window.__launcher.setBodyRainbow = function (on) {
       document.body.classList.toggle('title-rainbow', !!on);
     };
