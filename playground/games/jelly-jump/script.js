@@ -18,8 +18,6 @@
   const PLAT_H = 14;
   const PLAYER_R = 14;
   const SAVE_KEY = 'jellyJumpBest_v1';
-  const STAR_KEY = 'jellyJumpStars_v1';
-  const GEM_R = 9;
 
   const canvas = document.getElementById('board');
   const ctx = canvas.getContext('2d');
@@ -29,10 +27,7 @@
   const overlayButton = document.getElementById('overlay-button');
   const scoreEl = document.getElementById('score-value');
   const bestEl = document.getElementById('best-value');
-    const heightEl = document.getElementById('height-value');
-    const starsEl = document.getElementById('stars-value');
-    const muteBtn = document.getElementById('mute-btn');
-    const muteEl = muteBtn || null;
+  const heightEl = document.getElementById('height-value');
 
   // ------------------------------------------------------------------ utils
   function mulberry32(seed) {
@@ -49,10 +44,7 @@
 
   // ------------------------------------------------------------------ audio
   let audioCtx = null;
-  let muted = false;
-  try { muted = localStorage.getItem('jellyJumpMuted') === '1'; } catch { /* ignore */ }
   function beep(freq, dur, type = 'sine', gain = 0.05, slideTo = null) {
-    if (muted) return;
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const t = audioCtx.currentTime;
@@ -74,7 +66,6 @@
     phase: 'ready',        // 'ready' | 'playing' | 'over'
     overReason: null,      // 'fall'
     best: 0,
-    stars: 0,              // gems banked this run (persisted on game over)
     bonus: 0,              // flat points from pickups
     scroll: 0,             // total px the world has been pushed down
     platforms: [],
@@ -96,14 +87,6 @@
 
   function loadBest() {
     try { return parseInt(localStorage.getItem(SAVE_KEY) || '0', 10) || 0; } catch { return 0; }
-  }
-
-  function loadStars() {
-    try { return parseInt(localStorage.getItem(STAR_KEY) || '0', 10) || 0; } catch { return 0; }
-  }
-
-  function saveStars() {
-    try { localStorage.setItem(STAR_KEY, String(state.starTotal)); } catch { /* ignore */ }
   }
 
   function heightM() {
@@ -140,15 +123,7 @@
     if (type !== 'crumble' && rand() < 0.07) p.spring = true;
     // jetpack pickup floats above some platforms
     if (rand() < 0.03) {
-      state.pickups.push({ x: x + p.w / 2, y: y - 34, r: 11, taken: false, kind: 'jet' });
-    }
-    // bonus gems hover near some platforms (collect for points + banked stars)
-    if (rand() < 0.16) {
-      state.pickups.push({
-        x: 24 + rand() * (W - 48),
-        y: y - 26 - rand() * 30,
-        r: GEM_R, taken: false, kind: 'gem',
-      });
+      state.pickups.push({ x: x + p.w / 2, y: y - 34, r: 11, taken: false });
     }
     return p;
   }
@@ -173,7 +148,6 @@
     state.phase = 'ready';
     state.overReason = null;
     state.bonus = 0;
-    state.stars = 0;
     state.scroll = 0;
     state.platforms = [];
     state.pickups = [];
@@ -182,14 +156,9 @@
     state.jetTime = 0;
     state.steer = 0;
     state.time = 0;
-    state.paused = false;
-    state.carry = null;
-    state.carryT = 0;
-    state.camBoost = 0;
     spawnPlatform(W / 2 - PLAT_W / 2, 470, 'normal');
     genUp();
     state.best = loadBest();
-    state.starTotal = loadStars();
     updateHud();
     showOverlay('Jelly Jump',
       'Bounce as high as you can. Springs launch, jetpacks burn, crumble pads fail. Don\u2019t fall.',
@@ -203,40 +172,20 @@
     beep(440, 0.08, 'triangle', 0.05, 660);
   }
 
-  function pause() {
-    if (state.phase !== 'playing') return;
-    state.phase = 'ready';
-    state.paused = true;
-    showOverlay('Paused', 'Catch your breath. The tower is not going anywhere.', 'Resume');
-    updateHud();
-  }
-
-  function resumeGame() {
-    if (state.phase !== 'ready' || !state.paused) return;
-    state.paused = false;
-    state.phase = 'playing';
-    hideOverlay();
-    beep(440, 0.06, 'triangle', 0.04, 660);
-  }
-
   function gameOver() {
     if (state.phase !== 'playing') return;
     state.phase = 'over';
     state.overReason = 'fall';
-    state.paused = false;
     const s = score();
     const isBest = s > state.best;
     if (isBest) {
       state.best = s;
       try { localStorage.setItem(SAVE_KEY, String(s)); } catch { /* ignore */ }
     }
-    state.starTotal += state.stars;
-    saveStars();
-    const starNote = state.stars > 0 ? ` You banked ${state.stars} gem${state.stars === 1 ? '' : 's'} (${state.starTotal} total).` : '';
     beep(320, 0.5, 'sawtooth', 0.06, 70);
     updateHud();
     showOverlay('Splat.',
-      `You fell after climbing ${heightM()}m for ${s} points${isBest ? ' — new best!' : ` (best: ${state.best})`}.${starNote}`,
+      `You fell after climbing ${heightM()}m for ${s} points${isBest ? ' — new best!' : ` (best: ${state.best})`}.`,
       'Jump again');
   }
 
@@ -245,8 +194,6 @@
     scoreEl.textContent = String(score());
     bestEl.textContent = String(state.best);
     heightEl.textContent = `${heightM()}m`;
-    if (starsEl) starsEl.textContent = String(state.starTotal + state.stars);
-    if (muteEl) muteEl.textContent = muted ? '🔇' : '🔊';
   }
 
   function showOverlay(title, text, button) {
@@ -320,17 +267,14 @@
 
     // platform collisions (only while falling and not jetting)
     const foot = pl.y + PLAYER_R;
-    let landed = null;
     if (!jetting && pl.vy > 0) {
       for (const p of state.platforms) {
         if (p.broken) continue;
         if (prevFoot <= p.y + 4 && foot >= p.y &&
             pl.x + PLAYER_R * 0.7 > p.x && pl.x - PLAYER_R * 0.7 < p.x + p.w) {
           pl.y = p.y - PLAYER_R;
-          landed = p;
           if (p.spring) {
             pl.vy = SPRING_V;
-            state.camBoost = 90;
             beep(300, 0.22, 'square', 0.05, 900);
             puff(pl.x, p.y, '#ffd86b', 12, 160);
           } else {
@@ -350,44 +294,24 @@
         }
       }
     }
-    // sticky contact: while rising off a moving pad (or just launched by a
-    // spring) the jelly keeps riding it horizontally for a short window
-    if (landed && (landed.type === 'move' || landed.spring)) {
-      state.carry = landed;
-      state.carryT = landed.spring ? 0.55 : 0.18;
-    } else if (state.carryT > 0) {
-      state.carryT -= dt;
-      if (state.carryT <= 0) state.carry = null;
-    } else {
-      state.carry = null;
-    }
 
-    // pickups
+    // jetpack pickups
     for (const pk of state.pickups) {
       if (pk.taken) continue;
       const dx = pl.x - pk.x, dy = pl.y - pk.y;
       if (dx * dx + dy * dy < (pk.r + PLAYER_R) * (pk.r + PLAYER_R)) {
         pk.taken = true;
-        if (pk.kind === 'gem') {
-          state.bonus += 15;
-          state.stars += 1;
-          beep(760 + rand() * 120, 0.12, 'triangle', 0.05, 1200);
-          puff(pk.x, pk.y, '#7de3ff', 8, 100);
-        } else {
-          state.jetTime = JET_TIME;
-          state.bonus += 25;
-          beep(500, 0.3, 'sawtooth', 0.05, 1000);
-          puff(pk.x, pk.y, '#ffb84d', 14, 140);
-        }
+        state.jetTime = JET_TIME;
+        state.bonus += 25;
+        beep(500, 0.3, 'sawtooth', 0.05, 1000);
+        puff(pk.x, pk.y, '#ffb84d', 14, 140);
       }
     }
 
-    // camera + world scroll (spring hits get a brief extra kick for drama)
-    const camPush = state.camBoost > 0 ? 1.35 : 1;
-    if (state.camBoost > 0) state.camBoost -= dt;
+    // camera + world scroll
     if (pl.y < CAM_LINE) {
-      const dy = (CAM_LINE - pl.y) * camPush;
-      pl.y -= dy;
+      const dy = CAM_LINE - pl.y;
+      pl.y = CAM_LINE;
       state.scroll += dy;
       for (const p of state.platforms) p.y += dy;
       for (const pk of state.pickups) pk.y += dy;
@@ -396,23 +320,15 @@
     }
 
     // moving platforms + broken platform falls + cleanup
-    const carried = state.carry; // platform the jelly is resting on, if any
     for (const p of state.platforms) {
       if (p.type === 'move' && !p.broken) {
-        const dx = p.dir * p.speed * dt;
-        p.x += dx;
+        p.x += p.dir * p.speed * dt;
         if (p.x < 6) { p.x = 6; p.dir = 1; }
         else if (p.x + p.w > W - 6) { p.x = W - 6 - p.w; p.dir = -1; }
-        // ride moving platforms while standing on them
-        if (carried && carried === p) {
-          pl.x += dx;
-          if (pl.x < -PLAYER_R) pl.x = W + PLAYER_R;
-          else if (pl.x > W + PLAYER_R) pl.x = -PLAYER_R;
-        }
       }
       if (p.broken) p.fallVy += GRAVITY * 0.6 * dt;
     }
-    state.platforms = state.platforms.filter((p) => p.y < H + 60);
+    state.platforms = state.platforms.filter((p) => p.y - (p.broken ? 0 : 0) < H + 60 && !(p.broken && p.y > H + 60));
     state.pickups = state.pickups.filter((pk) => !pk.taken && pk.y < H + 40);
 
     // particles
@@ -497,44 +413,24 @@
       ctx.restore();
     }
 
-    // pickups (jetpacks + gems)
+    // jetpack pickups
     for (const pk of state.pickups) {
       const bob = Math.sin(state.time * 4 + pk.x) * 3;
       ctx.save();
       ctx.translate(pk.x, pk.y + bob);
-      if (pk.kind === 'gem') {
-        ctx.rotate(state.time * 2);
-        ctx.fillStyle = '#7de3ff';
-        ctx.beginPath();
-        ctx.moveTo(0, -pk.r);
-        ctx.lineTo(pk.r * 0.8, 0);
-        ctx.lineTo(0, pk.r);
-        ctx.lineTo(-pk.r * 0.8, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.75)';
-        ctx.beginPath();
-        ctx.moveTo(0, -pk.r * 0.55);
-        ctx.lineTo(pk.r * 0.3, 0);
-        ctx.lineTo(0, pk.r * 0.25);
-        ctx.lineTo(-pk.r * 0.3, 0);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        ctx.fillStyle = '#ffb84d';
-        roundRect(-6, -10, 12, 20, 5);
-        ctx.fill();
-        ctx.fillStyle = '#4de3ff';
-        roundRect(-4, -7, 8, 6, 2);
-        ctx.fill();
-        ctx.fillStyle = '#ff6b6b';
-        ctx.beginPath();
-        ctx.moveTo(-4, 10);
-        ctx.lineTo(0, 16 + Math.sin(state.time * 20) * 3);
-        ctx.lineTo(4, 10);
-        ctx.closePath();
-        ctx.fill();
-      }
+      ctx.fillStyle = '#ffb84d';
+      roundRect(-6, -10, 12, 20, 5);
+      ctx.fill();
+      ctx.fillStyle = '#4de3ff';
+      roundRect(-4, -7, 8, 6, 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.moveTo(-4, 10);
+      ctx.lineTo(0, 16 + Math.sin(state.time * 20) * 3);
+      ctx.lineTo(4, 10);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
 
@@ -648,34 +544,7 @@
 
   canvas.addEventListener('pointerleave', () => { pointerX = null; applySteer(); });
 
-  overlayButton.addEventListener('click', () => {
-    if (state.paused) resumeGame();
-    else start();
-  });
-
-  const pauseBtn = document.getElementById('pause-btn');
-  if (pauseBtn) pauseBtn.addEventListener('click', () => {
-    if (state.phase === 'playing') pause();
-  });
-
-  if (muteBtn) muteBtn.addEventListener('click', () => {
-    muted = !muted;
-    try { localStorage.setItem('jellyJumpMuted', muted ? '1' : '0'); } catch { /* ignore */ }
-    updateHud();
-    if (!muted) beep(660, 0.08, 'triangle', 0.04);
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'p' || e.key === 'P') {
-      if (state.phase === 'playing') pause();
-      e.preventDefault();
-    }
-    if (e.key === 'm' || e.key === 'M') {
-      muted = !muted;
-      try { localStorage.setItem('jellyJumpMuted', muted ? '1' : '0'); } catch { /* ignore */ }
-      updateHud();
-    }
-  });
+  overlayButton.addEventListener('click', () => start());
 
   // ------------------------------------------------------------------ boot
   reset();
@@ -696,12 +565,7 @@
     },
     addPlatform: (x, y, type = 'normal') => spawnPlatform(x, y, type),
     clearPlatforms: () => { state.platforms = []; },
-    addPickup: (x, y, kind = 'jet') => {
-      state.pickups.push({ x, y, r: kind === 'gem' ? GEM_R : 11, taken: false, kind });
-    },
-    pause,
-    resumeGame,
-    STAR_KEY,
+    addPickup: (x, y) => { state.pickups.push({ x, y, r: 11, taken: false }); },
     heightM,
     score,
     loadBest,

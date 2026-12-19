@@ -205,40 +205,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
        window.__jellyJump.state.platforms.length > 0`));
     check('best persists across restart', await evalJs(`window.__jellyJump.state.best === 300`));
 
-    // ---------------------------------------------------------------- (h) gem pickup banks stars
-    await evalJs(`window.__jellyJump.start()`);
-    await evalJs(`(() => { const J = window.__jellyJump;
-      J.clearPlatforms(); J.setPlayer(240, 300, 0, 0);
-      J.addPickup(240, 300, 'gem'); J.state.bonus = 0; J.state.stars = 0; })()`);
-    await evalJs(`window.__jellyJump.stepOnce(0.02)`);
-    check('gem grants +15 bonus and +1 star', await evalJs(
-      `window.__jellyJump.state.bonus === 15 && window.__jellyJump.state.stars === 1`));
-    check('gem HUD pill updates', await evalJs(
-      `document.getElementById('stars-value').textContent === '1'`));
-    await evalJs(`(() => { const J = window.__jellyJump;
-      J.clearPlatforms(); J.setScroll(0); J.setPlayer(240, 560, 0, 100); J.setSteer(0); })()`);
-    await stepUntil(`window.__jellyJump.state.phase === 'over'`);
-    check('gems are banked to persistent star total on game over', await evalJs(
-      `Number(localStorage.getItem(window.__jellyJump.STAR_KEY)) >= 1`));
-
-    // ---------------------------------------------------------------- (i) pause + resume
-    await evalJs(`document.getElementById('overlay-button').click()`);
-    await sleep(150);
-    await evalJs(`(() => { const J = window.__jellyJump;
-      J.clearPlatforms(); J.setPlayer(240, 300, 0, 0); J.setSteer(0); J.pause(); })()`);
-    const frozen = await evalJs(`(() => { const J = window.__jellyJump;
-      const y0 = J.playerXY().y; J.stepOnce(0.05); J.stepOnce(0.05);
-      return Math.abs(J.playerXY().y - y0) < 0.001; })()`);
-    check('pause freezes the world', frozen && await evalJs(
-      `window.__jellyJump.state.paused === true && window.__jellyJump.state.phase === 'ready'`));
-    check('pause shows overlay with Resume', await evalJs(
-      `!document.getElementById('overlay').classList.contains('hidden') &&
-       document.getElementById('overlay-title').textContent === 'Paused'`));
-    await evalJs(`document.getElementById('overlay-button').click()`);
-    await sleep(50);
-    check('resume returns to playing', await evalJs(
-      `window.__jellyJump.state.phase === 'playing' && window.__jellyJump.state.paused === false`));
-
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

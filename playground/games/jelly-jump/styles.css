@@ -55,18 +55,6 @@ body {
   font-weight: 700;
 }
 
-.hud-btn {
-  border: 1px solid #2c3454;
-  background: #151929;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.hud-btn:hover {
-  background: #232c4d;
-}
-
 .board-wrap {
   position: relative;
   border: 1px solid #2c3454;
