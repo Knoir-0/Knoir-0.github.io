@@ -481,14 +481,6 @@ a.game-card:active {
     var(--color-nebula);
 }
 
-.game-card-art--jelly {
-  background:
-    radial-gradient(circle at 28% 70%, rgba(125, 255, 178, 0.32), transparent 45%),
-    radial-gradient(circle at 72% 35%, rgba(255, 216, 107, 0.24), transparent 45%),
-    radial-gradient(circle at 50% 10%, rgba(77, 227, 255, 0.20), transparent 40%),
-    var(--color-nebula);
-}
-
 .game-card-art--gravity {
   background:
     radial-gradient(circle at 62% 42%, rgba(253, 224, 71, 0.3), transparent 38%),
