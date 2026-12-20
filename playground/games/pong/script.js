@@ -261,12 +261,17 @@
     }
 
     // Substep integration so the ball can never tunnel through a paddle:
-    // each substep moves at most MAX_SUBSTEP px, well inside the paddle's
-    // collision window even at the clamped worst-case frame rate.
+    // each substep moves the ball at most MAX_SUBSTEP px, which is well
+    // inside the paddle's collision window (paddle window is
+    // PADDLE_W + 2*BALL_R = 24px wide). The step must be capped in PIXELS
+    // (speed * step), not merely in frames — capping only the frame delta
+    // let the ball jump up to ~11px per substep at MAX_SPEED and skip the
+    // window entirely at the clamped worst-case frame rate (bug PO1).
     let remaining = dt * 60;
-    const MAX_SUBSTEP = 4; // px per substep (paddle window is 18px)
+    const MAX_SUBSTEP = 4; // max px of travel per substep
     while (remaining > 0) {
-      const step = Math.min(remaining, MAX_SUBSTEP);
+      const speed = Math.hypot(ball.vx, ball.vy) || 1;
+      const step = Math.min(remaining, MAX_SUBSTEP / speed);
       remaining -= step;
 
       ball.x += ball.vx * step;
@@ -389,6 +394,25 @@
     window.requestAnimationFrame(loop);
   }
 
+  // ---------- Test hook (used by smoke-pong.js) ----------
+  window.__pong = {
+    state: state,
+    startGame: startGame,
+    setPaddleY: function (y) { state.playerY = y; },
+    setBall: function (x, y, vx, vy) {
+      state.serveTimer = 0;
+      state.ball.x = x;
+      state.ball.y = y;
+      state.ball.vx = vx;
+      state.ball.vy = vy;
+      state.ball.speed = Math.hypot(vx, vy);
+    },
+    step: function (dt) {
+      updateBall(dt);
+    }
+  };
+
+  // ---------- Boot ----------
   function init() {
     updateHud();
     draw();

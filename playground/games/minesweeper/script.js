@@ -85,7 +85,10 @@
   function loadBest() {
     try {
       var v = parseInt(localStorage.getItem(BEST_KEY), 10);
-      return isNaN(v) ? null : v;
+      // Only accept a plausible record (the timer caps at 999, and a time
+      // below 0 is impossible). Anything else is treated as no record so a
+      // corrupt value can't permanently block the high score.
+      return Number.isFinite(v) && v >= 0 && v <= 999 ? v : null;
     } catch (e) { return null; }
   }
 
@@ -204,6 +207,9 @@
 
         el.addEventListener('contextmenu', function (e) {
           e.preventDefault();
+          // Some Android browsers fire contextmenu right after a long-press
+          // flag; without this guard the flag toggles twice and cancels out.
+          if (longPressFired) { longPressFired = false; return; }
           toggleFlag(idx);
         });
 
@@ -222,6 +228,12 @@
         el.addEventListener('touchmove', function () {
           if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
         });
+        // A cancelled touch (call, notification, gesture takeover) must also
+        // abort the long-press flag, otherwise the timer fires on a cell the
+        // user never actually pressed.
+        el.addEventListener('touchcancel', function () {
+          if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+        });
 
         boardEl.appendChild(el);
         cells.push({ el: el, mine: false, revealed: false, flagged: false, adjacent: 0 });
@@ -231,6 +243,11 @@
 
   function reset() {
     stopTimer();
+    // Kill any pending long-press flag timer before the board is rebuilt,
+    // otherwise it fires against the fresh cells array and flags a random
+    // cell on the new game.
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    longPressFired = false;
     placed = false;
     over = false;
     flags = 0;

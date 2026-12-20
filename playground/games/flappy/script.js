@@ -90,9 +90,10 @@
   function die() {
     state = 'over';
     flashT = 0.18;
-    if (score > best) { best = score; saveBest(best); }
+    var isNewBest = score > best;
+    if (isNewBest) { best = score; saveBest(best); }
     bestEl.textContent = String(best);
-    showOverlay('Crashed!', 'You scored ' + score + (score >= best && score > 0 ? ' — new best!' : '. Best: ' + best), 'Flap Again');
+    showOverlay('Crashed!', 'You scored ' + score + (isNewBest && score > 0 ? ' — new best!' : '. Best: ' + best), 'Flap Again');
   }
 
   function showOverlay(title, text, btnLabel) {
@@ -263,6 +264,16 @@
   });
 
   // ---------- Boot ----------
+
+  // Test hook (used by smoke-flappy.js; mirrors window.__memoryMatch pattern).
+  window.__flappy = {
+    setBestForTest: function (v) {
+      best = v;
+      bestEl.textContent = String(best);
+    },
+    setScoreForTest: function (v) { score = v; },
+    die: die,
+  };
 
   best = loadBest();
   bestEl.textContent = String(best);

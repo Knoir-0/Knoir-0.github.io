@@ -1,0 +1,140 @@
+// Regression tests for flappy (Flappy Nebula) bug fixes:
+//   1. FL1: die() announced "— new best!" when the final score merely TIED the
+//      previous best. The record was only updated when score > best, but the
+//      overlay message tested `score >= best && score > 0`, so a tie falsely
+//      claimed a new record. die() now captures `isNewBest = score > best`
+//      before updating best and uses it for the message.
+// Usage: node smoke-flappy.js
+const { spawn } = require('child_process');
+const http = require('http');
+const path = require('path');
+
+const CHROME = '/Applications/Chromium.app/Contents/MacOS/Chromium';
+const PORT = 8795;
+const CDP_PORT = 9225;
+const RESULTS = [];
+const check = (name, ok, extra = '') => RESULTS.push({ name, ok, extra });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function serve() {
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const p = path.join(__dirname, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+      require('fs').readFile(p, (err, data) => {
+        if (err) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': mime[path.extname(p)] || 'text/plain' });
+        res.end(data);
+      });
+    }).listen(PORT, () => resolve(srv));
+  });
+}
+
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => {
+      let d = '';
+      res.on('data', (c) => (d += c));
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
+    }).on('error', reject);
+  });
+}
+
+async function openPage(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let id = 0;
+  const pending = new Map();
+  const errors = [];
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+    if (msg.method === 'Runtime.exceptionThrown') {
+      errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+    }
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+      errors.push(msg.params.args.map((a) => a.value).join(' '));
+    }
+  };
+  await new Promise((r) => (ws.onopen = r));
+  const send = (method, params = {}) =>
+    new Promise((resolve) => { const i = ++id; pending.set(i, resolve); ws.send(JSON.stringify({ id: i, method, params })); });
+  const evalJs = async (expr) => {
+    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    if (r.result?.exceptionDetails) errors.push(r.result.exceptionDetails.exception?.description || 'eval error');
+    return r.result?.result?.value;
+  };
+  await send('Runtime.enable');
+  await send('Page.enable');
+  return { ws, send, evalJs, errors };
+}
+
+(async () => {
+  const srv = await serve();
+  const chrome = spawn(CHROME, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    `--remote-debugging-port=${CDP_PORT}`, '--user-data-dir=/tmp/smoke-flappy-profile',
+    '--window-size=1000,900', 'about:blank',
+  ], { stdio: 'ignore' });
+
+  try {
+    let targets = null;
+    for (let i = 0; i < 40 && !targets; i++) {
+      await sleep(250);
+      try { targets = await getJson(`http://127.0.0.1:${CDP_PORT}/json`); } catch (e) { /* retry */ }
+    }
+    if (!targets) throw new Error('DevTools endpoint never came up');
+    const page = targets.find((t) => t.type === 'page');
+    const { ws, send, evalJs, errors } = await openPage(page.webSocketDebuggerUrl);
+
+    const url = `http://127.0.0.1:${PORT}/games/flappy/index.html`;
+    await send('Page.navigate', { url });
+    await sleep(1200);
+
+    check('flappy: page loads without JS errors', errors.length === 0, errors.join(' | '));
+    check('flappy: test hook present', !!(await evalJs(`!!window.__flappy && typeof window.__flappy.die === 'function'`)));
+
+    // --- FL1 regression: tie with previous best must NOT announce "new best!" ---
+    // Seed best=5, score exactly 5 -> tie. Pre-fix the overlay said "— new best!".
+    await evalJs(`localStorage.setItem('flappyNebulaBest', '5')`);
+    await send('Page.navigate', { url });
+    await sleep(1200);
+    await evalJs(`window.__flappy.setBestForTest(5); window.__flappy.setScoreForTest(5); window.__flappy.die();`);
+    const tieText = await evalJs(`document.getElementById('overlay-text').textContent`);
+    check('flappy: tie does not announce new best (FL1)', !/new best/i.test(tieText), tieText);
+    check('flappy: tie shows ". Best: 5"', /\. Best: 5\b/.test(tieText), tieText);
+    check('flappy: tie keeps best at 5', (await evalJs(`document.getElementById('best').textContent`)) === '5');
+
+    // --- Genuine new best still announces correctly ---
+    await evalJs(`window.__flappy.setBestForTest(5); window.__flappy.setScoreForTest(6); window.__flappy.die();`);
+    const winText = await evalJs(`document.getElementById('overlay-text').textContent`);
+    check('flappy: beating best announces new best', /new best/i.test(winText), winText);
+    check('flappy: new best persists', (await evalJs(`localStorage.getItem('flappyNebulaBest')`)) === '6');
+
+    // --- Crash below best shows ". Best: N" ---
+    await evalJs(`window.__flappy.setBestForTest(6); window.__flappy.setScoreForTest(2); window.__flappy.die();`);
+    const lowText = await evalJs(`document.getElementById('overlay-text').textContent`);
+    check('flappy: crash below best shows ". Best: 6"', /\. Best: 6\b/.test(lowText) && !/new best/i.test(lowText), lowText);
+
+    // --- Zero-score crash never claims a best ---
+    await evalJs(`window.__flappy.setBestForTest(0); window.__flappy.setScoreForTest(0); window.__flappy.die();`);
+    const zeroText = await evalJs(`document.getElementById('overlay-text').textContent`);
+    check('flappy: 0-score crash shows ". Best: 0"', /\. Best: 0\b/.test(zeroText) && !/new best/i.test(zeroText), zeroText);
+
+    // --- No runtime errors across all die() calls ---
+    check('flappy: no runtime errors', errors.length === 0, errors.join(' | '));
+
+    let failed = 0;
+    for (const r of RESULTS) {
+      console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);
+      if (!r.ok) failed++;
+    }
+    console.log(failed === 0 ? `\nALL PASS (${RESULTS.length} checks)` : `\n${failed} FAILED of ${RESULTS.length}`);
+    process.exitCode = failed === 0 ? 0 : 1;
+  } catch (e) {
+    console.error('SMOKE ERROR:', e.message);
+    process.exitCode = 1;
+  } finally {
+    try { chrome.kill('SIGKILL'); } catch (e) { /* ignore */ }
+    srv.close();
+  }
+})();

@@ -438,8 +438,8 @@
       var nextIdx = -1;
       if (e.key === 'ArrowRight') nextIdx = (idx + 1) % total;
       else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + total) % total;
-      else if (e.key === 'ArrowDown') nextIdx = (idx + cols) % total;
-      else if (e.key === 'ArrowUp') nextIdx = (idx - cols + total) % total;
+      else if (e.key === 'ArrowDown') nextIdx = (idx + cols < total) ? idx + cols : -1;
+      else if (e.key === 'ArrowUp') nextIdx = (idx - cols >= 0) ? idx - cols : -1;
 
       if (nextIdx >= 0) {
         e.preventDefault();

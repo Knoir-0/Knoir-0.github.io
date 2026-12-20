@@ -138,6 +138,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('fire consumes a ball and launches (balls 9)', s3.balls === 9 && s3.phase === 'flying', JSON.stringify(s3));
     check('ball moves under gravity', s3.ballExists && s3.moved, JSON.stringify(s3));
 
+    // 5b. Regression (P1): keyboard aim direction. Canvas y-axis points down,
+    // so a larger angle aims leftward: ArrowLeft must increase aimAngle,
+    // ArrowRight must decrease it. (Before the fix these were inverted.)
+    const s3b = await evalJs(`(() => {
+      const h = window.__pegPanic;
+      h.reset(); h.start();
+      h.setAim(Math.PI / 2);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      const afterLeft = h.state.aimAngle;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      const afterRight = h.state.aimAngle;
+      return { afterLeft, afterRight };
+    })()`);
+    check('ArrowLeft aims leftward (angle increases)', s3b.afterLeft > Math.PI / 2, JSON.stringify(s3b));
+    check('ArrowRight aims rightward (angle decreases)', s3b.afterRight < s3b.afterLeft, JSON.stringify(s3b));
+
     // 6. Ball out the bottom with 0 balls left ends the round
     const s4 = await evalJs(`(() => {
       const h = window.__pegPanic;
@@ -189,6 +206,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       return { saved, balls: h.state.ballsLeft, phase: h.state.phase };
     })()`);
     check('blue free peg saves the ball (+1)', s6.saved && s6.balls === 4, JSON.stringify(s6));
+
+    // 9b. Regression (P2): hitting the free peg with no ball in flight must not
+    // crash. awardHit() used to deref state.ball.free before its null guard,
+    // throwing a TypeError when markPegHit ran on the free peg with ball === null.
+    const s6b = await evalJs(`(() => {
+      const h = window.__pegPanic;
+      h.reset();
+      const freeIdx = h.state.pegs.findIndex(p => p.kind === 'free');
+      try {
+        h.markPegHit(freeIdx);
+        return { threw: false, hit: h.state.pegs[freeIdx].hit };
+      } catch (e) {
+        return { threw: true, msg: String(e && e.message || e) };
+      }
+    })()`);
+    check('free peg hit with no ball in flight does not crash',
+      !s6b.threw && s6b.hit === true, JSON.stringify(s6b));
 
     // 10. Restart from overlay
     await evalJs(`document.getElementById('overlay-button').click()`);

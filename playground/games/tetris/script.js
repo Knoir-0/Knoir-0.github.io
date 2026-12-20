@@ -58,7 +58,10 @@
   var bag = [];
 
   function loadBest() {
-    try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; }
+    try {
+      var v = parseInt(localStorage.getItem(BEST_KEY), 10);
+      return (Number.isFinite(v) && v > 0) ? v : 0;
+    } catch (e) { return 0; }
   }
   function saveBest(v) {
     try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* private mode */ }

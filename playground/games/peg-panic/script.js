@@ -210,7 +210,7 @@
     spawnParticles(peg.x, peg.y, peg.kind === 'bonus' ? '#ffd45e' : '#ff6bcb', 10);
     beep(400 + Math.min(state.combo, 12) * 45, 0.05, 'square', 0.04);
 
-    if (peg.kind === 'free' && !state.ball.free) {
+    if (peg.kind === 'free' && state.ball && !state.ball.free) {
       // free-ball peg: next drop is a free extra ball
       if (state.ball) state.ball.free = true;
       state.floats.push({ x: peg.x, y: peg.y - 30, text: 'FREE BALL!', life: 1.4, color: '#4de3ff' });
@@ -383,8 +383,10 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') state.aimAngle = Math.max(Math.PI * 0.12, state.aimAngle - 0.06);
-    if (e.key === 'ArrowRight') state.aimAngle = Math.min(Math.PI * 0.88, state.aimAngle + 0.06);
+    // Canvas y-axis points down: a smaller angle aims rightward, so
+    // ArrowLeft must increase the angle and ArrowRight decrease it.
+    if (e.key === 'ArrowLeft') state.aimAngle = Math.min(Math.PI * 0.88, state.aimAngle + 0.06);
+    if (e.key === 'ArrowRight') state.aimAngle = Math.max(Math.PI * 0.12, state.aimAngle - 0.06);
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (state.phase === 'aiming') fire();
