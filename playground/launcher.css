@@ -473,6 +473,12 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--stack {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(129, 140, 248, 0.34), transparent 70%),
+    var(--color-nebula);
+}
+
 .game-card-art--gravity {
   background:
     radial-gradient(circle at 62% 42%, rgba(253, 224, 71, 0.3), transparent 38%),
