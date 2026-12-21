@@ -19,6 +19,45 @@
   const overlayText = document.getElementById('overlay-text');
   const overlayButton = document.getElementById('overlay-button');
 
+  // ---------- full view ----------
+  const arcadeEl = document.querySelector('.arcade');
+  const fsBtn = document.getElementById('fs-btn');
+
+  function syncFsBtn() {
+    const on = !!document.fullscreenElement || document.body.classList.contains('fs');
+    fsBtn.textContent = on ? '\u2716' : '\u26F6';
+  }
+
+  function exitFullView() {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    document.body.classList.remove('fs');
+    syncFsBtn();
+  }
+
+  function enterFullView() {
+    if (arcadeEl.requestFullscreen) {
+      arcadeEl.requestFullscreen().then(syncFsBtn).catch(() => {
+        document.body.classList.add('fs');
+        syncFsBtn();
+      });
+    } else {
+      document.body.classList.add('fs');
+      syncFsBtn();
+    }
+  }
+
+  fsBtn.addEventListener('click', () => {
+    if (document.fullscreenElement || document.body.classList.contains('fs')) exitFullView();
+    else enterFullView();
+  });
+  document.addEventListener('fullscreenchange', syncFsBtn);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('fs')) exitFullView();
+  });
+  syncFsBtn();
+
   const HIGH_SCORE_KEY = 'fish-pond-high-score';
   const ROUND_SECONDS = 45;
   const COMBO_WINDOW = 2.5;      // seconds between catches to keep the combo
@@ -58,8 +97,55 @@
     toadTimer: 4,
     rippleTimer: 0,
     shake: 0,
-    time: 0,           // total elapsed (for idle animation)
+    time: 0,           // total elapsed (drives ambient animation)
+    // ambient decor (built at boot so it never shifts between frames)
+    decor: null,       // {kelp:[], pads:[], pads2:[], motes:[]}
   };
+
+  function buildDecor() {
+    const kelp = [];
+    for (let i = 0; i < 6; i++) {
+      kelp.push({
+        x: 18 + i * 88 + Math.random() * 24,
+        h: 55 + Math.random() * 70,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.5 + Math.random() * 0.5,
+        w: 3.5 + Math.random() * 2.5,
+      });
+    }
+    const pads = [];
+    for (let i = 0; i < 5; i++) {
+      pads.push({
+        x: 40 + Math.random() * (W - 80),
+        y: 30 + Math.random() * 70,
+        r: 13 + Math.random() * 10,
+        a: Math.random() * Math.PI * 2,
+        drift: 0.6 + Math.random() * 0.8,
+      });
+    }
+    const pads2 = [];
+    for (let i = 0; i < 3; i++) {
+      pads2.push({
+        x: 60 + Math.random() * (W - 120),
+        y: H - 55 + Math.random() * 30,
+        r: 9 + Math.random() * 8,
+        a: Math.random() * Math.PI * 2,
+      });
+    }
+    const motes = [];
+    for (let i = 0; i < 16; i++) {
+      motes.push({
+        x: Math.random() * W,
+        y: 30 + Math.random() * (H - 60),
+        r: 0.7 + Math.random() * 1.3,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.4 + Math.random() * 0.7,
+      });
+    }
+    return { kelp, pads, pads2, motes };
+  }
+
+  state.decor = buildDecor();
 
   // ---------- spawning ----------
 
@@ -261,19 +347,74 @@
 
   function drawPond() {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#0e2233');
-    grad.addColorStop(1, '#0a1626');
+    grad.addColorStop(0, '#143a4f');
+    grad.addColorStop(0.55, '#0e2b3d');
+    grad.addColorStop(1, '#081420');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // lily pads
-    ctx.fillStyle = 'rgba(63, 160, 106, 0.5)';
-    for (const [lx, ly, lr] of [[60, 60, 20], [400, 90, 16], [110, 290, 18], [430, 300, 22], [250, 40, 13]]) {
+    // sunbeams filtering down through the water
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const bx = 90 + i * 150 + Math.sin(state.time * 0.12 + i * 1.9) * 34;
+      const sway = Math.sin(state.time * 0.22 + i) * 20;
+      const a = 0.05 + 0.025 * (0.5 + 0.5 * Math.sin(state.time * 0.5 + i * 2.1));
+      ctx.fillStyle = `rgba(150, 220, 255, ${a.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(lx, ly, lr, 0.3, Math.PI * 2 - 0.1);
-      ctx.lineTo(lx, ly);
+      ctx.moveTo(bx, -10);
+      ctx.lineTo(bx + 64, -10);
+      ctx.lineTo(bx + 130 + sway, H + 10);
+      ctx.lineTo(bx + 34 + sway, H + 10);
+      ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
+
+    // swaying kelp along the pond floor
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const k of state.decor.kelp) {
+      const sway = Math.sin(state.time * k.speed + k.phase) * 9;
+      ctx.strokeStyle = 'rgba(46, 125, 90, 0.42)';
+      ctx.lineWidth = k.w;
+      ctx.beginPath();
+      ctx.moveTo(k.x, H + 4);
+      ctx.quadraticCurveTo(k.x + sway * 0.4, H - k.h * 0.55, k.x + sway, H - k.h);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(102, 187, 106, 0.22)';
+      ctx.lineWidth = k.w * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(k.x, H + 4);
+      ctx.quadraticCurveTo(k.x + sway * 0.4, H - k.h * 0.55, k.x + sway, H - k.h);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // deeper water shadow along the bottom
+    const sg = ctx.createLinearGradient(0, H - 46, 0, H);
+    sg.addColorStop(0, 'rgba(3, 10, 20, 0)');
+    sg.addColorStop(1, 'rgba(3, 10, 20, 0.35)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, H - 46, W, 46);
+
+    // drifting lily pads (large + small), seen from above
+    for (const p of state.decor.pads) drawPad(p.x + Math.sin(state.time * 0.18 + p.a) * 4, p.y, p.r, 0.75);
+    for (const p of state.decor.pads2) drawPad(p.x + Math.sin(state.time * 0.14 + p.a + 2) * 3, p.y, p.r, 0.5);
+
+    // shimmering light caustics
+    ctx.save();
+    ctx.strokeStyle = 'rgba(150, 225, 255, 0.07)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      const y0 = 40 + i * 80 + Math.sin(state.time * 0.4 + i) * 8;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 16) {
+        const y = y0 + Math.sin(x * 0.03 + state.time * 1.1 + i * 1.7) * 5;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // ambient ripples
     for (const r of state.ripples) {
@@ -285,7 +426,40 @@
     }
   }
 
+  function drawPad(x, y, r, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    // pad disc with a notch wedge facing outward
+    const pg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.15, 0, 0, r);
+    pg.addColorStop(0, `rgba(102, 187, 106, ${alpha})`);
+    pg.addColorStop(1, `rgba(46, 125, 90, ${alpha * 0.75})`);
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0.5, Math.PI * 2 - 0.5);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+    // rim light
+    ctx.strokeStyle = `rgba(165, 214, 167, ${alpha * 0.5})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1, r - 1), 0.6, Math.PI * 2 - 0.6);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawFish(f) {
+    // depth: fish nearer the bottom render slightly larger
+    const sc = 0.82 + ((f.y - 30) / (H - 60)) * 0.36;
+    // soft shadow on the pond floor
+    ctx.save();
+    ctx.translate(f.x, f.y + 9 * sc);
+    ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(3, 10, 20, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, f.size * 0.7, f.size * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     // golden shimmer trail (world-space, drawn before the fish body)
     if (f.gold && f.trail.length) {
       ctx.save();
@@ -304,15 +478,35 @@
     const dir = f.vx >= 0 ? 1 : -1;
     ctx.save();
     ctx.translate(f.x, f.y);
-    ctx.scale(dir, 1);
-    ctx.fillStyle = f.color;
+    ctx.scale(dir * sc, sc);
+    // pulsing golden aura
+    if (f.gold) {
+      const pulse = 0.5 + 0.5 * Math.sin(state.time * 6 + f.x * 0.1);
+      ctx.fillStyle = `rgba(255, 214, 64, ${(0.10 + 0.12 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, f.size * 1.5, f.size * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // body with a soft top highlight tinted by the fish color
+    const bg = ctx.createLinearGradient(0, -f.size * 0.6, 0, f.size * 0.6);
+    bg.addColorStop(0, '#e8f7ff');
+    bg.addColorStop(0.4, f.color);
+    bg.addColorStop(1, f.color);
+    ctx.fillStyle = bg;
     ctx.shadowColor = f.color;
     ctx.shadowBlur = f.gold ? 16 : 8;
     // body
     ctx.beginPath();
     ctx.ellipse(0, 0, f.size, f.size * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
+    // dorsal ridge highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(-f.size * 0.1, -f.size * 0.2, f.size * 0.45, f.size * 0.13, 0, 0, Math.PI * 2);
+    ctx.fill();
     // tail
+    ctx.fillStyle = f.color;
     const tw = Math.sin(f.wiggle) * 3;
     ctx.beginPath();
     ctx.moveTo(-f.size * 0.8, 0);
@@ -321,7 +515,6 @@
     ctx.closePath();
     ctx.fill();
     // eye
-    ctx.shadowBlur = 0;
     ctx.fillStyle = '#0b0e1a';
     ctx.beginPath();
     ctx.arc(f.size * 0.45, -f.size * 0.12, 1.8, 0, Math.PI * 2);
@@ -330,7 +523,9 @@
     if (f.gold) {
       ctx.fillStyle = 'rgba(255, 216, 107, 0.9)';
       ctx.font = 'bold 9px system-ui';
-      ctx.fillText('★', f.x - 3, f.y - f.size - 4);
+      ctx.textAlign = 'center';
+      ctx.fillText('\u2605', f.x, f.y - f.size * sc - 6);
+      ctx.textAlign = 'start';
     }
   }
 
@@ -344,6 +539,14 @@
     ctx.beginPath();
     ctx.ellipse(0, 0, t.size, t.size * 0.75, 0, 0, Math.PI * 2);
     ctx.fill();
+    // spots
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(27, 94, 32, 0.55)';
+    for (const [sx, sy] of [[-t.size * 0.35, t.size * 0.1], [t.size * 0.3, t.size * 0.2], [0, -t.size * 0.25], [t.size * 0.55, -t.size * 0.05]]) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, t.size * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // eyes on top
     ctx.shadowBlur = 0;
     for (const ex of [-t.size * 0.5, t.size * 0.5]) {
@@ -362,6 +565,12 @@
   function drawWaves() {
     for (const wv of state.waves) {
       const alpha = Math.max(0, 1 - wv.r / WAVE_MAX);
+      // soft outer glow ring
+      ctx.strokeStyle = `rgba(125, 234, 255, ${0.18 * alpha})`;
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.arc(wv.x, wv.y, Math.max(3, wv.r), 0, Math.PI * 2);
+      ctx.stroke();
       ctx.strokeStyle = `rgba(125, 234, 255, ${0.85 * alpha})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -404,6 +613,22 @@
     for (const f of state.fish) drawFish(f);
     drawWaves();
     drawDroplets();
+    // drifting light motes
+    ctx.save();
+    for (const m of state.decor.motes) {
+      const a = 0.05 + 0.09 * (0.5 + 0.5 * Math.sin(state.time * m.speed + m.phase));
+      ctx.fillStyle = `rgba(190, 235, 255, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(m.x + Math.sin(state.time * 0.3 + m.phase) * 6, m.y + Math.cos(state.time * 0.22 + m.phase) * 4, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // vignette to focus the eye on the middle of the pond
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, 'rgba(4, 8, 18, 0)');
+    vg.addColorStop(1, 'rgba(4, 8, 18, 0.42)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
 

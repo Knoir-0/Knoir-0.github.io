@@ -2,16 +2,21 @@
   box-sizing: border-box;
 }
 
+:root {
+  /* pond board height: grows with the viewport, shrinks on small screens */
+  --pond-h: clamp(300px, 66vh, 680px);
+}
+
 body {
   margin: 0;
-  background: #0b0e1a;
+  background: radial-gradient(1200px 700px at 50% -10%, #101832 0%, #0b0e1a 60%);
   color: #e8ecff;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
 }
 
 .arcade {
-  max-width: 800px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 24px 16px 32px;
 }
@@ -32,6 +37,11 @@ body {
 
 .arcade-header {
   margin-bottom: 12px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .arcade-title {
@@ -49,6 +59,22 @@ body {
 .arcade-tagline {
   margin: 6px 0 0;
   color: #8b93b8;
+}
+
+.fs-btn {
+  background: #151a2e;
+  color: #4de3ff;
+  border: 1px solid #2a3153;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.fs-btn:hover {
+  border-color: #4de3ff;
+  box-shadow: 0 0 12px rgba(77, 227, 255, 0.35);
 }
 
 .hud {
@@ -85,18 +111,23 @@ body {
 .board-wrap {
   position: relative;
   margin-top: 16px;
-  max-width: 520px;
+  /* keep the 4:3 board from growing taller than --pond-h */
+  max-width: calc(var(--pond-h) * 4 / 3);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 canvas#board {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 4 / 3;
   background: #0d1122;
   border: 1px solid #2a3153;
   border-radius: 12px;
   touch-action: none;
   cursor: pointer;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 24px rgba(77, 227, 255, 0.07);
 }
 
 .overlay {
@@ -128,6 +159,8 @@ canvas#board {
   margin: 0 0 16px;
   color: #8b93b8;
   max-width: 420px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .overlay-button {
@@ -154,4 +187,69 @@ canvas#board {
 
 .arcade-footer p {
   margin: 0;
+}
+
+/* ---------- full view ---------- */
+
+/* the board keeps the viewport aspect ratio; JS syncs the internal canvas */
+:root:has(.arcade:fullscreen) {
+  --pond-h: 100vh;
+}
+
+.arcade:fullscreen {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  background: #070a14;
+  padding: 10px 14px 12px;
+}
+
+.arcade:fullscreen .arcade-nav,
+.arcade:fullscreen .arcade-header,
+.arcade:fullscreen .arcade-footer {
+  display: none;
+}
+
+.arcade:fullscreen .hud {
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.arcade:fullscreen .board-wrap {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arcade:fullscreen canvas#board {
+  height: auto;
+  width: min(calc(100vh * 4 / 3), 100vw);
+  max-width: 100%;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+}
+
+/* fallback for browsers without :has() — toggle body.fs instead */
+body.fs {
+  --pond-h: 100vh;
+}
+
+body.fs .arcade-nav,
+body.fs .arcade-header,
+body.fs .arcade-footer {
+  display: none;
+}
+
+body.fs .board-wrap {
+  margin-top: 8px;
+}
+
+body.fs canvas#board {
+  height: auto;
+  width: min(calc(100vh * 4 / 3), 100vw);
+  max-width: 100%;
 }
