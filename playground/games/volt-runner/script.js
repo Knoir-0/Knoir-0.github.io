@@ -477,6 +477,7 @@
         P.vy = WALL_JUMP_Y;
         P.vx = -P.wallDir * WALL_JUMP_X;
         P.buffer = 0; P.wallDir = 0;
+        P.airJumps = 0;   // VR2: wall-jump also spends the one air jump
         burst(P.x + (P.wallDir > 0 ? P.w : 0), P.y + P.h / 2, '#7ef3ff', 8);
         sfx.wallJump();
       } else if (S.dashArmed && P.airJumps > 0) {

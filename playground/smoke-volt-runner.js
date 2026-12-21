@@ -306,6 +306,65 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !!crumble && crumble.x === 420 && crumble.y === 430 && crumble.w === 64,
       JSON.stringify(crumble));
 
+    // 14. VR2 regression: wall-jump spends the one air jump (fix: the wall-jump
+    // branch in stepPhysics now zeroes P.airJumps like the dash-jump branch),
+    // so no dash-jump is available afterwards without landing.
+    // Wall = a ground-type platform (h=40). Wall contact needs !onGround and
+    // vy > -50, so the player is dropped from above onto the face — no floor
+    // under the lane, because landing would refill airJumps and mask the bug.
+    // The wall sits ahead of the camera prune line (camX - 200) and past genX,
+    // so per-step generate() can neither remove it nor spawn terrain near it.
+    const s12 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.setTime(0);
+      h.setInvuln(999);
+      h.clearHazards(); h.clearSparks();
+      h.clearPlatforms(() => false);
+      h.addPlatform(3080, 300, 40, 'ground');   // wall face at x=3080, y 300..340
+      h.armDash();                              // dashArmed=true; airJumps=1 from reset
+      h.setPlayer(3000, 200, 215, 0);           // airborne, falling toward the face
+      let contact = false;
+      const trace = [];
+      for (let i = 0; i < 120 && !contact; i++) {
+        h.stepOnce(0.016);
+        if (i % 10 === 0) {
+          const P = h.player;
+          trace.push([P.x.toFixed(0), P.y.toFixed(0), P.vy.toFixed(0), P.wallDir, P.onGround ? 1 : 0, P.airJumps]);
+        }
+        if (h.player.wallDir === 1) {
+          contact = true;
+          h.pressJump();                        // buffer the jump while on the wall
+          h.stepOnce(0.016);                    // wall-jump fires (coyote long expired)
+        }
+      }
+      const P = h.player;
+      const wallJumped = P.vy <= -450 && P.wallDir === 0;
+      const airAfterWall = P.airJumps;
+
+      // Positive control: with the air jump still available, the dash-jump
+      // branch must still consume it (guards against "fixing" by deletion).
+      h.reset(7); h.start();
+      h.setTime(0);
+      h.setInvuln(999);
+      h.clearHazards(); h.clearSparks();
+      h.clearPlatforms(() => false);
+      h.armDash();
+      h.setPlayer(3000, 200, 215, 0);
+      for (let i = 0; i < 10; i++) h.stepOnce(0.016);   // let coyote (0.09s) expire
+      h.player.buffer = 0.12;                            // jump buffer, no double-tap side effects
+      h.stepOnce(0.016);                                 // dash-jump branch: dashArmed && airJumps > 0
+      const airAfterDashJump = h.player.airJumps;
+      return { contact, wallJumped, airAfterWall, airAfterDashJump,
+               dashArmedLeft: h.state.dashArmed, trace: trace.slice(-4) };
+    })()`);
+    check('wall contact + wall-jump fired (VR2 setup)',
+      s12.contact && s12.wallJumped, JSON.stringify(s12));
+    check('wall-jump spends the air jump (VR2)',
+      s12.wallJumped && s12.airAfterWall === 0, JSON.stringify(s12));
+    check('dash-jump still spends the air jump when armed (VR2 control)',
+      s12.airAfterDashJump === 0, JSON.stringify(s12));
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

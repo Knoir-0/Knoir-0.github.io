@@ -621,6 +621,10 @@
     };
     btn.addEventListener('touchstart', press, { passive: false });
     btn.addEventListener('touchend', release, { passive: false });
+    // touchcancel fires when the browser takes over the touch (system gesture,
+    // notification, etc.) without touchend — without this, fireHeld / move keys
+    // would stick on (bug NI3).
+    btn.addEventListener('touchcancel', release, { passive: true });
     btn.addEventListener('mousedown', press);
     btn.addEventListener('mouseup', release);
     btn.addEventListener('mouseleave', release);
@@ -652,6 +656,7 @@
       }];
     },
     fireBulletAt: (x, y) => { bullets = [{ x, y }]; },
+    isFiring: () => fireHeld,
     getOverlay: () => ({
       title: overlayTitleEl.textContent,
       text: overlayTextEl.innerHTML,

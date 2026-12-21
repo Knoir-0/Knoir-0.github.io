@@ -7,6 +7,9 @@
 // The fix captures hitX/hitY before nullifying the bullet.
 // Also regression-checks NI1: the "New high score!" banner on a TIE
 // (gameOver captures prevBest and requires score > prevBest).
+// Also regression-checks NI3: touch controls must release held keys on
+// touchcancel (browsers fire it when a system gesture steals the touch;
+// without a handler, fireHeld / move keys stuck on).
 //
 // Launches a local static server on PORT (or random if busy) plus a dedicated
 // Chrome on CDP_PORT with --remote-debugging-pipe, drives the game via the
@@ -172,6 +175,56 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     checks.push(['lethal hit kills the last enemy (wave 1 -> 2 clear)', lethal.wave === 2]);
     checks.push(['wave 2 spawned fresh enemies after the clear', lethal.enemyLeft > 0]);
     checks.push(['lethal burst sparks on-screen too', lethal.onScreen > 0]);
+
+    // --- NI3: touchcancel must release held touch keys (fire + move) ---
+    // Synthetic touchcancel dispatch proves the handler releases fireHeld.
+    // CDP Input.dispatchTouchEvent proves the browser's own touchcancel
+    // dispatch path (touchStart, then cancel) also releases it.
+    const ni3Synthetic = await evalJs(`(() => {
+      const N = window.__neonInvaders;
+      N.start();
+      const fireBtn = document.querySelector('.touch-btn[data-act="fire"]');
+      const leftBtn = document.querySelector('.touch-btn[data-act="left"]');
+      const mk = (type) => new TouchEvent(type, { bubbles: true, cancelable: true });
+      fireBtn.dispatchEvent(mk('touchstart'));
+      const heldAfterStart = N.isFiring();
+      fireBtn.dispatchEvent(mk('touchcancel'));
+      const heldAfterCancel = N.isFiring();
+      leftBtn.dispatchEvent(mk('touchstart'));
+      leftBtn.dispatchEvent(mk('touchcancel'));
+      return { heldAfterStart, heldAfterCancel };
+    })()`);
+    checks.push(['NI3: touchstart sets fireHeld', ni3Synthetic.heldAfterStart === true]);
+    checks.push(['NI3 regression: touchcancel clears fireHeld', ni3Synthetic.heldAfterCancel === false]);
+
+    // CDP-level touchcancel: real browser dispatch path. The touch buttons
+    // are display:none on non-coarse-pointer devices, so force them visible
+    // inline BEFORE measuring. The FIRE button can sit below the fold in a
+    // headless viewport, so scroll it into view too — CDP touch coordinates
+    // outside the viewport never reach the element.
+    await evalJs(`window.__neonInvaders.start();
+      document.querySelector('.touch-controls').style.display = 'grid';
+      document.querySelector('.touch-btn[data-act="fire"]').scrollIntoView({ block: 'center' });
+      window.__neonInvaders.isFiring();`);
+    const fireBtnPos = await evalJs(`(() => {
+      const r = document.querySelector('.touch-btn[data-act="fire"]').getBoundingClientRect();
+      return {
+        x: r.left + r.width / 2, y: r.top + r.height / 2,
+        visible: r.width > 0,
+        inView: r.top >= 0 && r.bottom <= window.innerHeight,
+      };
+    })()`);
+    if (!fireBtnPos.visible || !fireBtnPos.inView) {
+      checks.push(['NI3: FIRE button visible in viewport for CDP touch test', false]);
+    } else {
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fireBtnPos.x, y: fireBtnPos.y }] });
+      const heldBeforeCancel = await evalJs('window.__neonInvaders.isFiring()');
+      await send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      const heldAfterCdpCancel = await evalJs('window.__neonInvaders.isFiring()');
+      await evalJs(`document.querySelector('.touch-controls').style.display = ''; true;`);
+      checks.push(['NI3: CDP touchStart reaches FIRE button', heldBeforeCancel === true]);
+      checks.push(['NI3 regression: CDP touchCancel clears fireHeld', heldAfterCdpCancel === false]);
+    }
 
     // --- NI1: "New high score!" banner on tie / beat / under ---
     const reloadAndRun = async (storedBest, finalScore) => {
