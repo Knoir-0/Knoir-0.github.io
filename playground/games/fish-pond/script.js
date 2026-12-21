@@ -48,11 +48,12 @@
     best: loadBest(),
     combo: 0,          // consecutive catches within the window
     comboTimer: 0,
-    fish: [],          // {x,y,vx,vy,size,color,gold,caught}
+    fish: [],          // {x,y,vx,vy,size,color,gold,caught,trail}
     toads: [],         // {x,y,vx,vy,size,hop,caught}
     waves: [],         // {x,y,r,caught:Set}
     droplets: [],      // splash particles {x,y,vx,vy,life,color}
     ripples: [],       // ambient lily ripples {x,y,r,max,life}
+    floats: [],        // rising score popups {x,y,text,color,life}
     fishTimer: 0,
     toadTimer: 4,
     rippleTimer: 0,
@@ -76,6 +77,8 @@
       gold: !!gold,
       caught: false,
       wiggle: Math.random() * Math.PI * 2,
+      trailTimer: 0,
+      trail: [],
     });
   }
 
@@ -112,13 +115,19 @@
     return 1 + Math.min(state.combo, MAX_COMBO);
   }
 
+  function floatText(x, y, text, color) {
+    state.floats.push({ x, y, text, color, life: 0.9 });
+  }
+
   function catchFish(f) {
     f.caught = true;
     state.combo += 1;
     state.comboTimer = COMBO_WINDOW;
     const base = f.gold ? 50 : 10;
-    state.score += base * comboMult();
+    const gained = base * comboMult();
+    state.score += gained;
     burst(f.x, f.y, f.color, f.gold ? 14 : 8);
+    floatText(f.x, f.y - f.size - 6, '+' + gained, f.gold ? GOLD_COLOR : '#cfeaff');
     if (f.gold) state.shake = Math.min(state.shake + 5, 8);
   }
 
@@ -129,6 +138,7 @@
     state.comboTimer = 0;
     state.score = Math.max(0, state.score - 20);
     burst(t.x, t.y, TOAD_COLOR, 10);
+    floatText(t.x, t.y - t.size - 6, '-20  -3s', '#ff9aa2');
     state.shake = Math.min(state.shake + 6, 8);
     if (state.timeLeft <= 0) endGame();
   }
@@ -174,6 +184,16 @@
       f.y += f.vy * dt + Math.sin(f.wiggle) * 6 * dt;
       if (f.y < 30) f.vy = Math.abs(f.vy);
       if (f.y > H - 30) f.vy = -Math.abs(f.vy);
+      // gold koi leave a shimmer trail so they read as "special" at a glance
+      if (f.gold) {
+        f.trailTimer -= dt;
+        if (f.trailTimer <= 0) {
+          f.trail.push({ x: f.x - Math.sign(f.vx) * f.size * 1.4, y: f.y, life: 0.4 });
+          f.trailTimer = 0.05;
+        }
+        for (const p of f.trail) p.life -= dt;
+        f.trail = f.trail.filter(p => p.life > 0);
+      }
     }
     state.fish = state.fish.filter(f => !f.caught && f.x > -60 && f.x < W + 60);
 
@@ -189,12 +209,13 @@
 
     // shockwaves: expand and catch anything whose center is inside the ring
     for (const wv of state.waves) {
-      const prev = wv.r;
       wv.r += WAVE_SPEED * dt;
       for (const f of state.fish) {
         if (f.caught || wv.caught.includes(f)) continue;
         const d = Math.hypot(f.x - wv.x, f.y - wv.y);
-        if (d <= wv.r && d >= prev - 24) { // ring band or already inside
+        // caught list already guarantees one catch per entity per wave,
+        // so any uncaught fish inside the ring is a genuine hit
+        if (d <= wv.r) {
           wv.caught.push(f);
           catchFish(f);
         }
@@ -202,7 +223,7 @@
       for (const t of state.toads) {
         if (t.caught || wv.caught.includes(t)) continue;
         const d = Math.hypot(t.x - wv.x, t.y - wv.y);
-        if (d <= wv.r && d >= prev - 24) {
+        if (d <= wv.r) {
           wv.caught.push(t);
           splashToad(t);
         }
@@ -265,6 +286,21 @@
   }
 
   function drawFish(f) {
+    // golden shimmer trail (world-space, drawn before the fish body)
+    if (f.gold && f.trail.length) {
+      ctx.save();
+      for (const p of f.trail) {
+        const a = Math.max(0, p.life / 0.4);
+        ctx.globalAlpha = a * 0.5;
+        ctx.fillStyle = '#ffd76a';
+        ctx.shadowColor = '#ffd76a';
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2 + a * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     const dir = f.vx >= 0 ? 1 : -1;
     ctx.save();
     ctx.translate(f.x, f.y);

@@ -232,10 +232,52 @@ const TAP_AND_STEP = `(() => {
     checks.push(['same wave does not double-count fish',
       dedup.score === 20 && dedup.combo === 1 && dedup.fishLeft === 0]);
 
+    // --- regression: fish just inside the expanding ring edge is caught in
+    // a single 50ms frame (wave r sweeps 6 -> 27; fish at d=20 must land) ---
+    const edge = await evalJs(`(() => {
+      const S = window.__fishPond;
+      const s = S.state;
+      s.running = true;
+      s.score = 0; s.combo = 0; s.comboTimer = 0;
+      s.fish.length = 0; s.toads.length = 0; s.waves.length = 0;
+      s.fishTimer = 999; s.toadTimer = 999; s.rippleTimer = 999;
+      S.tap(200, 150);                   // r=6
+      S.spawnFish(false);
+      const f = s.fish[s.fish.length - 1];
+      f.x = 220; f.y = 150; f.vx = 0; f.vy = 0; f.wiggle = 0;   // d = 20
+      S.step(0.05);                      // r sweeps to 27, must catch d=20
+      return { fishLeft: s.fish.length, score: s.score };
+    })()`);
+    checks.push(['fish just inside the ring edge is caught in one frame',
+      edge.fishLeft === 0 && edge.score === 20]);
+
     // --- gold koi with combo chain: +50 x combo mult ---
     await evalJs(PLACE_FISH(200, 150, true));
     const gold = await evalJs(TAP_AND_STEP);
     checks.push(['gold koi scores 50 x combo mult (x3 -> 150)', gold.score === 170 && gold.combo === 2]);
+
+    // --- gold koi shimmer trail: emitted while swimming, gone when caught ---
+    const trail = await evalJs(`(() => {
+      const S = window.__fishPond;
+      const s = S.state;
+      s.running = true;
+      s.fish.length = 0; s.toads.length = 0; s.waves.length = 0;
+      s.fishTimer = 999; s.toadTimer = 999; s.rippleTimer = 999;
+      S.spawnFish(true);
+      const f = s.fish[s.fish.length - 1];
+      f.x = 200; f.y = 150; f.vx = 120; f.vy = 0; f.wiggle = 0; f.trailTimer = 0;
+      S.step(0.05);                      // frame 1: emit
+      S.step(0.05);                      // frame 2: emit again
+      S.step(0.05);                      // frame 3: emit (life still > 0)
+      const grew = f.trail.length;
+      S.tap(f.x, f.y);                   // wave r=6 on the fish
+      S.step(0.001);                     // caught -> filtered out of state.fish
+      // restore score/combo so the following toad checks see the same state
+      s.score = 170; s.combo = 2; s.comboTimer = 2.5;
+      return { grew: grew, left: s.fish.length };
+    })()`);
+    checks.push(['gold koi emits a shimmer trail while swimming', trail.grew >= 2]);
+    checks.push(['trail fish is removed when caught', trail.left === 0]);
 
     // --- toad: -20 score, -3s, combo reset, score floors at 0 ---
     await evalJs(PLACE_TOAD(200, 150));
