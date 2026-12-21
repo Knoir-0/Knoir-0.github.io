@@ -47,6 +47,7 @@
   let cam = 0;                // camera offset (smoothed)
   let combo = 0;
   let best = loadBest();
+  let runStartBest = best;    // best at the start of this run (ST1 regression fix)
   let lastTime = 0;
   let overTimer = null;
 
@@ -80,6 +81,7 @@
     cam = 0;
     combo = 0;
     phase = 'ready';
+    runStartBest = best;
     if (overTimer) { clearTimeout(overTimer); overTimer = null; }
     overlayEl.classList.add('hidden');
     hintEl.classList.remove('hidden');
@@ -196,7 +198,7 @@
           ? 'The tower never left the ground.'
           : `You stacked ${h} block${h === 1 ? '' : 's'} into the night sky.`;
       overlayBestEl.textContent =
-        h > 0 && h >= best ? `New best: ${best}!` : `Best: ${best}`;
+        h > 0 && h > runStartBest ? `New best: ${best}!` : `Best: ${best}`;
       overlayEl.classList.remove('hidden');
       playAgainBtn.focus();
     }, 700);
@@ -369,5 +371,6 @@
     },
     drop,
     reset,
+    endGame: gameOver, // deterministic game-over for smoke tests (ST1 regression)
   };
 })();

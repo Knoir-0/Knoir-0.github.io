@@ -160,6 +160,42 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     s = await evalJs(`window.__gravityGarden.state()`);
     check('launch spends moons and spawns flight', s.moonsLeft === 6 && s.active >= 1, JSON.stringify(s));
 
+    // 9. GG1 regression: matching the best exactly must NOT claim a new personal best.
+    //    Score exactly 200 (outer-planet bloom, combo 1 -> 2) and end with best = 200.
+    await evalJs(`localStorage.setItem('gravityGarden.best', '200')`);
+    await send('Page.navigate', { url: GAME_URL });
+    await sleep(900);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(200);
+    await evalJs(`window.__gravityGarden.seedCapture(2)`);
+    await sleep(1200);
+    s = await evalJs(`window.__gravityGarden.state()`);
+    check('tie setup: score 200 matches seeded best 200', s.score === 200 && s.best === 200, JSON.stringify(s));
+    // burn the remaining 7 moons; each star crash removes one, round ends at 0 moons
+    for (let i = 0; i < 7; i++) {
+      await evalJs(`window.__gravityGarden.selfDestruct()`);
+      await sleep(900);
+    }
+    check('round ends for tie run', await evalJs(`window.__gravityGarden.state().running === false`));
+    check('GG1: mere tie does not claim a new personal best', await evalJs(
+      `!/personal best/i.test(document.getElementById('overlay-text').textContent)`));
+    // beat test: fresh page with best = 100, then score 200 must claim the record
+    await evalJs(`localStorage.setItem('gravityGarden.best', '100')`);
+    await send('Page.navigate', { url: GAME_URL });
+    await sleep(900);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(200);
+    await evalJs(`window.__gravityGarden.seedCapture(2)`);
+    await sleep(1200);
+    s = await evalJs(`window.__gravityGarden.state()`);
+    check('beat setup: score 200 > best 100', s.score === 200 && s.best === 100, JSON.stringify(s));
+    for (let i = 0; i < 7; i++) {
+      await evalJs(`window.__gravityGarden.selfDestruct()`);
+      await sleep(900);
+    }
+    check('GG1: beating best still claims a new personal best', await evalJs(
+      `/personal best/i.test(document.getElementById('overlay-text').textContent)`));
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

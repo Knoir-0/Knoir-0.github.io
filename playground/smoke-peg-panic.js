@@ -224,6 +224,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('free peg hit with no ball in flight does not crash',
       !s6b.threw && s6b.hit === true, JSON.stringify(s6b));
 
+    // 9c. Regression (PP1): the stuck-ball safety grant for a free ball must show
+    // the '+1 BALL' float, just like the bottom-bounce grant. Before the fix the
+    // safety path incremented ballsLeft silently — the extra ball appeared in the
+    // HUD with zero on-screen confirmation.
+    const s6c = await evalJs(`(() => {
+      const h = window.__pegPanic;
+      h.reset();
+      h.setBalls(3);
+      // free ball, nearly stopped, sitting in the bottom band: the slow+low
+      // safety condition (speed < MIN_SHOT_SPEED && y > H - 80) fires on the
+      // first step, independent of ballAge.
+      h.dropBall(240, 500, 10, 10, true);
+      const before = h.state.ballsLeft;
+      h.stepOnce(0.016);
+      return {
+        before,
+        after: h.state.ballsLeft,
+        floats: h.state.floats.map(f => f.text),
+        freeCleared: !h.state.ball || h.state.ball.free === false
+      };
+    })()`);
+    check('safety grant for stuck free ball shows +1 BALL float',
+      s6c.after === s6c.before + 1 && s6c.floats.includes('+1 BALL') && s6c.freeCleared,
+      JSON.stringify(s6c));
+
     // 10. Restart from overlay
     await evalJs(`document.getElementById('overlay-button').click()`);
     await sleep(200);

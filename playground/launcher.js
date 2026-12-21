@@ -84,6 +84,286 @@
     navigate: null, // smoke tests may stub: navigate(href) { ... }
   };
 
+  // ===== Secret #4: The Rubber Duck =====
+  // Type "quack" into the search box and a duck paddles across the page.
+  // Click the duck as many times as you like — it always quacks back.
+  function summonDuck() {
+    if (document.querySelector('.duck-rider')) return;
+    var duck = document.createElement('div');
+    duck.className = 'duck-rider';
+    duck.setAttribute('role', 'img');
+    duck.setAttribute('aria-label', 'rubber duck');
+    duck.textContent = '\uD83E\uDD86';
+    document.body.appendChild(duck);
+    duck.addEventListener('animationend', function () { duck.remove(); });
+    duck.addEventListener('click', function () {
+      var toast = document.createElement('div');
+      toast.className = 'party-toast';
+      toast.setAttribute('role', 'status');
+      toast.textContent = '\uD83E\uDD86 Quack.';
+      document.body.appendChild(toast);
+      setTimeout(function () { toast.remove(); }, 1600);
+    });
+    // Test hook (harmless in normal use).
+    window.__launcher.duck = function () { return !!document.querySelector('.duck-rider'); };
+  }
+  function maybeSummonDuck() {
+    if (search && search.value.trim().toLowerCase() === 'quack') summonDuck();
+  }
+  if (search) {
+    search.addEventListener('input', maybeSummonDuck);
+    search.addEventListener('search', maybeSummonDuck); // native clear button in some browsers
+  }
+
+  // ===== Secret #5: xyzzy =====
+  // The legendary cave word from Colossal Cave Adventure. Type it into the
+  // search box (it matches nothing) and the "no games match" line answers
+  // back with a hollow voice. Clear the search and the cave falls silent.
+  var XYZZY_TEXT = 'A hollow voice says: “Plugh.”';
+  var EMPTY_TEXT = 'No games match — try another search.';
+  function maybeXYZZY() {
+    if (!empty || empty.hidden) return; // only when a search yields zero matches
+    if (search.value.trim().toLowerCase() === 'xyzzy') {
+      empty.textContent = XYZZY_TEXT;
+      empty.classList.add('xyzzy-voice');
+    } else if (empty.classList.contains('xyzzy-voice')) {
+      empty.textContent = EMPTY_TEXT;
+      empty.classList.remove('xyzzy-voice');
+    }
+  }
+  if (search) {
+    search.addEventListener('input', maybeXYZZY);
+    search.addEventListener('search', maybeXYZZY); // native clear button in some browsers
+    // Test hook (harmless in normal use).
+    window.__launcher.xyzzy = function () {
+      return empty.classList.contains('xyzzy-voice') ? XYZZY_TEXT : null;
+    };
+  }
+
+  // ===== Secret #6: The Fish Tank =====
+  // Type "fish" or "tank" into the search box and it turns into a little
+  // aquarium: three little fish swim by and bubbles rise. Clear the search
+  // (or type anything else) and the water drains. No game matches — sorry,
+  // the fish pay no rent.
+  function spawnTankFish(tank, n) {
+    var EMOJI = ['\uD83D\uDC1F', '\uD83D\uDC20', '\uD83E\uDD88'];
+    for (var i = 0; i < n; i++) {
+      var f = document.createElement('span');
+      f.className = 'tank-fish';
+      f.textContent = EMOJI[i % EMOJI.length];
+      var dur = 7 + Math.random() * 6;
+      var delay = -Math.random() * dur; // negative: start mid-swim, evenly spread
+      var top = 28 + Math.random() * 44; // % — swim in the lower band
+      var scale = 0.7 + Math.random() * 0.5;
+      f.style.setProperty('--dur', dur.toFixed(2) + 's');
+      f.style.setProperty('--delay', delay.toFixed(2) + 's');
+      f.style.setProperty('--top', top.toFixed(1) + '%');
+      f.style.setProperty('--scale', scale.toFixed(2));
+      // These fish emojis face left by default; fish swim left→right, so flip.
+      f.style.setProperty('--flip', '-1');
+      f.addEventListener('animationiteration', function () {
+        // re-randomize the next lap so they don't look like a metronome
+        this.style.setProperty('--dur', (7 + Math.random() * 6).toFixed(2) + 's');
+        this.style.setProperty('--top', (28 + Math.random() * 44).toFixed(1) + '%');
+        this.style.setProperty('--scale', (0.7 + Math.random() * 0.5).toFixed(2));
+      });
+      tank.appendChild(f);
+    }
+    // A few rising bubbles for good measure.
+    for (var b = 0; b < 3; b++) {
+      var bub = document.createElement('span');
+      bub.className = 'tank-bubble';
+      bub.textContent = '\u25CB';
+      bub.style.setProperty('--dur', (3.2 + Math.random() * 2.4).toFixed(2) + 's');
+      bub.style.setProperty('--delay', (-Math.random() * 5).toFixed(2) + 's');
+      bub.style.setProperty('--left', (10 + Math.random() * 80).toFixed(1) + '%');
+      tank.appendChild(bub);
+    }
+  }
+  function maybeFishTank() {
+    var want = search && /^(fish|tank)$/.test(search.value.trim().toLowerCase());
+    if (want && !document.querySelector('.toolbar-search--tank')) {
+      var tank = document.createElement('span');
+      tank.className = 'tank-layer';
+      tank.setAttribute('aria-hidden', 'true');
+      search.parentNode.insertBefore(tank, search.nextSibling);
+      search.classList.add('toolbar-search--tank');
+      spawnTankFish(tank, 3);
+    } else if (!want && document.querySelector('.toolbar-search--tank')) {
+      search.classList.remove('toolbar-search--tank');
+      var layer = document.querySelector('.tank-layer');
+      if (layer) layer.remove();
+    }
+  }
+  if (search) {
+    search.addEventListener('input', maybeFishTank);
+    search.addEventListener('search', maybeFishTank); // native clear button in some browsers
+    // Test hook (harmless in normal use).
+    window.__launcher.fishTank = function () {
+      return !!document.querySelector('.toolbar-search--tank');
+    };
+  }
+
+  // ===== Secret #7: Lights Out =====
+  // Type "lights" into the search box and the arcade shuts down to one small
+  // nightlight around the search bar. Press the power button (or "lights"
+  // again, or Escape) to flip the lights back on.
+  function lightsOutToast(text) {
+    var toast = document.createElement('div');
+    toast.className = 'party-toast';
+    toast.setAttribute('role', 'status');
+    toast.textContent = text;
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.remove(); }, 2200);
+  }
+
+  function setLights(out) {
+    if (out === document.body.classList.contains('lights-out')) return;
+    document.body.classList.toggle('lights-out', out);
+    // Keep keyboard/AT users out of the near-invisible dimmed regions.
+    ['.arcade-nav', '.arcade-header', '.toolbar-chips', '.game-grid', '.arcade-footer']
+      .forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (el) el.inert = out;
+      });
+    if (out) {
+      lightsOutToast('\uD83D\uDD06 LIGHTS OUT \u2014 press the little power button.');
+    } else {
+      lightsOutToast('\uD83D\uDCA1 The arcade hums back to life.');
+    }
+  }
+
+  function toggleLights() {
+    setLights(!document.body.classList.contains('lights-out'));
+  }
+
+  function maybeLightsOut() {
+    if (search && search.value.trim().toLowerCase() === 'lights') {
+      toggleLights(); // the word itself is the switch — type it again to flip back on
+      search.value = ''; // the switch flips, the search box empties
+      applyFilter();
+    }
+  }
+  if (search) {
+    search.addEventListener('input', maybeLightsOut);
+    // Test hook (harmless in normal use).
+    window.__launcher.lightsOut = function () {
+      return document.body.classList.contains('lights-out');
+    };
+    window.__launcher.setLights = setLights;
+  }
+
+  // ===== Secret #8: Disco Floor =====
+  // Type "disco" into the search box and the arcade throws a party: a 🪩
+  // drops from the ceiling, the tiles shimmer like a dance floor, and the
+  // whole grid pulses. Type "disco" again (or press Escape) to stop the music.
+  function discoToast(text) {
+    var toast = document.createElement('div');
+    toast.className = 'party-toast';
+    toast.setAttribute('role', 'status');
+    toast.textContent = text;
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.remove(); }, 2200);
+  }
+
+  function buildDanceFloor() {
+    var ball = document.createElement('div');
+    ball.className = 'disco-ball';
+    ball.setAttribute('role', 'img');
+    ball.setAttribute('aria-label', 'disco ball');
+    ball.textContent = '\uD83E\uDEA9';
+    ball.addEventListener('click', function () {
+      discoToast('\uD83E\uDEA9 You rang? The party continues.');
+    });
+    document.body.appendChild(ball);
+
+    var floor = document.createElement('div');
+    floor.className = 'dance-floor';
+    floor.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < 12; i++) {
+      var tile = document.createElement('span');
+      tile.className = 'dance-tile';
+      tile.style.setProperty('--left', ((i / 12) * 100 + Math.random() * 6).toFixed(1) + '%');
+      tile.style.setProperty('--dur', (1.1 + Math.random() * 1.6).toFixed(2) + 's');
+      tile.style.setProperty('--delay', (-Math.random() * 2).toFixed(2) + 's');
+      floor.appendChild(tile);
+    }
+    document.body.appendChild(floor);
+  }
+
+  function exitDanceFloor() {
+    if (!document.body.classList.contains('disco-mode')) return;
+    document.body.classList.remove('disco-mode');
+    ['.disco-ball', '.dance-floor'].forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (el) el.remove();
+    });
+    discoToast('\uD83E\uDEA9 The music stops. The floor thanks you.');
+  }
+
+  function maybeDisco() {
+    if (!search) return;
+    var on = document.body.classList.contains('disco-mode');
+    if (search.value.trim().toLowerCase() === 'disco') {
+      if (on) {
+        exitDanceFloor();
+      } else {
+        document.body.classList.add('disco-mode');
+        buildDanceFloor();
+        discoToast('\uD83E\uDEA9 DISCO MODE — stay groovy.');
+      }
+      search.value = '';
+      applyFilter();
+    } else if (on) {
+      // any other typing stops the music
+      exitDanceFloor();
+    }
+  }
+
+  if (search) {
+    search.addEventListener('input', maybeDisco);
+    search.addEventListener('search', maybeDisco); // native clear button
+    // Test hooks (harmless in normal use).
+    window.__launcher.disco = function () {
+      return document.body.classList.contains('disco-mode');
+    };
+    window.__launcher.setDisco = function (on) {
+      if (on) {
+        if (!document.body.classList.contains('disco-mode')) {
+          document.body.classList.add('disco-mode');
+          buildDanceFloor();
+        }
+      } else {
+        exitDanceFloor();
+      }
+    };
+  }
+
+  // Escape stops the music (lights/Escape and party/Escape keep their own handlers).
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.body.classList.contains('disco-mode')) {
+      exitDanceFloor();
+    }
+  });
+
+  // The little power button that lives next to the search box. Click it when
+  // the lights are out to flip them back on.
+  var lightsBtn = document.createElement('button');
+  lightsBtn.type = 'button';
+  lightsBtn.id = 'lights-switch';
+  lightsBtn.className = 'lights-switch';
+  lightsBtn.textContent = '\u23FB';
+  lightsBtn.setAttribute('aria-label', 'Turn the arcade lights back on');
+  lightsBtn.addEventListener('click', function () {
+    if (document.body.classList.contains('lights-out')) setLights(false);
+  });
+  if (search && search.parentNode) search.parentNode.insertBefore(lightsBtn, search);
+
+  // Escape flips the lights back on (the Konami handler deals with the rest).
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.body.classList.contains('lights-out')) setLights(false);
+  });
+
   // ===== Secret: Party Mode =====
   // Enter the Konami code (↑↑↓↓←→←→ B A) and the tiles start dancing.
   // Enter it again (or press Escape) to stop the party.

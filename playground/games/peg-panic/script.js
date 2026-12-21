@@ -321,7 +321,9 @@
         b.vx += (Math.random() - 0.5) * 120;
         state.ballAge = 0;
         state.ballsLeft++;
+        state.floats.push({ x: Math.min(Math.max(b.x, 40), W - 40), y: H - 40, text: '+1 BALL', life: 1.2, color: '#4de3ff' });
         syncHud();
+        beep(700, 0.12, 'triangle', 0.05);
       } else {
         loseBall();
       }

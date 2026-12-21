@@ -24,6 +24,7 @@
   const WALL_SLIDE_MAX = 140;  // capped fall speed while wall-sliding
   const COYOTE = 0.09;
   const BUFFER = 0.12;
+  const DOUBLE_TAP_WINDOW = 0.3;   // max gap between two jump presses for a double-tap dash
   const PW = 22, PH = 26;
   const DASH_SPEED = 560, DASH_TIME = 0.2;
   const SPARKS_PER_DASH = 5;
@@ -128,6 +129,7 @@
   let rng = Math.random;
 
   const input = { left: false, right: false, jumpHeld: false };
+  let lastJumpT = -1e9;      // S.time of the previous jump press (double-tap detection)
 
   // ----- Helpers -----
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -294,6 +296,7 @@
     P.onGround = true; P.wallDir = 0; P.sliding = false;
     P.coyote = 0; P.buffer = 0; P.dashT = 0; P.airJumps = 1;
     P.invuln = GRACE; P.deadT = 0;
+    lastJumpT = -1e9;
     input.left = input.right = input.jumpHeld = false;
     generate();
   }
@@ -367,6 +370,14 @@
 
   // ----- Input -----
   function pressJump() {
+    // Double-tap jump in mid-air with a dash armed = spend the dash for a burst,
+    // as advertised by the intro text (also fires on a held jump that buffered
+    // while airborne — e.g. pressing just before landing).
+    if (S.phase === 'playing' && !P.onGround && P.coyote <= 0 && P.wallDir === 0 &&
+        S.dashArmed && S.time - lastJumpT <= DOUBLE_TAP_WINDOW) {
+      tryDash();
+    }
+    lastJumpT = S.time;
     input.jumpHeld = true;
     P.buffer = BUFFER;
   }

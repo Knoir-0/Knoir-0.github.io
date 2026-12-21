@@ -500,16 +500,19 @@
     }
 
     if (key === 'm' || key === 'M') {
+      if (e.repeat) return;
       toggleMute();
       return;
     }
 
     if (key === 'n' || key === 'N') {
+      if (e.repeat) return;
       startGame();
       return;
     }
 
     if (key === 'z' || key === 'Z' || key === 'Backspace') {
+      if (e.repeat) return;
       if (state !== 'ready' && undoStack.length > 0) {
         e.preventDefault();
         undoMove();

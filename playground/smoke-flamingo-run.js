@@ -153,6 +153,36 @@ async function main() {
     })()`);
     check('collision → game over + best saved', crashed);
 
+    // 6b. Regression FR1: tying the best score must NOT claim a new record
+    //     (overlay previously used `score >= best` AFTER best was overwritten).
+    //     Score is derived as floor(dist/10), so pin dist each step to hold it.
+    const tieNotRecord = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      F.reset(1234);
+      localStorage.setItem(F.SAVE_KEY, '5');
+      F.state.best = 5;
+      F.start();                    // snapshots runStartBest = 5
+      F.clearObstacles();
+      F.addObstacle('crab');
+      for (let i = 0; i < 900 && F.state.phase === 'playing'; i++) { F.state.dist = 50; F.stepOnce(1/60); }
+      const txt = document.getElementById('overlay-text').textContent;
+      return F.state.phase === 'over' && F.state.score === 5 && !txt.includes('record');
+    })()`);
+    check('tie with best → no "record" text (FR1)', tieNotRecord);
+
+    const beatIsRecord = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      F.reset(1234);
+      F.state.best = 5;
+      F.start();                    // runStartBest = 5
+      F.clearObstacles();
+      F.addObstacle('crab');
+      for (let i = 0; i < 900 && F.state.phase === 'playing'; i++) { F.state.dist = 90; F.stepOnce(1/60); }
+      const txt = document.getElementById('overlay-text').textContent;
+      return F.state.phase === 'over' && F.state.score === 9 && txt.includes('record');
+    })()`);
+    check('beating best → "record" text shown', beatIsRecord);
+
     // 7. High gull passes overhead when NOT ducking? (spawn check only: ducking
     //    under a high gull is survivable, standing is not) — verify types spawn
     const gulls = await evaluate(`(async () => {

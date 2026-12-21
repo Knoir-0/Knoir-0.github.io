@@ -173,6 +173,7 @@
   }
 
   // ---------- Run control ----------
+  let runStartBest = 0; // best at the start of the current run
   function reset(seed = Date.now()) {
     seedRng(seed);
     state.phase = 'ready';
@@ -180,6 +181,7 @@
     state.speed = SPEED_START;
     state.dist = 0;
     state.score = 0;
+    runStartBest = state.best; // snapshot before the run for record checks (a tie is NOT a record)
     state.milestone = 0;
     state.flashT = 0;
     state.obstacles.length = 0;
@@ -215,7 +217,7 @@
       storageSet(SAVE_KEY, String(state.best));
     }
     bestValue.textContent = String(state.best);
-    const isRecord = state.score >= state.best && state.score > 0;
+    const isRecord = state.score > runStartBest && state.score > 0;
     showOverlay(
       'Wipeout!',
       `${reason === 'gull' ? 'A seagull body-slammed you' : 'You ate the sand'} — ` +

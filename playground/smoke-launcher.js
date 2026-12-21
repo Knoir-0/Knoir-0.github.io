@@ -192,6 +192,177 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       `document.querySelector('.arcade-footer p').textContent.includes('vanilla')`));
     await evalJs(`window.__launcher.setGravity(false)`);
 
+    // 8d. 🦆 Rubber Duck easter egg — type "quack" in the search box
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'quack'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "quack" summons the duck', await evalJs(
+      `!!document.querySelector('.duck-rider')`));
+    await evalJs(`document.querySelector('.duck-rider').click()`);
+    check('clicking the duck quacks', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('Quack'))`));
+    check('duck search still filters cards normally', await evalJs(
+      `!document.getElementById('grid-empty').hidden &&
+       [...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length === 0`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'zzzz'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('typing more does not stack ducks', await evalJs(
+      `document.querySelectorAll('.duck-rider').length <= 1`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await evalJs(`(() => { const d = document.querySelector('.duck-rider'); if (d) d.remove(); })()`);
+    check('no errors from duck egg', errors.length === 0, errors.join(' | '));
+
+    // 8e. 🕳️ xyzzy easter egg — the legendary cave word
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'xyzzy'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "xyzzy" shows 0 cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 0);
+    check('xyzzy turns the empty state into a hollow voice', await evalJs(
+      `window.__launcher.xyzzy() !== null &&
+       document.getElementById('grid-empty').textContent.includes('Plugh')`));
+    check('empty state gets the xyzzy-voice class', await evalJs(
+      `document.getElementById('grid-empty').classList.contains('xyzzy-voice')`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'zzzz'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('typing more restores the plain empty state', await evalJs(
+      `!document.getElementById('grid-empty').classList.contains('xyzzy-voice') &&
+       document.getElementById('grid-empty').textContent.includes('No games match')`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    check('no errors from xyzzy egg', errors.length === 0, errors.join(' | '));
+
+    // 8f. 🐠 Fish Tank easter egg — "fish" or "tank" turns the search box
+    //     into a little aquarium; clear the search and it drains.
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'fish'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "fish" fills the search box with water', await evalJs(
+      `window.__launcher.fishTank() &&
+       document.getElementById('game-search').classList.contains('toolbar-search--tank')`));
+    check('fish tank has 3 fish swimming', await evalJs(
+      `document.querySelectorAll('.tank-fish').length === 3`));
+    check('fish tank has bubbles rising', await evalJs(
+      `document.querySelectorAll('.tank-bubble').length >= 1`));
+    check('all fish face their direction of travel', await evalJs(
+      `[...document.querySelectorAll('.tank-fish')].every(f => f.style.getPropertyValue('--flip') === '-1')`));
+    check('fish tank does not stack on repeat input', await evalJs(`(() => {
+      const s = document.getElementById('game-search');
+      s.value = 'fish'; s.dispatchEvent(new Event('input', { bubbles: true }));
+      return document.querySelectorAll('.tank-fish').length === 3; })()`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'tetris'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('typing a game name drains the tank', await evalJs(
+      `!window.__launcher.fishTank() && !document.querySelector('.tank-layer') &&
+       document.querySelectorAll('.tank-fish').length === 0`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'tank'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('"tank" also fills the tank', await evalJs(`window.__launcher.fishTank()`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('clearing the search drains the tank', await evalJs(
+      `!window.__launcher.fishTank() && !document.querySelector('.tank-layer')`));
+    check('no errors from fish tank egg', errors.length === 0, errors.join(' | '));
+
+    // 8g. 🔆 Lights Out easter egg — "lights" flips the arcade dark to one
+    //     small nightlight around the search box; ⏻ / Escape / retype flip on.
+    check('power switch exists but stays hidden until lights out', await evalJs(
+      `!!document.getElementById('lights-switch') &&
+       getComputedStyle(document.getElementById('lights-switch')).display === 'none'`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'lights'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "lights" flips the arcade dark', await evalJs(
+      `window.__launcher.lightsOut() && document.body.classList.contains('lights-out')`));
+    check('nightlight toast appears', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('LIGHTS OUT'))`));
+    check('the search box flips itself empty', await evalJs(
+      `document.getElementById('game-search').value === ''`));
+    check('the nightlight glows around the search box', await evalJs(
+      `getComputedStyle(document.querySelector('.toolbar-search')).boxShadow.includes('rgba(255, 214, 120')`));
+    check('the rest of the arcade goes dark', await evalJs(
+      `['.arcade-nav','.arcade-header','.toolbar-chips','.game-grid','.arcade-footer']
+         .every(sel => getComputedStyle(document.querySelector(sel)).filter.includes('brightness'))`));
+    check('dimmed regions are inert for keyboard/AT', await evalJs(
+      `['.arcade-nav','.arcade-header','.toolbar-chips','.game-grid','.arcade-footer']
+         .every(sel => document.querySelector(sel).inert === true)`));
+    check('power switch appears in the dark', await evalJs(
+      `getComputedStyle(document.getElementById('lights-switch')).display !== 'none'`));
+    await evalJs(`document.getElementById('lights-switch').click()`);
+    await sleep(50);
+    check('clicking the power switch flips the lights back on', await evalJs(
+      `!window.__launcher.lightsOut() && !document.body.classList.contains('lights-out')`));
+    check('regions un-inert when lights return', await evalJs(
+      `['.arcade-nav','.arcade-header','.toolbar-chips','.game-grid','.arcade-footer']
+         .every(sel => document.querySelector(sel).inert === false)`));
+    check('power switch hides again', await evalJs(
+      `getComputedStyle(document.getElementById('lights-switch')).display === 'none'`));
+    // Escape flips the lights back on too.
+    await evalJs(`window.__launcher.setLights(true)`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(50);
+    check('Escape also turns the lights back on', await evalJs(`!document.body.classList.contains('lights-out')`));
+    // Typing "lights" again is the switch — it flips the lights back ON.
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'lights'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('typing "lights" flips the arcade dark', await evalJs(`window.__launcher.lightsOut()`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'lights'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('typing "lights" again flips the lights back on', await evalJs(
+      `!window.__launcher.lightsOut() && document.getElementById('game-search').value === ''`));
+    await evalJs(`window.__launcher.setLights(false)`);
+    check('no errors from lights-out egg', errors.length === 0, errors.join(' | '));
+
+    // 8h. 🪩 Disco Floor — type "disco" to start the party
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'disco'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "disco" toggles disco mode', await evalJs(
+      `window.__launcher.disco() && document.body.classList.contains('disco-mode')`));
+    check('the mirror ball drops in', await evalJs(`!!document.querySelector('.disco-ball')`));
+    check('the dance floor shimmers', await evalJs(
+      `document.querySelectorAll('.dance-floor .dance-tile').length === 12`));
+    check('disco toast appears', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('DISCO MODE'))`));
+    check('the search box flips itself empty', await evalJs(
+      `document.getElementById('game-search').value === ''`));
+    check('disco does not change the card count', await evalJs(
+      `document.querySelectorAll('.game-card[data-genre]').length === 23 &&
+       ![...document.querySelectorAll('.game-card[data-genre]')].some(c => c.hidden)`));
+    // Escape stops the music.
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(50);
+    check('Escape stops the disco', await evalJs(
+      `!window.__launcher.disco() && !document.querySelector('.disco-ball') && !document.querySelector('.dance-floor')`));
+    // Typing "disco" again turns it back on, and a third "disco" switches it off.
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'disco'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('typing "disco" again restarts the party', await evalJs(`window.__launcher.disco()`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'disco'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('typing "disco" a third time switches it off', await evalJs(
+      `!window.__launcher.disco() && !document.querySelector('.disco-ball')`));
+    // Typing something else while the party rages also ends it.
+    await evalJs(`window.__launcher.setDisco(true)`);
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'zzz'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('any other typing stops the disco', await evalJs(
+      `!window.__launcher.disco() && !document.querySelector('.disco-ball')`));
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    check('no errors from disco egg', errors.length === 0, errors.join(' | '));
+
     // 9. 🎲 Surprise Me button
     check('surprise button exists', await evalJs(`!!document.getElementById('surprise-me')`));
     await evalJs(`(() => { const s = document.getElementById('game-search');

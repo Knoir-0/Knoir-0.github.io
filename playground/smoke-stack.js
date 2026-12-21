@@ -155,6 +155,60 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     s = await evalJs(`window.__stack.state()`);
     check('Space key drops a block', s.blocks === 2 || s.phase === 'over', JSON.stringify({ blocks: s.blocks, phase: s.phase }));
 
+    // 6. ST1 regression: a run that merely TIES the best must NOT say "New best".
+    // Seed best=20, play again (so run-start best is 20), end at height 20 -> tie.
+    await evalJs(`localStorage.setItem('stackBest_v1', '20')`);
+    await send('Page.navigate', { url: URL_ });
+    await sleep(800);
+    // Drive one aligned drop then force game over (height 1, below seeded best 20).
+    await evalJs(`window.__stack.drop()`);
+    await evalJs(`window.__stack.endGame()`);
+    await sleep(900);
+    let belowBest = await evalJs(`document.getElementById('overlay-best').textContent`);
+    check('stack: run below best shows "Best: 20"', belowBest === 'Best: 20', belowBest);
+
+    // Now the true tie case: seed best=1, stack exactly 1, force game over.
+    await evalJs(`localStorage.setItem('stackBest_v1', '1')`);
+    await send('Page.navigate', { url: URL_ });
+    await sleep(800);
+    // Poll for alignment and drop -> height exactly 1 (a tie with best).
+    for (let tries = 0; tries < 200; tries++) {
+      s = await evalJs(`window.__stack.state()`);
+      const cc = s.cur.x + s.cur.w / 2;
+      const bc = s.below.x + s.below.w / 2;
+      if (Math.abs(cc - bc) < 2) break;
+      await sleep(8);
+    }
+    await evalJs(`window.__stack.drop()`);
+    s = await evalJs(`window.__stack.state()`);
+    check('stack: seeded run reached height 1 (tie)', s.height === 1 && s.best === 1, JSON.stringify({ height: s.height, best: s.best }));
+    await evalJs(`window.__stack.endGame()`);
+    await sleep(900);
+    const tieText = await evalJs(`document.getElementById('overlay-best').textContent`);
+    check('stack: tie with best shows "Best: 1" not "New best" (ST1)', tieText === 'Best: 1', tieText);
+
+    // Genuine new best must still announce.
+    await evalJs(`window.__stack.reset()`);
+    await sleep(100);
+    for (let n = 0; n < 2; n++) {
+      // Two aligned drops -> height 2, a genuine new best over the seeded 1.
+      for (let tries = 0; tries < 200; tries++) {
+        s = await evalJs(`window.__stack.state()`);
+        const cc = s.cur.x + s.cur.w / 2;
+        const bc = s.below.x + s.below.w / 2;
+        if (Math.abs(cc - bc) < 2) break;
+        await sleep(8);
+      }
+      await evalJs(`window.__stack.drop()`);
+      await sleep(30);
+    }
+    s = await evalJs(`window.__stack.state()`);
+    check('stack: setup run reached height 2', s.height === 2 && s.best === 2, JSON.stringify({ height: s.height, best: s.best }));
+    await evalJs(`window.__stack.endGame()`);
+    await sleep(900);
+    const winText = await evalJs(`document.getElementById('overlay-best').textContent`);
+    check('stack: beating best announces "New best" (ST1)', /^New best: 2!/.test(winText), winText);
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

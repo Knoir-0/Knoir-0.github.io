@@ -226,6 +226,48 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       s8.phase === 'playing' && s8.score <= 5 && !s8.dashes && s8.sparks === 0 &&
       s8.invuln && s8.vx > 0 && s8.vx < 260 && s8.plat >= 2, JSON.stringify(s8));
 
+    // 11. VR1 regression: double-tap jump in mid-air spends the armed dash
+    const s9 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      h.armDash();
+      // first tap: launch off the ground
+      h.pressJump();
+      for (let i = 0; i < 10; i++) h.stepOnce(0.016);  // ~160ms airborne
+      const airborne = !h.player.onGround && h.state.dashArmed;
+      // second tap inside the double-tap window
+      h.pressJump();
+      const dashed = h.player.dashT > 0 && !h.state.dashArmed;
+      for (let i = 0; i < 5; i++) h.stepOnce(0.016);
+      return { airborne, dashed, dashT: h.player.dashT };
+    })()`);
+    check('double-tap jump mid-air spends the dash (VR1)',
+      s9.airborne && s9.dashed, JSON.stringify(s9));
+
+    // 12. VR1 regression: a single mid-air tap does NOT spend the dash
+    const s10 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      h.armDash();
+      h.pressJump();                       // launch (grounded tap #1)
+      for (let i = 0; i < 10; i++) h.stepOnce(0.016);
+      h.pressJump();                       // tap #2 -> dash fires (window open)
+      for (let i = 0; i < 3; i++) h.stepOnce(0.016);
+      // wait past the double-tap window (buffered dash-jump on landing is fine),
+      // then re-arm immediately before the final single tap — no steps after
+      // re-arming, so nothing can consume the dash between arm and press.
+      for (let i = 0; i < 30; i++) h.stepOnce(0.016);  // ~0.5s > 0.3s window
+      h.armDash();
+      const armedBefore = h.state.dashArmed;
+      h.pressJump();
+      return { armedBefore, stillArmed: h.state.dashArmed, dashT: h.player.dashT,
+               onGround: h.player.onGround, coyote: h.player.coyote };
+    })()`);
+    check('single mid-air tap after the window keeps the dash (VR1)',
+      s10.armedBefore && s10.stillArmed && s10.dashT <= 0, JSON.stringify(s10));
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

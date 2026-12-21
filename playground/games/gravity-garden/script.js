@@ -44,6 +44,7 @@
   let score = 0;
   let combo = 1;
   let best = loadBest();
+  let runStartBest = best;
   let drag = null; // {x0, y0, x, y}
   let particles = [];
   let rafId = null;
@@ -70,6 +71,7 @@
     score = 0;
     combo = 1;
     simT = 0;
+    runStartBest = best;
     updatePlanetPositions();
     syncHud();
   }
@@ -108,7 +110,7 @@
     overlayTitle.textContent = 'Garden complete';
     overlayText.textContent =
       `You grew ${blooms.length} bloom${blooms.length === 1 ? '' : 's'} for ${score} points.` +
-      (score >= best && score > 0 ? ' New personal best \u2014 the garden whispers thank you.' : '');
+      (score > runStartBest && score > 0 ? ' New personal best \u2014 the garden whispers thank you.' : '');
     overlayButton.textContent = 'Plant again';
     overlay.classList.remove('hidden');
   }

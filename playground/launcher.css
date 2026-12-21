@@ -661,6 +661,140 @@ body.party-mode .game-card-icon {
   to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 }
 
+/* 🐠 Secret #6: The Fish Tank (search "fish" or "tank") — the search box
+   becomes a little aquarium. Three fish swim by; bubbles rise. */
+.tank-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  container-type: inline-size;
+  background: linear-gradient(180deg,
+    rgba(5, 6, 15, 0.35) 0%,
+    rgba(34, 211, 238, 0.16) 55%,
+    rgba(13, 148, 136, 0.28) 100%);
+}
+
+.toolbar-search--tank {
+  position: relative;
+  z-index: 1;
+  border-color: rgba(34, 211, 238, 0.55);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
+}
+
+.tank-fish {
+  position: absolute;
+  top: var(--top, 50%);
+  left: 0;
+  font-size: 0.85rem;
+  line-height: 1;
+  user-select: none;
+  will-change: transform;
+  animation: tankSwim var(--dur, 9s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes tankSwim {
+  from { transform: translateX(-1.6rem) scaleX(var(--flip, 1)) translateY(0) scale(var(--scale, 1)); }
+  50%  { transform: translateX(calc(100cqw / 2)) scaleX(var(--flip, 1)) translateY(-6px) scale(var(--scale, 1)); }
+  to   { transform: translateX(calc(100cqw + 1.6rem)) scaleX(var(--flip, 1)) translateY(0) scale(var(--scale, 1)); }
+}
+
+.tank-bubble {
+  position: absolute;
+  bottom: -0.2rem;
+  left: var(--left, 50%);
+  font-size: 0.55rem;
+  line-height: 1;
+  color: rgba(165, 243, 252, 0.85);
+  user-select: none;
+  animation: tankBubble var(--dur, 4s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes tankBubble {
+  from { transform: translateY(0) scale(0.7); opacity: 0; }
+  15%  { opacity: 0.9; }
+  to   { transform: translateY(-2.2rem) scale(1.15); opacity: 0; }
+}
+
+/* 🔆 Secret #7: Lights Out (search "lights") — the arcade goes dark except
+   for one small nightlight around the search box. Press ⏻ to flip it back on. */
+.lights-switch {
+  display: none; /* only appears while the lights are out */
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: #ffe9a8;
+  border: 1px solid rgba(255, 233, 168, 0.55);
+  background: rgba(255, 233, 168, 0.08);
+  box-shadow: 0 0 10px rgba(255, 233, 168, 0.35);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+body.lights-out .lights-switch {
+  display: inline-flex;
+}
+
+.lights-switch:hover {
+  box-shadow: 0 0 16px rgba(255, 233, 168, 0.6);
+  transform: scale(1.06);
+}
+
+/* The nightlight: a soft pool of warm light around the search box. */
+body.lights-out .toolbar-search {
+  box-shadow:
+    0 0 0 1px rgba(255, 233, 168, 0.35),
+    0 0 28px 8px rgba(255, 214, 120, 0.22),
+    0 0 90px 30px rgba(255, 214, 120, 0.10);
+  border-color: rgba(255, 233, 168, 0.5);
+}
+
+/* …but the nightlight still shows focus (overrides the default ring's specificity). */
+body.lights-out .toolbar-search:focus,
+body.lights-out .toolbar-search:focus-visible {
+  border-color: #ffe9a8;
+  box-shadow:
+    0 0 0 2px rgba(255, 233, 168, 0.55),
+    0 0 36px 12px rgba(255, 214, 120, 0.35),
+    0 0 90px 30px rgba(255, 214, 120, 0.14);
+}
+
+/* Everything sleeps except the nightlight cluster (search, switch, 🎲).
+   Transition lives on the base selectors so BOTH directions fade. */
+.arcade-nav,
+.arcade-header,
+.toolbar-chips,
+.game-grid,
+.arcade-footer {
+  transition: filter 0.9s ease;
+}
+
+body.lights-out .arcade-nav,
+body.lights-out .arcade-header,
+body.lights-out .toolbar-chips,
+body.lights-out .game-grid,
+body.lights-out .arcade-footer {
+  filter: brightness(0.13) saturate(0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-nav,
+  .arcade-header,
+  .toolbar-chips,
+  .game-grid,
+  .arcade-footer {
+    transition: none;
+  }
+}
+
 /* 🪐 Gravity Flip (Konami interrupt) — the tiles float away */
 body.gravity-mode .game-grid {
   perspective: 900px;
@@ -699,9 +833,41 @@ body.gravity-mode .game-card-icon {
   body.gravity-mode .game-grid > .game-card,
   body.gravity-mode .game-card-icon,
   body.title-rainbow .arcade-title,
-  .party-toast {
+  .duck-rider,
+  .party-toast,
+  .grid-empty.xyzzy-voice,
+  .tank-fish,
+  .tank-bubble,
+  body.disco-mode .game-grid > .game-card,
+  .disco-ball,
+  .dance-tile {
     animation: none;
   }
+}
+
+/* 🦆 The Rubber Duck (search "quack") — paddles across the page */
+.duck-rider {
+  position: fixed;
+  top: 42%;
+  left: 0;
+  z-index: 70;
+  font-size: 3rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 0 14px rgba(255, 214, 90, 0.55));
+  animation: duckPaddle 6.5s linear forwards;
+}
+
+@keyframes duckPaddle {
+  0%   { transform: translateX(-10vw) translateY(0) scaleX(-1) rotate(-5deg); }
+  12%  { transform: translateX(10vw)  translateY(-16px) scaleX(-1) rotate(4deg); }
+  24%  { transform: translateX(30vw)  translateY(6px)   scaleX(-1) rotate(-5deg); }
+  36%  { transform: translateX(50vw)  translateY(-14px) scaleX(-1) rotate(4deg); }
+  48%  { transform: translateX(70vw)  translateY(8px)   scaleX(-1) rotate(-4deg); }
+  60%  { transform: translateX(90vw)  translateY(-12px) scaleX(-1) rotate(5deg); }
+  100% { transform: translateX(112vw) translateY(0)     scaleX(-1) rotate(-4deg); }
 }
 
 /* 🌈 Title Tap easter egg — click the title 5x */
@@ -722,6 +888,20 @@ body.title-rainbow .arcade-title-accent {
   animation: titleGradientSlide 2s linear infinite;
 }
 
+/* ----- Secret #5: xyzzy — a hollow voice from the cave ----- */
+.grid-empty.xyzzy-voice {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: #4ade80;
+  text-shadow: 0 0 12px rgba(74, 222, 128, 0.55);
+  animation: xyzzyFlicker 1.1s steps(2, jump-none) infinite;
+}
+
+@keyframes xyzzyFlicker {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+
 @keyframes titleHueSpin {
   from { filter: hue-rotate(0deg); }
   to   { filter: hue-rotate(360deg); }
@@ -730,4 +910,99 @@ body.title-rainbow .arcade-title-accent {
 @keyframes titleGradientSlide {
   from { background-position: 0% 50%; }
   to   { background-position: 300% 50%; }
+}
+
+/* 🪩 Secret #8: Disco Floor (search "disco") — the arcade becomes a
+   nightclub: one spinning mirror ball, a shimmering dance floor, and
+   game cards pulsing to a beat nobody can see. */
+.disco-ball {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 65;
+  font-size: 3rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transform-origin: top center;
+  animation:
+    discoBallDrop 0.6s var(--ease-out-back) both,
+    discoBallSpin 3s linear infinite;
+  filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.55));
+}
+
+@keyframes discoBallDrop {
+  from { transform: translate(-50%, -110vh); }
+  to   { transform: translate(-50%, 8px); }
+}
+
+@keyframes discoBallSpin {
+  from { transform: translate(-50%, 8px) rotate(-10deg); }
+  50%  { transform: translate(-50%, 14px) rotate(10deg); }
+  to   { transform: translate(-50%, 8px) rotate(-10deg); }
+}
+
+/* The dance floor: twelve little tiles twinkling across the bottom. */
+.dance-floor {
+  position: fixed;
+  inset: 0;
+  z-index: -1; /* sits behind the panels — pure ambience */
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.dance-tile {
+  position: absolute;
+  bottom: 4vh;
+  left: var(--left, 50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  opacity: 0.75;
+  animation: discoTile var(--dur, 1.6s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.dance-tile:nth-child(4n)   { background: #4de3ff; }
+.dance-tile:nth-child(4n+1) { background: #ff6bcb; }
+.dance-tile:nth-child(4n+2) { background: #ffe066; }
+.dance-tile:nth-child(4n+3) { background: #7af25c; }
+
+@keyframes discoTile {
+  0%, 100% { transform: scale(0.5) rotate(0deg);   opacity: 0.15; }
+  50%      { transform: scale(1.4) rotate(45deg);  opacity: 0.85; }
+}
+
+/* The grid rides the beat: staggered hue/brightness shimmer per card. */
+body.disco-mode .game-grid > .game-card {
+  animation: discoPulse 1.8s ease-in-out infinite;
+}
+
+body.disco-mode .game-grid > .game-card:nth-child(3n)   { animation-delay: 0.3s; }
+body.disco-mode .game-grid > .game-card:nth-child(3n+1) { animation-delay: 0.6s; }
+body.disco-mode .game-grid > .game-card:nth-child(4n)   { animation-delay: 0.9s; }
+
+body.disco-mode .game-card-icon {
+  display: inline-block;
+  animation: discoBop 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes discoPulse {
+  0%, 100% { filter: hue-rotate(0deg)    brightness(1);    transform: translateY(0); }
+  50%      { filter: hue-rotate(40deg)   brightness(1.18); transform: translateY(-3px); }
+}
+
+@keyframes discoBop {
+  from { transform: translateY(-1px) scale(1); }
+  to   { transform: translateY(2px) scale(1.12); }
+}
+
+/* The footer knows what time it is. */
+body.disco-mode .arcade-footer {
+  animation: discoFooterGlow 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes discoFooterGlow {
+  from { filter: brightness(1); }
+  to   { filter: brightness(1.25) saturate(1.3); }
 }
