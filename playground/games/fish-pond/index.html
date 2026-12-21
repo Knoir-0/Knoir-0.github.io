@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fish Pond Frenzy — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="arcade">
+    <nav class="arcade-nav">
+      <a class="back-link" href="../../index.html">&larr; Back</a>
+    </nav>
+    <header class="arcade-header">
+      <h1 class="arcade-title">Fish Pond <span class="arcade-title-accent">Frenzy</span></h1>
+      <p class="arcade-tagline">Tap the pond to make a paw-print wave. Splash the fish. Dodge the toads.</p>
+    </header>
+    <section class="hud">
+      <div class="hud-pill"><span class="hud-label">Score</span><span class="hud-value" id="score">0</span></div>
+      <div class="hud-pill"><span class="hud-label">Combo</span><span class="hud-value" id="combo">x1</span></div>
+      <div class="hud-pill"><span class="hud-label">Time</span><span class="hud-value" id="time">45</span></div>
+      <div class="hud-pill"><span class="hud-label">Best</span><span class="hud-value" id="best">0</span></div>
+    </section>
+    <div class="board-wrap">
+      <canvas id="board" width="480" height="360"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-panel">
+          <h2 class="overlay-title" id="overlay-title">Fish Pond Frenzy</h2>
+          <p class="overlay-text" id="overlay-text">
+            The fish of the neon pond are on the clock. Tap or click anywhere on the
+            water to send out a paw-print shockwave &mdash; every fish caught in the
+            ring gets splashed. Gold koi are worth big points, but NEVER splash a
+            toad: it costs you time. Chain splashes to build your combo. 45 seconds.
+          </p>
+          <button class="overlay-button" id="overlay-button" type="button">Start Splashing</button>
+        </div>
+      </div>
+    </div>
+    <footer class="arcade-footer">
+      <p>Fish Pond Frenzy &middot; vanilla JS canvas</p>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>

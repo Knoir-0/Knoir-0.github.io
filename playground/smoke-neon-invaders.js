@@ -1,0 +1,231 @@
+// Headless smoke test for Neon Invaders (games/neon-invaders).
+// Usage: node smoke-neon-invaders.js
+//
+// Carries the regression check for NI2: hit-spark burst spawned off-screen.
+// The non-lethal-hit branch used to burst at b.y AFTER the bullet was marked
+// dead (b.y = -999), so sparks rendered off-screen and were invisible.
+// The fix captures hitX/hitY before nullifying the bullet.
+// Also regression-checks NI1: the "New high score!" banner on a TIE
+// (gameOver captures prevBest and requires score > prevBest).
+//
+// Launches a local static server on PORT (or random if busy) plus a dedicated
+// Chrome on CDP_PORT with --remote-debugging-pipe, drives the game via the
+// window.__neonInvaders hook, and fails loudly on console/protocol errors.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const net = require('net');
+const { spawn } = require('child_process');
+
+const ROOT = __dirname;
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PORT_FILE = process.env.PORT || '8814';
+const CDP_PORT_FILE = process.env.CDP_PORT || '9244';
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+};
+
+async function freePort(start) {
+  for (let p = start; p < start + 40; p++) {
+    const ok = await new Promise((resolve) => {
+      const srv = net.createServer();
+      srv.once('error', () => resolve(false));
+      srv.once('listening', () => srv.close(() => resolve(true)));
+      srv.listen(p, '127.0.0.1');
+    });
+    if (ok) return p;
+  }
+  throw new Error('No free port found');
+}
+
+function makeServer(root) {
+  return http.createServer((req, res) => {
+    const urlPath = decodeURIComponent(req.url.split('?')[0]);
+    let file;
+    if (urlPath === '/' || urlPath === '') file = path.join(root, 'index.html');
+    else file = path.join(root, urlPath);
+    if (!file.startsWith(root)) { res.writeHead(403); res.end('forbidden'); return; }
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); res.end('not found'); return; }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+      res.end(data);
+    });
+  });
+}
+
+async function getJSON(url) {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return r.json();
+    } catch {}
+    await new Promise(r => setTimeout(r, 250));
+  }
+  throw new Error('CDP endpoint not ready: ' + url);
+}
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const port = await freePort(Number(PORT_FILE));
+  const cdpPort = await freePort(Number(CDP_PORT_FILE));
+  const server = makeServer(ROOT);
+  await new Promise(r => server.listen(port, '127.0.0.1', r));
+
+  const chrome = spawn(CHROME, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--remote-allow-origins=*', `--remote-debugging-port=${cdpPort}`,
+    `--user-data-dir=${path.join(ROOT, '.chrome-smoke-profile')}`,
+    `http://127.0.0.1:${port}/games/neon-invaders/index.html`,
+  ], { stdio: 'ignore' });
+
+  const problems = [];
+  const checks = [];
+  let ws = null;
+  try {
+    const list = await getJSON(`http://127.0.0.1:${cdpPort}/json/list`);
+    const page = list.find(t => t.type === 'page' && t.url && t.url.startsWith('http')) ||
+                 list.find(t => t.type === 'page' && t.webSocketDebuggerUrl);
+    if (!page) throw new Error('No page target');
+
+    ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+
+    let nextId = 1;
+    const pending = new Map();
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+      if (msg.method === 'Runtime.exceptionThrown') {
+        problems.push('PAGE EXCEPTION: ' + JSON.stringify(msg.params.exceptionDetails).slice(0, 300));
+      }
+      if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        problems.push('CONSOLE ERROR: ' + msg.params.args.map(a => a.value || a.description || '').join(' ').slice(0, 200));
+      }
+    };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, (msg) => msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result));
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    const evalJs = async (expression) => {
+      const res = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (res.exceptionDetails) throw new Error('Eval threw: ' + JSON.stringify(res.exceptionDetails).slice(0, 400));
+      return res.result.value;
+    };
+
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Page.navigate', { url: `http://127.0.0.1:${port}/games/neon-invaders/index.html` });
+    await sleep(500);
+
+    // Wait for boot + hook.
+    let hookReady = false;
+    for (let i = 0; i < 40; i++) {
+      hookReady = await evalJs('!!window.__neonInvaders');
+      if (hookReady) break;
+      await sleep(250);
+    }
+    checks.push(['__neonInvaders hook present', hookReady === true]);
+
+    // --- NI2: non-lethal hit spark must spawn at the bullet, on-screen ---
+    // Geometry: bullets move UP before the collision check, so the bullet is
+    // fired from BELOW the enemy and steps into its band. Enemy at y=150..176
+    // (band for collisions: 148..178). Bullet from y=180 with dt=0.005 moves
+    // 520*0.005=2.6px -> checked at 177.4, inside the band. Small dt keeps the
+    // enemy's x-drift negligible so the x overlap stays exact.
+    await evalJs(`(() => {
+      const N = window.__neonInvaders;
+      N.start();                  // clears particles, spawns wave, sets invincible
+      N.placeEnemy(200, 150, 2);  // lone 2-hp enemy at 200..226 x 150..176
+      N.fireBulletAt(213, 180);   // below the enemy, moving up into it
+      N.step(0.005);              // one update: non-lethal hit -> burst(hitX, hitY)
+      return true;
+    })()`);
+    const spark = await evalJs(`(() => {
+      const s = window.__neonInvaders.state();
+      const onScreen = s.particles.filter(p => p.y > 0 && p.y < 600);
+      return { total: s.particles.length, onScreen: onScreen.length, enemyLeft: s.enemyCount };
+    })()`);
+    checks.push(['NI2 regression: non-lethal hit spawns 4 sparks', spark.total === 4]);
+    checks.push(['NI2 regression: sparks are on-screen (not at y=-999)', spark.onScreen === 4]);
+    checks.push(['NI2 setup: enemy survives non-lethal hit', spark.enemyLeft === 1]);
+
+    // Kill it too, to confirm the lethal burst still centers on the enemy.
+    // Re-fire (the previous bullet was nullified) with the same geometry.
+    // Note: killing the last enemy triggers nextWave() in the SAME update step,
+    // which immediately spawns wave 2's enemies. So the kill is proven by the
+    // wave 1 -> 2 transition (it only fires when enemies drop to 0), and the
+    // post-step enemy count is the NEW wave's count (> 0), not 0.
+    const lethal = await evalJs(`(() => {
+      const N = window.__neonInvaders;
+      N.fireBulletAt(213, 180);
+      N.step(0.005);
+      const s = N.state();
+      const onScreen = s.particles.filter(p => p.y > 0 && p.y < 600);
+      return { enemyLeft: s.enemyCount, onScreen: onScreen.length, wave: s.wave };
+    })()`);
+    checks.push(['lethal hit kills the last enemy (wave 1 -> 2 clear)', lethal.wave === 2]);
+    checks.push(['wave 2 spawned fresh enemies after the clear', lethal.enemyLeft > 0]);
+    checks.push(['lethal burst sparks on-screen too', lethal.onScreen > 0]);
+
+    // --- NI1: "New high score!" banner on tie / beat / under ---
+    const reloadAndRun = async (storedBest, finalScore) => {
+      await evalJs(`localStorage.setItem('neon-invaders-high-score', '${storedBest}'); true;`);
+      await send('Page.reload', { ignoreCache: false });
+      await sleep(600);
+      await evalJs('!!window.__neonInvaders'); // wait for boot
+      return evalJs(`(() => {
+        const N = window.__neonInvaders;
+        N.start();
+        N.setScore(${finalScore});
+        N.gameOver();
+        const ov = N.getOverlay();
+        return {
+          banner: /new high score/i.test(ov.text),
+          title: ov.title,
+          high: N.state().highScore,
+          stored: N.storedHighScore(),
+        };
+      })()`);
+    };
+
+    const tie = await reloadAndRun(100, 100);
+    checks.push(['NI1 regression: tie (100 vs 100) shows NO banner', tie.banner === false]);
+    checks.push(['NI1 regression: tie keeps stored best', tie.stored === 100 && tie.high === 100]);
+
+    const beat = await reloadAndRun(50, 100);
+    checks.push(['NI1 regression: beat (50 -> 100) shows banner', beat.banner === true]);
+    checks.push(['NI1 regression: beat saves new best', beat.stored === 100 && beat.high === 100]);
+
+    const under = await reloadAndRun(999, 100);
+    checks.push(['NI1 regression: under (999 vs 100) shows no banner', under.banner === false]);
+    checks.push(['NI1 regression: under keeps stored best', under.stored === 999 && under.high === 999]);
+
+    const zero = await reloadAndRun(0, 0);
+    checks.push(['NI1 regression: zero score never shows banner', zero.banner === false]);
+
+    console.log('--- smoke-neon-invaders results ---');
+    let failed = 0;
+    for (const [name, ok] of checks) {
+      if (!ok) failed++;
+      console.log((ok ? 'PASS' : 'FAIL') + '  ' + name);
+    }
+    console.log('--- page problems ---');
+    if (problems.length === 0) console.log('(none)');
+    for (const p of problems) console.log(p);
+    console.log('TOTAL: ' + checks.length + ' checks, ' + failed + ' failed, ' + problems.length + ' problems');
+    process.exitCode = (failed || problems.length) ? 1 : 0;
+  } catch (err) {
+    console.error('SMOKE ERROR:', err);
+    process.exitCode = 2;
+  } finally {
+    try { if (ws) ws.close(); } catch {}
+    try { chrome.kill('SIGKILL'); } catch {}
+    server.close();
+  }
+})();

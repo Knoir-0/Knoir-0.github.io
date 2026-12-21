@@ -83,10 +83,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 1. Boot
     check('page loads without JS errors', errors.length === 0, errors.join(' | '));
-    check('23 game cards rendered', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length`) === 23);
-    check('all 23 cards visible at boot', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 23);
+    check('24 game cards rendered', await evalJs(
+      `document.querySelectorAll('.game-card[data-genre]').length`) === 24);
+    check('all 24 cards visible at boot', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 24);
     check('all game links intact', await evalJs(
       `[...document.querySelectorAll('.game-card[data-genre]')].every(c => c.tagName === 'A' && /^games\\/.+\\/index\\.html$/.test(c.getAttribute('href')))`));
     check('empty state hidden at boot', await evalJs(`document.getElementById('grid-empty').hidden`));
@@ -134,8 +134,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('clearing search restores all 23 cards', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 23);
+    check('clearing search restores all 24 cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 24);
     check('empty state hidden again', await evalJs(`document.getElementById('grid-empty').hidden`));
 
     // 7. "/" shortcut focuses search
@@ -335,7 +335,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('the search box flips itself empty', await evalJs(
       `document.getElementById('game-search').value === ''`));
     check('disco does not change the card count', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length === 23 &&
+      `document.querySelectorAll('.game-card[data-genre]').length === 24 &&
        ![...document.querySelectorAll('.game-card[data-genre]')].some(c => c.hidden)`));
     // Escape stops the music.
     await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);

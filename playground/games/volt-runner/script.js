@@ -691,8 +691,9 @@
       } else if (p.type === 'crumble') {
         const wob = p.t > 0 ? Math.sin(p.t * 40) * 2 : 0;
         ctx.fillStyle = p.t > 0.15 ? '#5a2c22' : '#3a2438';
-        ctx.fillRect(p.x + wob, p.y, p.w, p.h);
+        ctx.fillRect(p.x, p.y, p.w, p.h);
         ctx.fillStyle = '#ff8f6b';
+        // wobble only the top accent stripe — body must match collision geometry
         ctx.fillRect(p.x + wob, p.y, p.w, 3);
       } else if (p.type === 'lifter') {
         ctx.fillStyle = '#123c34';
@@ -891,6 +892,7 @@
     addSaw,
     addSpark(x, y) { sparksList.push({ x, y, t: 0 }); },
     platformCount() { return platforms.length; },
+    platforms() { return platforms; },
     hazardCount() { return hazards.length; },
     sparkCount() { return sparksList.length; },
     distance() { return Math.floor((P.x - S.startX) / 10); },

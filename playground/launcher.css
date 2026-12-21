@@ -495,6 +495,14 @@ a.game-card:active {
     var(--color-nebula);
 }
 
+.game-card-art--fishpond {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(77, 227, 255, 0.3), transparent 45%),
+    radial-gradient(circle at 72% 75%, rgba(255, 216, 107, 0.24), transparent 40%),
+    radial-gradient(circle at 55% 55%, rgba(143, 220, 90, 0.18), transparent 45%),
+    var(--color-nebula);
+}
+
 .game-card-icon {
   font-size: 2.4rem;
   filter: drop-shadow(0 0 12px rgba(255, 216, 107, 0.7));

@@ -219,11 +219,12 @@
   function gameOver() {
     state = 'gameover';
     loseCombo();
+    const prevBest = highScore;
     if (score > highScore) {
       highScore = score;
       saveHighScore();
     }
-    const isNewHigh = score >= highScore && score > 0;
+    const isNewHigh = score > prevBest && score > 0;
     updateHud();
     showOverlay(
       'Game Over',
@@ -323,6 +324,7 @@
       for (const e of enemies) {
         if (e.hp <= 0) continue;
         if (b.x > e.x - 2 && b.x < e.x + e.w + 2 && b.y > e.y - 2 && b.y < e.y + e.h + 2) {
+          const hitX = b.x, hitY = b.y; // capture before marking the bullet dead
           e.hp--;
           b.y = -999; // mark dead
           if (e.hp <= 0) {
@@ -331,7 +333,7 @@
             addFloater(e.x + e.w / 2, e.y, '+' + e.points, tierColor(e.tier));
             shake = Math.min(shake + 2, 6);
           } else {
-            burst(b.x, b.y, '#8a93c4', 4);
+            burst(hitX, hitY, '#8a93c4', 4);
           }
           break;
         }
@@ -623,6 +625,43 @@
     btn.addEventListener('mouseup', release);
     btn.addEventListener('mouseleave', release);
   });
+
+  // ------------------------------------------------------------------
+  // Test hook
+  // ------------------------------------------------------------------
+  window.__neonInvaders = {
+    state: () => ({
+      state, score, highScore, wave, lives,
+      combo, pendingComboScore,
+      enemyCount: enemies.length,
+      bulletCount: bullets.length,
+      particles: particles.map(p => ({ x: p.x, y: p.y })),
+    }),
+    start: startGame,
+    step: (dt) => update(dt),
+    gameOver,
+    setScore: (v) => { score = v; },
+    setHighScore: (v) => { highScore = v; },
+    setLives: (v) => { lives = v; },
+    placeEnemy: (x, y, hp) => {
+      enemies = [{
+        x, y, w: 26, h: 26, tier: 0,
+        hp, maxHp: hp, points: 10,
+        vx: 0, dir: 1,
+        phase: 0, shootBias: 0,
+      }];
+    },
+    fireBulletAt: (x, y) => { bullets = [{ x, y }]; },
+    getOverlay: () => ({
+      title: overlayTitleEl.textContent,
+      text: overlayTextEl.innerHTML,
+      hidden: overlayEl.classList.contains('hidden'),
+    }),
+    storedHighScore: () => {
+      try { return parseInt(localStorage.getItem(HIGH_SCORE_KEY), 10) || 0; }
+      catch { return -1; }
+    },
+  };
 
   // ------------------------------------------------------------------
   // Boot

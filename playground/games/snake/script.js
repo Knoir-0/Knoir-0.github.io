@@ -53,7 +53,8 @@
   var dir = DIRS.right;
   var dirQueue = [];
   var food = { x: 14, y: 10 };
-  var bonusFood = null; // { x, y, remainingMs, durationMs }
+  var bonusFood = null;
+  var bestAtStart = 0; // { x, y, remainingMs, durationMs }
   var applesEaten = 0;
   var score = 0;
   var highScore = 0;
@@ -251,6 +252,7 @@
     score = 0;
     streak = 0;
     bestStreak = 0;
+    bestAtStart = highScore;
     comboRemainingMs = 0;
     bonusFood = null;
     stepMs = SPEEDS[speedKey].start;
@@ -450,7 +452,7 @@
     shakeTime = 0.28;
     sfxCrash();
     spawnParticles(snake[0].x, snake[0].y, '#ff5d7a', 24);
-    var isRecord = score > 0 && score >= highScore;
+    var isRecord = score > 0 && score > bestAtStart;
     var extra = bestStreak > 1 ? ' &middot; Best combo <strong>x' + Math.min(5, bestStreak) + '</strong>' : '';
     showOverlay(
       'Game Over',

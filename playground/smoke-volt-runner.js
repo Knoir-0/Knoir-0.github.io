@@ -268,6 +268,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('single mid-air tap after the window keeps the dash (VR1)',
       s10.armedBefore && s10.stillArmed && s10.dashT <= 0, JSON.stringify(s10));
 
+    // 13. VR4 regression: crumble body stays at its true collision x while wobbling.
+    // (Fix: draw() now wobbles only the top accent stripe, never the body rect —
+    //  collision uses p.x, so the body must render at p.x too.)
+    const s11 = await evalJs(`(() => {
+      const h = window.__voltRunner;
+      h.reset(7); h.start();
+      h.clearHazards(); h.clearSparks();
+      h.clearPlatforms(p => p.type === 'ground' && p.w === 420);  // keep start runway only
+      h.setTime(0);
+      // Park the runner just short of the crumble and push it right at a healthy
+      // speed so it lands on the crumble within a handful of steps — well inside
+      // the crumble's 0.35s (~22-step) collapse window, unlike a 0->215px/s run-up
+      // from x=200 which needs ~60+ steps and never reaches it in time.
+      const PH = h.player.h;
+      h.setPlayer(395, 430 - PH, 260, 0);  // x just left of crumble@420, moving right
+      // crumble flush with the runway top (same y=430): the runner walks straight onto it
+      h.addPlatform(420, 430, 64, 'crumble');
+      // sample every step while the crumble is crumbling (p.t>0, not gone)
+      let best = null;
+      for (let i = 0; i < 40; i++) {
+        h.stepOnce(0.016);
+        const p = h.platforms().find(q => q.type === 'crumble');
+        if (p && p.t > 0 && !p.gone) {
+          const wob = Math.sin(p.t * 40) * 2;
+          if (!best || Math.abs(wob) > Math.abs(best.wob)) {
+            best = { wob, x: p.x, y: p.y, w: p.w, t: p.t };
+          }
+        }
+      }
+      return { best, px: h.player.x, py: h.player.y, phase: h.state.phase };
+    })()`);
+    const crumble = s11.best;
+    check('crumble wobbles (render effect active) (VR4)',
+      !!crumble && Math.abs(crumble.wob) > 1, JSON.stringify(s11));
+    check('crumble body x/y/w stay at collision geometry while wobbling (VR4)',
+      !!crumble && crumble.x === 420 && crumble.y === 430 && crumble.w === 64,
+      JSON.stringify(crumble));
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;
