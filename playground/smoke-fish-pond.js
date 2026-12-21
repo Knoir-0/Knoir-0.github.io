@@ -232,8 +232,8 @@ const TAP_AND_STEP = `(() => {
     checks.push(['same wave does not double-count fish',
       dedup.score === 20 && dedup.combo === 1 && dedup.fishLeft === 0]);
 
-    // --- regression: fish just inside the expanding ring edge is caught in
-    // a single 50ms frame (wave r sweeps 6 -> 27; fish at d=20 must land) ---
+    // --- regression: hit area is a tight fixed radius (HIT_R=18) around the
+    // tap, independent of the expanding ring ---
     const edge = await evalJs(`(() => {
       const S = window.__fishPond;
       const s = S.state;
@@ -241,15 +241,26 @@ const TAP_AND_STEP = `(() => {
       s.score = 0; s.combo = 0; s.comboTimer = 0;
       s.fish.length = 0; s.toads.length = 0; s.waves.length = 0;
       s.fishTimer = 999; s.toadTimer = 999; s.rippleTimer = 999;
-      S.tap(200, 150);                   // r=6
+      S.tap(200, 150);                   // hit disc centered here
       S.spawnFish(false);
       const f = s.fish[s.fish.length - 1];
-      f.x = 220; f.y = 150; f.vx = 0; f.vy = 0; f.wiggle = 0;   // d = 20
-      S.step(0.05);                      // r sweeps to 27, must catch d=20
-      return { fishLeft: s.fish.length, score: s.score };
+      f.x = 215; f.y = 150; f.vx = 0; f.vy = 0; f.wiggle = 0;   // d = 15, inside HIT_R
+      S.step(0.05);                      // must catch
+      const caughtNear = { fishLeft: s.fish.length, score: s.score };
+      // now a fish OUTSIDE the tight radius must survive the whole wave lifetime
+      s.fish.length = 0; s.waves.length = 0;
+      S.tap(200, 150);
+      S.spawnFish(false);
+      const f2 = s.fish[s.fish.length - 1];
+      f2.x = 230; f2.y = 150; f2.vx = 0; f2.vy = 0; f2.wiggle = 0;  // d = 30
+      for (let i = 0; i < 10; i++) S.step(0.02);  // wave expands past WAVE_MAX
+      const missedFar = { fishLeft: s.fish.length, score: s.score, waves: s.waves.length };
+      return { caughtNear, missedFar };
     })()`);
-    checks.push(['fish just inside the ring edge is caught in one frame',
-      edge.fishLeft === 0 && edge.score === 20]);
+    checks.push(['fish within HIT_R is caught in one frame',
+      edge.caughtNear.fishLeft === 0 && edge.caughtNear.score === 20]);
+    checks.push(['fish outside HIT_R survives the entire wave',
+      edge.missedFar.fishLeft === 1 && edge.missedFar.score === 20 && edge.missedFar.waves === 0]);
 
     // --- gold koi with combo chain: +50 x combo mult ---
     await evalJs(PLACE_FISH(200, 150, true));

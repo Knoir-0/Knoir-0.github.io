@@ -63,7 +63,8 @@
   const COMBO_WINDOW = 2.5;      // seconds between catches to keep the combo
   const MAX_COMBO = 8;
   const WAVE_SPEED = 420;        // px/s shockwave expansion
-  const WAVE_MAX = 130;          // ring radius when it fades out
+  const WAVE_MAX = 52;           // ring radius when it fades out
+  const HIT_R = 18;              // catch radius: fish/toad center must be within this of the tap
   const TOAD_TIME_PENALTY = 3;   // seconds lost for splashing a toad
 
   const FISH_COLORS = ['#4de3ff', '#7deaff', '#9b6bff', '#ff9aa2', '#7dffb2'];
@@ -293,15 +294,16 @@
     }
     state.toads = state.toads.filter(t => !t.caught && t.x > -50 && t.x < W + 50);
 
-    // shockwaves: expand and catch anything whose center is inside the ring
+    // shockwaves: a wave catches an entity when its center is within HIT_R
+    // of the tap point (the expanding ring is just the visual for the splash)
     for (const wv of state.waves) {
       wv.r += WAVE_SPEED * dt;
       for (const f of state.fish) {
         if (f.caught || wv.caught.includes(f)) continue;
         const d = Math.hypot(f.x - wv.x, f.y - wv.y);
         // caught list already guarantees one catch per entity per wave,
-        // so any uncaught fish inside the ring is a genuine hit
-        if (d <= wv.r) {
+        // so any uncaught fish within HIT_R is a genuine hit
+        if (d <= HIT_R) {
           wv.caught.push(f);
           catchFish(f);
         }
@@ -309,7 +311,7 @@
       for (const t of state.toads) {
         if (t.caught || wv.caught.includes(t)) continue;
         const d = Math.hypot(t.x - wv.x, t.y - wv.y);
-        if (d <= wv.r) {
+        if (d <= HIT_R) {
           wv.caught.push(t);
           splashToad(t);
         }
