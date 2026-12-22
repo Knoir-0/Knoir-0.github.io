@@ -492,8 +492,80 @@
     overlayEl.classList.add('hidden');
   }
 
+  // ---- Easter egg: 🌈 Rainbow Mode (type R-A-I-N-B-O-W mid-game) ----
+  var RAINBOW_MS = 6000;
+  var rainbowUntil = 0;
+  var rainbowSeq = 0; // bits matched so far
+  var rainbowTimer = null;
+  var RAINBOW_WORD = 'RAINBOW';
+
+  function sfxRainbow() {
+    [392, 493.88, 587.33, 659.25, 783.99, 987.77, 1174.66].forEach(function (f, i) {
+      setTimeout(function () { playTone(f, 0.18, 'triangle', 0.09); }, i * 70);
+    });
+  }
+
+  function spawnConfetti() {
+    var emojis = ['\u{1F308}', '\u2728', '\u{1F389}', '\u{1F4AB}', '\u{1F60D}'];
+    for (var i = 0; i < 14; i++) {
+      (function (i) {
+        var el = document.createElement('span');
+        el.className = 'rainbow-confetti';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = (5 + Math.random() * 90) + '%';
+        el.style.animationDelay = (Math.random() * 0.8) + 's';
+        el.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+        document.body.appendChild(el);
+        var tid = setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 3400);
+        cleanupTimers.push(tid);
+      })(i);
+    }
+  }
+
+  function activateRainbow() {
+    rainbowUntil = Date.now() + RAINBOW_MS;
+    document.body.classList.add('rainbow-mode');
+    spawnConfetti();
+    sfxRainbow();
+    if (rainbowTimer) clearTimeout(rainbowTimer);
+    rainbowTimer = setTimeout(function () {
+      rainbowUntil = 0;
+      document.body.classList.remove('rainbow-mode');
+    }, RAINBOW_MS);
+  }
+
+  function rainbowActive() {
+    return Date.now() < rainbowUntil;
+  }
+
+  function resetRainbow() {
+    rainbowSeq = 0;
+    rainbowUntil = 0;
+    if (rainbowTimer) { clearTimeout(rainbowTimer); rainbowTimer = null; }
+    document.body.classList.remove('rainbow-mode');
+  }
+
+  // Returns true if the key was consumed as part of the secret word.
+  function handleRainbowLetter(code) {
+    if (!code || !/^Key[A-Z]$/.test(code)) return false;
+    var letter = code.charAt(3); // 'KeyR' -> 'R'
+    if (RAINBOW_WORD.charAt(rainbowSeq) === letter) {
+      rainbowSeq++;
+      if (rainbowSeq === RAINBOW_WORD.length) {
+        rainbowSeq = 0;
+        if (!rainbowActive() && state === 'playing') activateRainbow();
+      }
+    } else {
+      rainbowSeq = letter === 'R' ? 1 : 0;
+    }
+    return true;
+  }
+
   // Events
   document.addEventListener('keydown', function (e) {
+    handleRainbowLetter(e.code);
     var key = e.key;
     if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
       e.preventDefault();
@@ -614,6 +686,9 @@
     move: move,
     undo: undoMove,
     toggleMute: toggleMute,
+    rainbow: activateRainbow,
+    rainbowActive: rainbowActive,
+    resetRainbow: resetRainbow,
     setGrid: function (matrix) {
       grid = emptyGrid();
       for (var r = 0; r < SIZE; r++) {

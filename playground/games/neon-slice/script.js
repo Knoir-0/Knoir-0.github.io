@@ -35,6 +35,7 @@
 
   const state = {
     running: false,
+    paused: false,
     score: 0,
     best: loadBest(),
     timeLeft: ROUND_SECONDS,
@@ -221,7 +222,7 @@
   }
 
   function cutSegment(x1, y1, x2, y2) {
-    if (!state.running) return;
+    if (!state.running || state.paused) return;
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy);
@@ -596,6 +597,7 @@
 
   function reset() {
     state.running = false;
+    state.paused = false;
     state.score = 0;
     state.timeLeft = ROUND_SECONDS;
     state.lives = 3;
@@ -628,8 +630,50 @@
     requestAnimationFrame(frame);
   }
 
+  function pauseGame() {
+    if (!state.running || state.paused) return;
+    state.paused = true;
+    pointerDown = false;
+    state.blade = [];
+    overlayTitle.textContent = 'Paused';
+    overlayText.textContent = 'Take a breath. The fruit will wait.';
+    overlayButton.textContent = 'Resume';
+    overlay.classList.remove('hidden');
+    overlayAction = 'resume';
+  }
+
+  function resumeGame() {
+    if (!state.running || !state.paused) return;
+    state.paused = false;
+    overlay.classList.add('hidden');
+    lastTs = 0;
+  }
+
+  function togglePause() {
+    if (state.paused) resumeGame();
+    else pauseGame();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+      if (state.running) {
+        e.preventDefault();
+        togglePause();
+      }
+    }
+  });
+
+  window.addEventListener('blur', function () {
+    pauseGame();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) pauseGame();
+  });
+
   function endRound(reason) {
     state.running = false;
+    state.paused = false;
+    overlayAction = 'restart';
     if (state.score > state.best) {
       state.best = state.score;
       state.newBest = true;
@@ -652,10 +696,16 @@
 
   overlayButton.addEventListener('click', function () {
     if (overlayAction === 'start' || overlayAction === 'restart') start();
+    else if (overlayAction === 'resume') resumeGame();
   });
 
   function frame(ts) {
     if (!state.running) { draw(); return; }
+    if (state.paused) {
+      draw();
+      requestAnimationFrame(frame);
+      return;
+    }
     if (!lastTs) lastTs = ts;
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
@@ -673,6 +723,7 @@
     state: function () {
       return {
         running: state.running,
+        paused: state.paused,
         score: state.score,
         best: state.best,
         timeLeft: state.timeLeft,
@@ -716,5 +767,8 @@
       for (const f of state.fruits) { f.y = H + f.r + 100; f.vy = 100; }
     },
     updateOnce: function (dt) { update(dt); },
+    pause: pauseGame,
+    resume: resumeGame,
+    togglePause: togglePause,
   };
 })();

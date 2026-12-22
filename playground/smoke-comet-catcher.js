@@ -170,6 +170,25 @@ const CATCH_JS = (type) => `(() => {
          return !s.running && s.score === 0 &&
            document.getElementById('lives').textContent === '\\u2764\\u2764\\u2764'; })()`));
 
+    // 9. BP-2 regression: stuck keys after blur + shifted letter keys
+    await evalJs(`window.__cometCatcher.reset()`);
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))`);
+    check('ArrowLeft sets keys.left', await evalJs(`window.__cometCatcher.state().keys.left === true`));
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('blur'))`);
+    check('window blur clears latched keys (BP-2)', await evalJs(
+      `window.__cometCatcher.state().keys.left === false &&
+       window.__cometCatcher.state().keys.right === false`));
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'A' }))`);
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D' }))`);
+    check('uppercase A/D still steer (Shift/Caps Lock)', await evalJs(
+      `window.__cometCatcher.state().keys.left === true &&
+       window.__cometCatcher.state().keys.right === true`));
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keyup', { key: 'A' }))`);
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keyup', { key: 'D' }))`);
+    check('uppercase A/D keyup releases (BP-2)', await evalJs(
+      `window.__cometCatcher.state().keys.left === false &&
+       window.__cometCatcher.state().keys.right === false`));
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

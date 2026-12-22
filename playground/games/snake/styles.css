@@ -443,3 +443,28 @@ kbd {
     justify-content: center;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Easter egg: GLOW MODE (Konami code \u2191\u2191\u2193\u2193\u2190\u2192\u2190\u2192B A, see script.js)
+   -------------------------------------------------------------------------- */
+body.glow-mode .board-wrap {
+  box-shadow:
+    0 0 0 1px rgba(255, 157, 245, 0.45),
+    0 0 26px rgba(255, 157, 245, 0.35),
+    0 0 60px rgba(155, 107, 255, 0.25);
+  transition: box-shadow 400ms ease;
+}
+
+body.glow-mode .game-title {
+  background: linear-gradient(100deg, #ff9df5, #4de3ff, #4dff88, #ffd86b, #ff9df5);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: glow-title-shift 4s linear infinite;
+}
+
+@keyframes glow-title-shift {
+  from { background-position: 0% 50%; }
+  to   { background-position: 300% 50%; }
+}

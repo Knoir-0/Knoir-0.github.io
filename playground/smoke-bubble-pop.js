@@ -155,8 +155,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       `window.__bubblePop.state.grid.length === ${rowsBefore} + 1`));
     check('row push flips grid parity', await evalJs(
       `window.__bubblePop.state.parity !== ${parityBefore}`));
+    check('new top row length matches rowLen (no phantom bubble)', await evalJs(
+      `window.__bubblePop.state.grid[0].length === window.__bubblePop.rowLen(0)`));
     check('new row is full + landed shot present', await evalJs(
-      `window.__bubblePop.countBubbles() === 12`));
+      `window.__bubblePop.countBubbles() === 11`)); // 10-cell top row + 1 landed shot
 
     // ---------------------------------------------------------------- (b) match-3 pops
     await evalJs(`window.__bubblePop.start()`);

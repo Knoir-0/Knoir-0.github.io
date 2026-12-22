@@ -266,6 +266,44 @@ async function main() {
 
     // 7. No uncaught exceptions during the whole session.
     check('no uncaught page exceptions', jsErrors.length === 0, jsErrors.slice(0, 3).join(' | '));
+
+    // 8. Easter egg: Konami code -> GLOW MODE.
+    const glow = await evalJs(ws, `(() => {
+      const S = window.__snake;
+      const out = {};
+      S.start();
+      try { localStorage.removeItem('snake-glow'); } catch (e) {}
+      out.before = document.body.classList.contains('glow-mode');
+      ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'].forEach(k => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      });
+      out.onAfterCode = S.state().glowMode;
+      out.bodyOn = document.body.classList.contains('glow-mode');
+      out.storedOn = localStorage.getItem('snake-glow');
+      S.setGlow(false); // reset to off so the bad-key sequence is observed against a known state
+      S.resetKonami();
+      ['ArrowUp','x','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'].forEach(k => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      });
+      out.offAfterBadKey = S.state().glowMode;
+      out.bodyOff = !document.body.classList.contains('glow-mode');
+      ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','B','A'].forEach(k => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      });
+      out.onAgain = S.state().glowMode;
+      S.setGlow(false);
+      out.off = !S.state().glowMode && !document.body.classList.contains('glow-mode');
+      return JSON.stringify(out);
+    })()`);
+    const gl = JSON.parse(glow);
+    check('glow starts off', !gl.before);
+    check('konami code toggles glowMode on', gl.onAfterCode === true);
+    check('body gets .glow-mode', gl.bodyOn);
+    check('glow persists to localStorage', gl.storedOn === '1');
+    check('wrong key mid-code breaks sequence', gl.offAfterBadKey === false);
+    check('body class removed when off', gl.bodyOff);
+    check('uppercase B/A works', gl.onAgain === true);
+    check('setGlow(false) turns glow off', gl.off);
   } catch (e) {
     check('smoke test execution', false, e.message);
   }

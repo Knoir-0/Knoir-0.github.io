@@ -484,8 +484,15 @@ function initVisuals() {
 
   resizeVisualsCanvas();
   window.addEventListener('resize', resizeVisualsCanvas);
+  // If the canvas starts out 0x0 (hidden layout), the rect check above
+  // early-returns and stars would stay empty until a window resize.
+  // A ResizeObserver re-runs the resize (and reseed) whenever the
+  // canvas gains a real size, even without a window resize event.
+  if (typeof ResizeObserver !== 'undefined') {
+    try { new ResizeObserver(resizeVisualsCanvas).observe(canvas); } catch (_) { /* old impls */ }
+  }
   seedVisualStars();
-  if (visuals.reducedMotion) return; // static starfield only — no animation loop
+  if (visuals.reducedMotion) { drawStaticVisuals(); return; } // static starfield only — no animation loop
   requestAnimationFrame(visualsFrame);
 }
 
@@ -500,7 +507,23 @@ function resizeVisualsCanvas() {
   canvas.width = Math.round(rect.width * visuals.dpr);
   canvas.height = Math.round(rect.height * visuals.dpr);
   ctx.setTransform(visuals.dpr, 0, 0, visuals.dpr, 0, 0);
-  if (visuals.stars.length === 0) seedVisualStars();
+  const outOfBounds = visuals.stars.some((s) => s.x > visuals.width || s.y > visuals.height);
+  if (visuals.stars.length === 0 || outOfBounds) seedVisualStars();
+  if (visuals.reducedMotion) drawStaticVisuals();
+}
+
+/** Paint one static starfield frame (used when prefers-reduced-motion: reduce). */
+function drawStaticVisuals() {
+  const { ctx, width, height } = visuals;
+  if (!ctx || !width || !height) return;
+  ctx.clearRect(0, 0, width, height);
+  for (const s of visuals.stars) {
+    if (s.x > width || s.y > height) continue; // skip stragglers from a larger viewport
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = s.hue === 0 ? 'rgba(255, 255, 255, 0.55)' : `hsla(${s.hue}, 90%, 75%, 0.55)`;
+    ctx.fill();
+  }
 }
 
 function seedVisualStars() {

@@ -36,6 +36,35 @@
   var PADDLE_Y = H - 36;
   var PADDLE_SPEED = 480;
 
+  // 🤑 Easter egg: BOSS MODE — type B-O-S-S during play and the paddle
+  // becomes a golden mega-paddle for 8 seconds. The house always wins... until now.
+  var BOSS_WORD = ['b', 'o', 's', 's'];
+  var BOSS_DURATION = 8;
+  var PADDLE_BOSS_W = 200;
+  var bossT = 0;
+  var bossIdx = 0;
+
+  function bossActive() { return bossT > 0; }
+
+  function activateBoss() {
+    bossT = BOSS_DURATION;
+    bossIdx = 0;
+    if (state === 'playing') paddle.targetW = PADDLE_BOSS_W;
+    showBanner('🤑 BOSS MODE — golden paddle!');
+    spawnPopup(paddle.x + paddle.w / 2, PADDLE_Y - 30, 'BOSS MODE!', '#ffd86b');
+    sfxPowerup();
+  }
+
+  function handleBossLetter(key) {
+    if (typeof key !== 'string' || key.length !== 1 || !/^[a-z]$/.test(key)) return;
+    if (key === BOSS_WORD[bossIdx]) {
+      bossIdx += 1;
+      if (bossIdx === BOSS_WORD.length) activateBoss();
+    } else {
+      bossIdx = key === BOSS_WORD[0] ? 1 : 0;
+    }
+  }
+
   // Ball config
   var BALL_R = 7.5;
   var BASE_BALL_SPEED = 360;
@@ -314,7 +343,7 @@
   }
 
   function resetBallOnPaddle() {
-    paddle.targetW = buffs.wide > 0 ? PADDLE_WIDE_W : PADDLE_BASE_W;
+    paddle.targetW = bossActive() ? PADDLE_BOSS_W : (buffs.wide > 0 ? PADDLE_WIDE_W : PADDLE_BASE_W);
     paddle.w = paddle.targetW;
     paddle.x = Math.max(0, Math.min(W - paddle.w, (W - paddle.w) / 2));
     balls = [createBall(paddle.x + paddle.w / 2, PADDLE_Y - BALL_R - 1, 0, 0, true)];
@@ -489,6 +518,8 @@
     buffs.wide = 0;
     buffs.fire = 0;
     buffs.slow = 0;
+    bossT = 0;
+    bossIdx = 0;
     powerups = [];
     particles = [];
     shockwaves = [];
@@ -611,7 +642,13 @@
     var prevSlow = buffs.slow > 0;
     if (buffs.wide > 0) {
       buffs.wide = Math.max(0, buffs.wide - dt);
-      if (buffs.wide === 0) paddle.targetW = PADDLE_BASE_W;
+      if (buffs.wide === 0 && !bossActive()) paddle.targetW = PADDLE_BASE_W;
+    }
+    if (bossT > 0) {
+      bossT = Math.max(0, bossT - dt);
+      if (bossT === 0) {
+        paddle.targetW = buffs.wide > 0 ? PADDLE_WIDE_W : PADDLE_BASE_W;
+      }
     }
     if (buffs.fire > 0) buffs.fire = Math.max(0, buffs.fire - dt);
     if (buffs.slow > 0) buffs.slow = Math.max(0, buffs.slow - dt);
@@ -649,7 +686,7 @@
         powerups.splice(pi, 1);
         continue;
       }
-      if (p.y - p.h > H) powerups.splice(pi, 1);
+      if (p.y - p.h / 2 > H) powerups.splice(pi, 1);
     }
 
     // Update balls
@@ -724,6 +761,17 @@
       }
     }
 
+    // Level cleared? (checked before life loss so a board-clearing shot
+    // on the last ball still advances, even if lives would hit 0)
+    var remaining = 0;
+    for (var r = 0; r < bricks.length; r++) {
+      if (bricks[r].alive) remaining++;
+    }
+    if (remaining === 0) {
+      nextLevel();
+      return;
+    }
+
     // All balls lost?
     if (balls.length === 0) {
       lives -= 1;
@@ -743,15 +791,6 @@
       buffs.fire = 0;
       buffs.slow = 0;
       resetBallOnPaddle();
-    }
-
-    // Level cleared?
-    var remaining = 0;
-    for (var r = 0; r < bricks.length; r++) {
-      if (bricks[r].alive) remaining++;
-    }
-    if (remaining === 0) {
-      nextLevel();
     }
 
     // Update particles / shockwaves / popups
@@ -919,6 +958,11 @@
     if (paddle.flash > 0) {
       pGrad.addColorStop(0, '#ffffff');
       pGrad.addColorStop(1, '#4de3ff');
+    } else if (bossActive()) {
+      var bossShimmer = 0.5 + 0.5 * Math.sin(performance.now() / 110);
+      pGrad.addColorStop(0, '#ffd86b');
+      pGrad.addColorStop(1, '#ffb84d');
+      ctx.shadowColor = 'rgba(255, 216, 107, 0.9)';
     } else if (buffs.wide > 0) {
       pGrad.addColorStop(0, '#4dffb8');
       pGrad.addColorStop(0.5, '#4de3ff');
@@ -1101,6 +1145,7 @@
   }, { passive: false });
 
   document.addEventListener('keydown', function (e) {
+    if (state === 'playing' && bossT <= 0) handleBossLetter(e.key.toLowerCase());
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
       keys.left = true;
     } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
@@ -1165,6 +1210,7 @@
         buffs: { wide: buffs.wide, fire: buffs.fire, slow: buffs.slow },
         paddleW: paddle.w,
         muted: muted,
+        bossT: bossT,
       };
     },
     start: startNewGame,
@@ -1190,6 +1236,16 @@
       var last = bricks.find(function (b) { return b.alive; });
       if (last) damageBrick(last, true, false);
     },
+    setLives: function (n) {
+      lives = n;
+      updateHud();
+    },
+    dropBall: function () {
+      balls.forEach(function (b) { b.x = W / 2; b.y = H + 200; });
+    },
+    boss: activateBoss,
+    bossActive: function () { return bossT > 0; },
+    resetBoss: function () { bossT = 0; bossIdx = 0; },
   };
 
   // Init

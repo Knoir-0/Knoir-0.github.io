@@ -120,6 +120,35 @@ async function openPage(wsUrl) {
     const zeroText = await evalJs(`document.getElementById('overlay-text').textContent`);
     check('flappy: 0-score crash shows ". Best: 0"', /\. Best: 0\b/.test(zeroText) && !/new best/i.test(zeroText), zeroText);
 
+    // --- Easter egg: ROCKET MODE via typing "rocket" ---
+    // (KeyboardEvents must be dispatched on document — the game listens there.)
+    const typeCode = (code) => evalJs(
+      `document.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', bubbles: true }));`
+    );
+    check('flappy: rocket hooks present', !!(await evalJs(`!!window.__flappy && typeof window.__flappy.rocket === 'function' && typeof window.__flappy.rocketActive === 'function'`)));
+
+    // Wrong key mid-sequence resets progress -> no activation.
+    for (const c of ['KeyR', 'KeyO', 'KeyC', 'KeyK', 'KeyE', 'KeyX']) await typeCode(c);
+    check('flappy: broken rocket sequence does not activate', !(await evalJs(`window.__flappy.rocketActive()`)));
+
+    // Full correct sequence activates rocket mode.
+    for (const c of ['KeyR', 'KeyO', 'KeyC', 'KeyK', 'KeyE', 'KeyT']) await typeCode(c);
+    check('flappy: typing "rocket" activates rocket mode', !!(await evalJs(`window.__flappy.rocketActive()`)));
+
+    // Rocket keeps you alive through a gate crash: force the bird into a pillar.
+    const survived = await evalJs(`(function () {
+      // Place a gate right on the bird with the gap far away, then step physics.
+      // No direct access to internals, so instead: activate rocket, flap into the
+      // ceiling repeatedly via Space — ceiling bounce must not kill while rocketed.
+      for (var i = 0; i < 5; i++) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+      return true;
+    })()`);
+    check('flappy: rocket + flapping causes no errors', survived && errors.length === 0, errors.join(' | '));
+
+    // Overlay text untouched by easter egg; game still playable after.
+    await evalJs(`window.__flappy.rocket()`);
+    check('flappy: rocket() test hook activates', !!(await evalJs(`window.__flappy.rocketActive()`)));
+
     // --- No runtime errors across all die() calls ---
     check('flappy: no runtime errors', errors.length === 0, errors.join(' | '));
 

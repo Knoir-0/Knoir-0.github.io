@@ -188,15 +188,18 @@
 
   // Push a fresh row of bubbles in at the top (shifts everything down).
   function addTopRow() {
+    // Flip parity FIRST so rowLen(0) reflects the new top row's width —
+    // building an 11-cell row for a 10-cell (odd-parity) row leaves a phantom
+    // bubble that is never drawn/collidable but inflates countBubbles().
+    state.parity = (state.parity + 1) % 2;
     var row = [];
     var on = colorsOnBoard();
-    for (var c = 0; c < COLS; c++) {
+    for (var c = 0; c < rowLen(0); c++) {
       var color = on.length && rng() < 0.7
         ? on[Math.floor(rng() * on.length)]
         : Math.floor(rng() * state.colors);
       row.push({ color: color });
     }
-    state.parity = (state.parity + 1) % 2;
     state.grid.unshift(row);
     state.shakeT = 0.28;
     shakeClass();

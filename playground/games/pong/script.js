@@ -44,8 +44,13 @@
     scoreAi: 0,
     rally: 0,
     flash: 0, // flash timer after a point
-    flashSide: 0
+    flashSide: 0,
+    trail: [], // neon ball trail: [{x, y, life}]
+    discoT: 0 // 🕺 disco mode timer (easter egg: type "disco")
   };
+
+  const TRAIL_LIFE = 0.35; // seconds a trail point stays visible
+  const TRAIL_MAX = 40; // hard cap on trail points
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -57,6 +62,7 @@
     state.ball.vx = 0;
     state.ball.vy = 0;
     state.ball.speed = BASE_SPEED;
+    state.trail.length = 0;
   }
 
   function launchBall() {
@@ -79,6 +85,29 @@
     overlay.classList.remove('hidden');
   }
 
+  // --- Easter egg: 🕺 DISCO MODE ---
+  // Type "disco" during play to turn the arena rainbow for a few seconds.
+  const DISCO_DURATION = 5;
+  const DISCO_WORD = ['d', 'i', 's', 'c', 'o'];
+  let discoIdx = 0;
+
+  function activateDisco() {
+    state.discoT = DISCO_DURATION;
+  }
+
+  function handleDiscoLetter(key) {
+    if (typeof key !== 'string' || key.length !== 1 || !/^[a-z]$/.test(key)) return;
+    if (key === DISCO_WORD[discoIdx]) {
+      discoIdx += 1;
+      if (discoIdx === DISCO_WORD.length) {
+        discoIdx = 0;
+        activateDisco();
+      }
+    } else {
+      discoIdx = key === DISCO_WORD[0] ? 1 : 0;
+    }
+  }
+
   function startGame() {
     state.running = true;
     state.gameOver = false;
@@ -90,6 +119,8 @@
     state.serveTimer = SERVE_DELAY;
     state.serveDir = Math.random() < 0.5 ? 1 : -1;
     state.flash = 0;
+    state.discoT = 0;
+    discoIdx = 0;
     resetBall();
     updateHud();
     overlay.classList.add('hidden');
@@ -157,6 +188,7 @@
 
   window.addEventListener('keydown', function (e) {
     const key = normalizeKey(e);
+    if (state.running && state.discoT <= 0) handleDiscoLetter(key);
     if (key === ' ' || key === 'Spacebar') {
       if (!overlay.classList.contains('hidden')) {
         startGame();
@@ -260,6 +292,12 @@
       return;
     }
 
+    // Neon trail: record the current position, then decay old points.
+    state.trail.push({ x: ball.x, y: ball.y, life: TRAIL_LIFE });
+    if (state.trail.length > TRAIL_MAX) state.trail.shift();
+    for (const t of state.trail) t.life -= dt;
+    state.trail = state.trail.filter((t) => t.life > 0);
+
     // Substep integration so the ball can never tunnel through a paddle:
     // each substep moves the ball at most MAX_SUBSTEP px, which is well
     // inside the paddle's collision window (paddle window is
@@ -303,8 +341,11 @@
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
-    // background
-    ctx.fillStyle = '#0d1122';
+    const disco = state.discoT > 0;
+    const hue = (performance.now() / 8) % 360;
+
+    // background (rainbow-cycling while disco mode is lit)
+    ctx.fillStyle = disco ? `hsl(${hue}, 55%, 13%)` : '#0d1122';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     // point flash
@@ -328,7 +369,7 @@
 
     // dashed center line
     ctx.save();
-    ctx.strokeStyle = 'rgba(139, 147, 184, 0.5)';
+    ctx.strokeStyle = disco ? `hsl(${(hue + 120) % 360}, 80%, 60%)` : 'rgba(139, 147, 184, 0.5)';
     ctx.lineWidth = 3;
     ctx.setLineDash([12, 14]);
     ctx.beginPath();
@@ -337,21 +378,34 @@
     ctx.stroke();
     ctx.restore();
 
-    // player paddle (glow cyan)
+    // player paddle (glow cyan; rainbow in disco mode)
     ctx.save();
-    ctx.shadowColor = '#22d3ee';
+    ctx.shadowColor = disco ? `hsl(${hue}, 90%, 60%)` : '#22d3ee';
     ctx.shadowBlur = 18;
-    ctx.fillStyle = '#22d3ee';
+    ctx.fillStyle = disco ? `hsl(${hue}, 90%, 60%)` : '#22d3ee';
     ctx.fillRect(PADDLE_X_LEFT, state.playerY, PADDLE_W, PADDLE_H);
     ctx.restore();
 
-    // AI paddle (glow pink)
+    // AI paddle (glow pink; rainbow-shifted in disco mode)
     ctx.save();
-    ctx.shadowColor = '#f472b6';
+    ctx.shadowColor = disco ? `hsl(${(hue + 200) % 360}, 90%, 60%)` : '#f472b6';
     ctx.shadowBlur = 18;
-    ctx.fillStyle = '#f472b6';
+    ctx.fillStyle = disco ? `hsl(${(hue + 200) % 360}, 90%, 60%)` : '#f472b6';
     ctx.fillRect(PADDLE_X_RIGHT, state.aiY, PADDLE_W, PADDLE_H);
     ctx.restore();
+
+    // neon ball trail (fading afterimages behind the ball)
+    if (state.trail.length > 0) {
+      ctx.save();
+      ctx.fillStyle = '#e8ecff';
+      for (const t of state.trail) {
+        ctx.globalAlpha = Math.max(t.life, 0) / TRAIL_LIFE * 0.3;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, BALL_R * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // ball
     ctx.save();
@@ -372,6 +426,17 @@
       ctx.fillText('Get ready...', WIDTH / 2, HEIGHT - 24);
       ctx.restore();
     }
+
+    // 🕺 disco banner for the first second of disco mode
+    if (disco && state.discoT > DISCO_DURATION - 1) {
+      ctx.save();
+      ctx.fillStyle = `hsl(${hue}, 90%, 65%)`;
+      ctx.font = 'bold 34px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🕺 DISCO MODE!', WIDTH / 2, HEIGHT / 2 - 60);
+      ctx.restore();
+    }
   }
 
   // --- Main loop ---
@@ -388,6 +453,7 @@
       updateBall(dt);
       updateAi(dt);
       if (state.flash > 0) state.flash -= dt;
+      if (state.discoT > 0) state.discoT -= dt;
     }
 
     draw();
@@ -409,7 +475,9 @@
     },
     step: function (dt) {
       updateBall(dt);
-    }
+    },
+    disco: activateDisco,
+    discoActive: function () { return state.discoT > 0; }
   };
 
   // ---------- Boot ----------

@@ -15,6 +15,14 @@
   var BONUS_EVERY = 5;
   var MUTE_KEY = 'snake-muted';
 
+  // Easter egg: the Konami code (up up down down left right left right B A)
+  // toggles GLOW MODE — neon pink board + rainbow shimmering snake
+  // (see styles.css). The choice persists via localStorage.
+  var KONAMI = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+  var KONAMI_MODE_KEY = 'snake-glow';
+  var konamiProgress = 0;
+  var glowMode = false;
+
   var SPEEDS = {
     chill:  { start: 165, min: 85, step: 2 },
     normal: { start: 135, min: 62, step: 3 },
@@ -145,6 +153,42 @@
   function loadMute() {
     try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { muted = false; }
     updateMuteUI();
+  }
+
+  function loadGlow() {
+    try { glowMode = localStorage.getItem(KONAMI_MODE_KEY) === '1'; } catch (e) { glowMode = false; }
+    applyGlow();
+  }
+
+  function applyGlow() {
+    document.body.classList.toggle('glow-mode', glowMode);
+  }
+
+  function sfxKonami() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, idx) {
+      setTimeout(function () { playTone(f, 0.14, 'triangle', 0.11); }, idx * 80);
+    });
+  }
+
+  function handleKonamiKey(key) {
+    var expected = KONAMI[konamiProgress];
+    var match = (key === expected) || (expected.length === 1 && String(key).toLowerCase() === expected);
+    if (match) {
+      konamiProgress++;
+      if (konamiProgress >= KONAMI.length) {
+        konamiProgress = 0;
+        glowMode = !glowMode;
+        try { localStorage.setItem(KONAMI_MODE_KEY, glowMode ? '1' : '0'); } catch (e) { /* ignore */ }
+        applyGlow();
+        sfxKonami();
+        if (state === 'running') {
+          spawnPopup(snake[0].x, snake[0].y, glowMode ? '\u2728 GLOW MODE!' : 'glow off', '#ff9df5');
+          spawnParticles(snake[0].x, snake[0].y, '#ff9df5', 18);
+        }
+      }
+    } else {
+      konamiProgress = (key === KONAMI[0]) ? 1 : 0;
+    }
   }
 
   function toggleMute() {
@@ -662,7 +706,13 @@
       var size = CELL - inset * 2;
 
       ctx.save();
-      if (isHead) {
+      if (glowMode && !isHead) {
+        // GLOW MODE easter egg: rainbow shimmer that travels down the body.
+        var hue = (elapsed * 140 + i * 16) % 360;
+        ctx.shadowColor = 'hsl(' + hue + ', 100%, 65%)';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = 'hsl(' + hue + ', 100%, ' + (62 - t * 12) + '%)';
+      } else if (isHead) {
         ctx.shadowColor = '#4dff88';
         ctx.shadowBlur = 16;
         ctx.fillStyle = '#b6ffd2';
@@ -821,6 +871,8 @@
       return;
     }
 
+    handleKonamiKey(key);
+
     if (key === 'p' || key === 'P' || key === 'Escape') {
       if (state === 'running' || state === 'paused') togglePause();
       return;
@@ -922,6 +974,7 @@
         food: food,
         bonusFood: bonusFood,
         muted: muted,
+        glowMode: glowMode,
       };
     },
     start: startGame,
@@ -932,6 +985,12 @@
     togglePause: togglePause,
     toggleMute: toggleMute,
     setFoodAt: function (x, y) { food = { x: x, y: y }; },
+    setGlow: function (on) {
+      glowMode = !!on;
+      try { localStorage.setItem(KONAMI_MODE_KEY, glowMode ? '1' : '0'); } catch (e) { /* ignore */ }
+      applyGlow();
+    },
+    resetKonami: function () { konamiProgress = 0; },
     spawnBonusAt: function (x, y) {
       bonusFood = { x: x, y: y, remainingMs: BONUS_DURATION_MS, durationMs: BONUS_DURATION_MS };
     },
@@ -939,6 +998,7 @@
 
   // Boot
   loadMute();
+  loadGlow();
   initGame();
   requestAnimationFrame(frame);
 })();

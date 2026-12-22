@@ -1,5 +1,5 @@
 // Neon Tetris — vanilla JS canvas.
-// 10x20 board, 7-bag randomizer, ghost piece, hold, simple wall kicks,
+// 10x20 board, 7-bag randomizer, ghost piece, simple wall kicks,
 // levels every 10 lines, best score in localStorage.
 (function () {
   'use strict';
@@ -30,11 +30,11 @@
     O: [[[1, 0], [2, 0], [1, 1], [2, 1]], [[1, 0], [2, 0], [1, 1], [2, 1]],
         [[1, 0], [2, 0], [1, 1], [2, 1]], [[1, 0], [2, 0], [1, 1], [2, 1]]],
     S: [[[1, 0], [2, 0], [0, 1], [1, 1]], [[1, 0], [1, 1], [2, 1], [2, 2]],
-        [[1, 1], [2, 1], [0, 2], [1, 2]], [[0, 0], [0, 1], [1, 1], [1, 2]]],
+        [[1, 1], [2, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [1, 1], [0, 2]]],
     T: [[[1, 0], [0, 1], [1, 1], [2, 1]], [[1, 0], [1, 1], [2, 1], [1, 2]],
-        [[0, 1], [1, 1], [2, 1], [1, 2]], [[1, 0], [0, 1], [1, 1], [1, 2]]],
-    Z: [[[0, 0], [1, 0], [1, 1], [2, 1]], [[2, 0], [1, 1], [2, 1], [1, 2]],
-        [[0, 1], [1, 1], [1, 2], [2, 2]], [[1, 0], [0, 1], [1, 1], [0, 2]]]
+        [[0, 1], [1, 1], [2, 1], [1, 2]], [[1, 0], [1, 1], [0, 2], [1, 2]]],
+    Z: [[[0, 0], [1, 0], [1, 1], [2, 1]], [[2, 0], [1, 1], [1, 2], [2, 1]],
+        [[0, 1], [1, 1], [2, 1], [1, 2]], [[1, 0], [1, 1], [0, 2], [1, 2]]]
   };
   var TYPES = ['I', 'J', 'L', 'O', 'S', 'T', 'Z'];
 
@@ -56,6 +56,13 @@
   var lastTime = 0;
   var rafId = null;
   var bag = [];
+
+  // 👻 Ghost Mode easter egg: type G-H-O-S-T during play.
+  var GHOST_WORD = ['KeyG', 'KeyH', 'KeyO', 'KeyS', 'KeyT'];
+  var GHOST_DURATION = 5; // seconds
+  var ghostT = 0;
+  var ghostSeq = [];
+  var ghostDone = false;
 
   function loadBest() {
     try {
@@ -137,61 +144,17 @@
     return piece.y + dy;
   }
 
-  function lockPiece() {
-    var cells = cellsOf(piece, piece.rot, 0, 0);
-    for (var i = 0; i < cells.length; i++) {
-      var x = cells[i][0], y = cells[i][1];
-      if (y < 0) { gameOver(); return; }
-      board[y][x] = piece.type;
-    }
-    clearLines();
-    spawn();
-  }
-
-  function clearLines() {
-    var cleared = 0;
-    for (var y = ROWS - 1; y >= 0; y--) {
-      var full = true;
-      for (var x = 0; x < COLS; x++) {
-        if (!board[y][x]) { full = false; break; }
-      }
-      if (full) {
-        board.splice(y, 1);
-        var row = [];
-        for (var i = 0; i < COLS; i++) row.push(null);
-        board.unshift(row);
-        cleared++;
-        y++; // re-check same index after shift
-      }
-    }
-    if (cleared > 0) {
-      var points = [0, 100, 300, 500, 800][cleared] * level;
-      score += points;
-      lines += cleared;
-      level = Math.floor(lines / 10) + 1;
-      updateHud();
-    }
-  }
-
-  function hardDrop() {
-    var dy = 0;
-    while (!collides(piece, piece.rot, 0, dy + 1)) dy++;
-    piece.y += dy;
-    score += dy * 2;
-    updateHud();
-    lockPiece();
-  }
-
   function hold() {
     if (!canHold) return;
     canHold = false;
-    var swap = holdType;
-    holdType = piece.type;
-    if (swap) {
+    if (!holdType) {
+      holdType = piece.type;
+      spawn();
+    } else {
+      var swap = holdType;
+      holdType = piece.type;
       piece = makePiece(swap);
       if (collides(piece, piece.rot, 0, 0)) gameOver();
-    } else {
-      spawn();
     }
   }
 
@@ -234,6 +197,8 @@
     score = 0; lines = 0; level = 1; dropTimer = 0;
     best = loadBest();
     bag = [];
+    ghostT = 0;
+    ghostSeq = [];
     nextType = nextFromBag();
     holdType = null;
     spawn();
@@ -250,6 +215,74 @@
       state = 'playing';
       hideOverlay();
     }
+  }
+
+  function scoreMul() {
+    return ghostT > 0 ? 2 : 1;
+  }
+
+  function handleGhostLetter(code) {
+    if (!/^Key[A-Z]$/.test(code)) return;
+    if (state !== 'playing' || ghostT > 0) { ghostSeq = []; return; }
+    var expect = GHOST_WORD[ghostSeq.length];
+    if (code === expect) {
+      ghostSeq.push(code);
+      if (ghostSeq.length === GHOST_WORD.length) activateGhost();
+    } else {
+      ghostSeq = [];
+      if (code === GHOST_WORD[0]) ghostSeq.push(code);
+    }
+  }
+
+  function activateGhost() {
+    ghostT = GHOST_DURATION;
+    ghostDone = true;
+    ghostSeq = [];
+  }
+
+  function lockPiece() {
+    var cells = cellsOf(piece, piece.rot, 0, 0);
+    for (var i = 0; i < cells.length; i++) {
+      var x = cells[i][0], y = cells[i][1];
+      if (y < 0) { gameOver(); return; }
+      board[y][x] = piece.type;
+    }
+    clearLines();
+    spawn();
+  }
+
+  function clearLines() {
+    var cleared = 0;
+    for (var y = ROWS - 1; y >= 0; y--) {
+      var full = true;
+      for (var x = 0; x < COLS; x++) {
+        if (!board[y][x]) { full = false; break; }
+      }
+      if (full) {
+        board.splice(y, 1);
+        var row = [];
+        for (var i = 0; i < COLS; i++) row.push(null);
+        board.unshift(row);
+        cleared++;
+        y++; // re-check same index after shift
+      }
+    }
+    if (cleared > 0) {
+      var points = [0, 100, 300, 500, 800][cleared] * level * scoreMul();
+      score += points;
+      lines += cleared;
+      level = Math.floor(lines / 10) + 1;
+      updateHud();
+    }
+  }
+
+  function hardDrop() {
+    var dy = 0;
+    while (!collides(piece, piece.rot, 0, dy + 1)) dy++;
+    piece.y += dy;
+    score += dy * 2 * scoreMul();
+    updateHud();
+    lockPiece();
   }
 
   // ---------- Rendering ----------
@@ -300,12 +333,43 @@
     }
 
     if (piece) {
-      var gy = ghostY();
-      var ghostPiece = { type: piece.type, rot: piece.rot, x: piece.x, y: gy };
-      var gCells = cellsOf(ghostPiece, ghostPiece.rot, 0, 0);
-      for (var i = 0; i < gCells.length; i++) drawCell(gCells[i][0], gCells[i][1], COLORS[piece.type], true);
+      var ghosting = ghostT > 0;
+      if (!ghosting) {
+        // Landing-spot outline (hidden while ghosting — the whole piece floats).
+        var gy = ghostY();
+        var ghostPiece = { type: piece.type, rot: piece.rot, x: piece.x, y: gy };
+        var gCells = cellsOf(ghostPiece, ghostPiece.rot, 0, 0);
+        for (var i = 0; i < gCells.length; i++) drawCell(gCells[i][0], gCells[i][1], COLORS[piece.type], true);
+      }
       var pCells = cellsOf(piece, piece.rot, 0, 0);
-      for (var j = 0; j < pCells.length; j++) drawCell(pCells[j][0], pCells[j][1], COLORS[piece.type], false);
+      if (ghosting) {
+        // 👻 Ghost Mode: translucent, hue-cycling piece.
+        var hue = (Date.now() / 8) % 360;
+        var color = 'hsl(' + hue + ', 90%, 65%)';
+        for (var j = 0; j < pCells.length; j++) {
+          var px = pCells[j][0] * CELL, py = pCells[j][1] * CELL;
+          if (py < 0) continue;
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 14;
+          ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 4);
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
+        }
+      } else {
+        for (var k = 0; k < pCells.length; k++) drawCell(pCells[k][0], pCells[k][1], COLORS[piece.type], false);
+      }
+    }
+
+    if (ghostT > 0 && ghostT > GHOST_DURATION - 1) {
+      ctx.font = 'bold 22px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.shadowColor = '#a78bfa';
+      ctx.shadowBlur = 12;
+      ctx.fillText('👻 GHOST MODE!', canvas.width / 2, canvas.height / 2);
+      ctx.shadowBlur = 0;
     }
   }
 
@@ -318,6 +382,7 @@
     lastTime = ts;
 
     if (state === 'playing') {
+      if (ghostT > 0) ghostT = Math.max(0, ghostT - dt);
       dropTimer += dt;
       if (dropTimer >= dropInterval()) {
         dropTimer = 0;
@@ -341,6 +406,7 @@
   };
 
   document.addEventListener('keydown', function (e) {
+    handleGhostLetter(e.code);
     var act = KEY_ACTIONS[e.code];
     if (!act) return;
     e.preventDefault();
@@ -351,7 +417,7 @@
     if (state !== 'playing') return;
     if (act === 'left') tryMove(-1, 0);
     else if (act === 'right') tryMove(1, 0);
-    else if (act === 'down' && tryMove(0, 1)) { score += 1; updateHud(); }
+    else if (act === 'down' && tryMove(0, 1)) { score += scoreMul(); updateHud(); }
     else if (act === 'rotate') tryRotate(1);
     else if (act === 'rotateBack') tryRotate(-1);
     else if (act === 'drop') hardDrop();
@@ -367,7 +433,7 @@
         if (state !== 'playing' || !act) return;
         if (act === 'left') tryMove(-1, 0);
         else if (act === 'right') tryMove(1, 0);
-        else if (act === 'down' && tryMove(0, 1)) { score += 1; updateHud(); }
+        else if (act === 'down' && tryMove(0, 1)) { score += scoreMul(); updateHud(); }
         else if (act === 'rotate') tryRotate(1);
         else if (act === 'drop') hardDrop();
         else if (act === 'hold') hold();
@@ -379,6 +445,18 @@
     if (state === 'paused') togglePause();
     else startGame();
   });
+
+  // ---------- Test hooks ----------
+
+  window.__tetris = {
+    state: function () {
+      return { state: state, score: score, lines: lines, ghostT: ghostT, ghostDone: ghostDone };
+    },
+    start: startGame,
+    ghost: activateGhost,
+    ghostActive: function () { return ghostT > 0; },
+    resetGhost: function () { ghostT = 0; ghostSeq = []; ghostDone = false; }
+  };
 
   // ---------- Boot ----------
 

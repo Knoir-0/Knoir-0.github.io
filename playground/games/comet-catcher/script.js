@@ -221,13 +221,21 @@
 
   window.addEventListener('keydown', function (e) {
     if (isTypingTarget(e)) return;
-    if (e.key === 'ArrowLeft' || e.key === 'a') state.keys.left = true;
-    if (e.key === 'ArrowRight' || e.key === 'd') state.keys.right = true;
+    const k = (e.key || '').toLowerCase();
+    if (k === 'arrowleft' || k === 'a') state.keys.left = true;
+    if (k === 'arrowright' || k === 'd') state.keys.right = true;
   });
 
   window.addEventListener('keyup', function (e) {
-    if (e.key === 'ArrowLeft' || e.key === 'a') state.keys.left = false;
-    if (e.key === 'ArrowRight' || e.key === 'd') state.keys.right = false;
+    const k = (e.key || '').toLowerCase();
+    if (k === 'arrowleft' || k === 'a') state.keys.left = false;
+    if (k === 'arrowright' || k === 'd') state.keys.right = false;
+  });
+
+  // Alt-tab / window switch: never leave a key latched down (BP-2)
+  window.addEventListener('blur', function () {
+    state.keys.left = false;
+    state.keys.right = false;
   });
 
   function pointerXFromEvent(e) {
@@ -463,6 +471,7 @@
         elapsed: state.elapsed,
         netX: state.netX,
         items: state.items.map(function (it) { return { type: it.type, x: it.x, y: it.y }; }),
+        keys: { left: state.keys.left, right: state.keys.right },
       };
     },
     start: start,

@@ -339,6 +339,7 @@
     for (const wv of state.waves) {
       wv.r += WAVE_SPEED * dt;
       for (const f of state.fish) {
+        if (!state.running) break; // a toad splash can end the game mid-wave
         if (f.caught || wv.caught.includes(f)) continue;
         const d = Math.hypot(f.x - wv.x, f.y - wv.y);
         // caught list already guarantees one catch per entity per wave,
@@ -349,6 +350,7 @@
         }
       }
       for (const t of state.toads) {
+        if (!state.running) break; // a toad splash can end the game mid-wave
         if (t.caught || wv.caught.includes(t)) continue;
         const d = Math.hypot(t.x - wv.x, t.y - wv.y);
         if (d <= HIT_R) {
@@ -358,6 +360,7 @@
       }
       // shockwaves also pop bonus bubbles (generous radius: HIT_R + bubble r)
       for (const b of state.bubbles) {
+        if (!state.running) break; // game may have ended inside this wave
         if (b.popped || wv.caught.includes(b)) continue;
         if (Math.hypot(b.x - wv.x, b.y - wv.y) <= HIT_R + b.r) {
           wv.caught.push(b);

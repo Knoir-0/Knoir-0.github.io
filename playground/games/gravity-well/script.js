@@ -155,6 +155,17 @@
 
   window.addEventListener('keydown', function (e) {
     if ((e.key === 'r' || e.key === 'R') && state !== 'start') startGame();
+    // GW-2: P / Escape toggles a manual pause (stays paused until pressed again,
+    // unlike the auto blur/hidden pauses which resume on focus).
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+      if (paused && pausedBy === 'key') {
+        paused = false;
+        pausedBy = null;
+        lastTime = performance.now();
+      } else {
+        pause('key');
+      }
+    }
   });
 
   window.addEventListener('blur', function () { pause('blur'); });
@@ -169,6 +180,10 @@
     if (!paused && (state === 'playing' || state === 'dying')) {
       paused = true;
       pausedBy = reason;
+      // GW-1: the pointerup that clears thrust may never arrive if the window
+      // lost focus mid-hold — clear the latch so the ship doesn't thrust at a
+      // stale pointer position after resume.
+      pointerDown = false;
     }
   }
 
@@ -188,6 +203,8 @@
   function startGame() {
     reset();
     state = 'playing';
+    paused = false; // GW-2 nit: a restart while key-paused must not stay paused
+    pausedBy = null;
     startOverlay.classList.add('gw-hidden');
     overOverlay.classList.add('gw-hidden');
     newBestEl.classList.add('gw-hidden');
@@ -491,7 +508,11 @@
       ctx.fillText('PAUSED', W / 2, H / 2);
       ctx.font = '400 14px system-ui, sans-serif';
       ctx.fillStyle = '#8b8bb8';
-      ctx.fillText('click back into the window to resume', W / 2, H / 2 + 26);
+      ctx.fillText(
+        pausedBy === 'key'
+          ? 'press P or Esc to resume'
+          : 'click back into the window to resume',
+        W / 2, H / 2 + 26);
     }
   }
 
@@ -518,4 +539,15 @@
   state = 'start';
   lastTime = performance.now();
   requestAnimationFrame(frame);
+
+  // Minimal test hooks (used by smoke-gravity-well.js)
+  window.__gravityWell = {
+    state: function () { return state; },
+    paused: function () { return paused; },
+    pointerDown: function () { return pointerDown; },
+    pausedBy: function () { return pausedBy; },
+    pressKey: function (key) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: key }));
+    }
+  };
 })();

@@ -51,6 +51,38 @@
   let lastTime = 0;
   let overTimer = null;
 
+  // Easter egg: type G-O-L-D mid-game for golden hour. ✨
+  const GOLD_WORD = 'GOLD';
+  let goldSeq = 0;
+  let goldUntil = 0;
+
+  function goldActive() {
+    return Date.now() < goldUntil;
+  }
+
+  // Shimmering gold hue for the golden-hour easter egg.
+  function goldHue() {
+    return 46 + Math.sin(Date.now() / 180) * 8;
+  }
+
+  function handleGoldLetter(e) {
+    if (!/^Key[A-Z]$/.test(e.code)) return;
+    const letter = e.code.slice(3);
+    if (GOLD_WORD[goldSeq] === letter) {
+      goldSeq += 1;
+      if (goldSeq === GOLD_WORD.length) {
+        goldSeq = 0;
+        if (phase === 'playing' && !goldActive()) {
+          goldUntil = Date.now() + 6000;
+          floats.push({ x: W / 2, y: H / 2, text: '✨ GOLDEN HOUR ✨', life: 1.6, hue: 48 });
+        }
+      }
+    } else {
+      // Wrong letter: restart, letting this letter seed a fresh sequence.
+      goldSeq = letter === GOLD_WORD[0] ? 1 : 0;
+    }
+  }
+
   function loadBest() {
     try {
       const v = parseInt(localStorage.getItem(SAVE_KEY), 10);
@@ -80,6 +112,8 @@
     floats = [];
     cam = 0;
     combo = 0;
+    goldSeq = 0;
+    goldUntil = 0;
     phase = 'ready';
     runStartBest = best;
     if (overTimer) { clearTimeout(overTimer); overTimer = null; }
@@ -282,17 +316,18 @@
     ctx.stroke();
 
     // Tower.
+    const gold = goldActive();
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i];
       const y = rowTopScreen(i);
       if (y > H || y + BLOCK_H < 0) continue;
-      drawBlock(b.x, y, b.w, b.hue, i === blocks.length - 1);
+      drawBlock(b.x, y, b.w, gold ? goldHue() : b.hue, i === blocks.length - 1);
     }
 
     // Active block.
     if (current && phase !== 'over') {
       const y = rowTopScreen(blocks.length);
-      drawBlock(current.x, y, current.w, (195 + blocks.length * 9) % 360, true);
+      drawBlock(current.x, y, current.w, gold ? goldHue() : (195 + blocks.length * 9) % 360, true);
     }
 
     // Debris.
@@ -301,7 +336,7 @@
       ctx.translate(d.x + d.w / 2, d.y + d.h / 2);
       ctx.rotate(d.rot);
       ctx.globalAlpha = 0.9;
-      ctx.fillStyle = `hsl(${d.hue}, 85%, 55%)`;
+      ctx.fillStyle = `hsl(${gold ? goldHue() : d.hue}, 85%, 55%)`;
       ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
       ctx.restore();
     }
@@ -337,6 +372,7 @@
     if (e.repeat) return;
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    handleGoldLetter(e);
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
       if (!overlayEl.classList.contains('hidden')) return; // button handles it
       e.preventDefault();
@@ -372,5 +408,11 @@
     drop,
     reset,
     endGame: gameOver, // deterministic game-over for smoke tests (ST1 regression)
+    gold: () => {
+      goldUntil = Date.now() + 6000;
+      floats.push({ x: W / 2, y: H / 2, text: '✨ GOLDEN HOUR ✨', life: 1.6, hue: 48 });
+    },
+    goldActive,
+    resetGold: () => { goldSeq = 0; goldUntil = 0; },
   };
 })();

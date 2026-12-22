@@ -117,6 +117,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(400);
     check('no runtime errors during play', errors.length === 0, errors.join(' | '));
 
+    // 5. GW-1 regression: window blur while thrusting must clear pointerDown,
+    //    otherwise the ship keeps thrusting toward the stale pointer after resume.
+    await evalJs(`(() => {
+      const c = document.getElementById('gw-canvas');
+      const r = c.getBoundingClientRect();
+      c.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + 20 }));
+    })()`);
+    check('pointerDown true while holding pointer', await evalJs(`window.__gravityWell.pointerDown() === true`));
+    await evalJs(`window.dispatchEvent(new Event('blur'))`);
+    check('blur pauses the game', await evalJs(`window.__gravityWell.paused() === true`));
+    check('blur clears pointerDown (GW-1)', await evalJs(`window.__gravityWell.pointerDown() === false`));
+    await evalJs(`window.dispatchEvent(new Event('focus'))`);
+    check('focus resumes the game', await evalJs(`window.__gravityWell.paused() === false`));
+    check('pointerDown stays cleared after resume', await evalJs(`window.__gravityWell.pointerDown() === false`));
+    await evalJs(`window.dispatchEvent(new Event('blur'))`);
+    await evalJs(`window.dispatchEvent(new Event('focus'))`);
+
+    // 6. GW-2 regression: P / Escape toggles a manual key-pause that sticks
+    //    around until pressed again (blur/focus must NOT auto-resume it).
+    await evalJs(`window.__gravityWell.pressKey('p')`);
+    check('P key pauses the game (GW-2)', await evalJs(`window.__gravityWell.paused() === true`));
+    check('P key pause is a key-pause', await evalJs(`window.__gravityWell.pausedBy() === 'key'`));
+    await evalJs(`window.dispatchEvent(new Event('blur'))`);
+    await evalJs(`window.dispatchEvent(new Event('focus'))`);
+    check('key-pause survives blur/focus (GW-2)', await evalJs(`window.__gravityWell.paused() === true`));
+    await evalJs(`window.__gravityWell.pressKey('Escape')`);
+    check('Escape resumes from key-pause (GW-2)', await evalJs(`window.__gravityWell.paused() === false`));
+    check('pausedBy cleared after resume (GW-2)', await evalJs(`window.__gravityWell.pausedBy() === null`));
+    await evalJs(`window.__gravityWell.pressKey('p')`);
+    check('P toggles pause on again', await evalJs(`window.__gravityWell.paused() === true`));
+    await evalJs(`window.__gravityWell.pressKey('r')`);
+    check('restart while paused clears paused (GW-2 nit)', await evalJs(`window.__gravityWell.paused() === false && window.__gravityWell.state() === 'playing'`));
+
     let failed = 0;
     for (const r of results) {
       console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);

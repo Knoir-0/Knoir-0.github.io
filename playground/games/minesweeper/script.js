@@ -140,6 +140,22 @@
     updateMinesHud();
   }
 
+  // Chord (classic QoL): on a revealed number whose flagged neighbors equal
+  // its value, reveal all remaining unflagged neighbors at once. Wrong flags
+  // naturally explode through reveal() -> hitMine().
+  function chord(i) {
+    var cell = cells[i];
+    if (!cell.revealed || over || cell.adjacent === 0) return;
+    var ns = neighbors(i);
+    var flagged = 0;
+    for (var n = 0; n < ns.length; n++) if (cells[ns[n]].flagged) flagged++;
+    if (flagged !== cell.adjacent) return;
+    for (var n2 = 0; n2 < ns.length; n2++) {
+      if (!cells[ns[n2]].flagged) reveal(ns[n2]);
+      if (over) return; // stopped early if a chorded cell was a mine
+    }
+  }
+
   function hitMine(hitIndex) {
     over = true;
     stopTimer();
@@ -202,9 +218,11 @@
           // toggles twice and cancels itself out.
           if (longPressFired) { longPressFired = false; return; }
           if (flagMode) toggleFlag(idx);
+          else if (cells[idx].revealed && cells[idx].adjacent > 0) chord(idx); // double-tap on touch
           else reveal(idx);
         });
 
+        el.addEventListener('dblclick', function () { chord(idx); });
         el.addEventListener('contextmenu', function (e) {
           e.preventDefault();
           // Some Android browsers fire contextmenu right after a long-press
@@ -227,12 +245,20 @@
         });
         el.addEventListener('touchmove', function () {
           if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+          // If the long-press flag already fired but the finger then drags
+          // away, the browser suppresses the synthetic click — so clear the
+          // guard here, otherwise it stays stale and silently swallows the
+          // user's next click on any cell. (Deliberately NOT reset on
+          // touchend: the synthetic click fires after touchend and still
+          // needs to be swallowed.)
+          longPressFired = false;
         });
         // A cancelled touch (call, notification, gesture takeover) must also
         // abort the long-press flag, otherwise the timer fires on a cell the
         // user never actually pressed.
         el.addEventListener('touchcancel', function () {
           if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+          longPressFired = false;
         });
 
         boardEl.appendChild(el);
@@ -267,6 +293,41 @@
 
   newGameBtn.addEventListener('click', reset);
   playAgainBtn.addEventListener('click', reset);
+
+  // Test hooks for headless smoke tests.
+  window.__minesweeper = {
+    state: function () {
+      return {
+        over: over,
+        placed: placed,
+        flags: flags,
+        revealedCount: revealedCount,
+        cells: cells.map(function (c) { return { mine: c.mine, revealed: c.revealed, flagged: c.flagged, adjacent: c.adjacent }; }),
+      };
+    },
+    reveal: reveal,
+    toggleFlag: toggleFlag,
+    chord: chord,
+    // Place mines on a known board (bypasses the first-click safe zone) so
+    // tests can build deterministic setups.
+    placeKnownBoard: function (mineSet) {
+      for (var i = 0; i < cells.length; i++) {
+        cells[i].mine = mineSet.indexOf(i) !== -1;
+        cells[i].adjacent = 0;
+      }
+      for (var m = 0; m < cells.length; m++) {
+        if (cells[m].mine) continue;
+        var ns = neighbors(m);
+        for (var n = 0; n < ns.length; n++) if (cells[ns[n]].mine) cells[m].adjacent++;
+      }
+      placed = true;
+      for (var k = 0; k < cells.length; k++) {
+        cells[k].el.classList.remove('revealed', 'flagged', 'mine', 'mine-hit');
+        cells[k].el.textContent = '';
+      }
+    },
+    reset: reset,
+  };
 
   reset();
 })();

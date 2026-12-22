@@ -34,6 +34,13 @@
   var lastTime = 0;
   var flashT = 0;
 
+  // Easter egg: type "rocket" with letter keys to trigger ROCKET MODE —
+  // 4s of invincible flight with a flame trail; gates get smashed through.
+  var ROCKET_CODE = 'rocket';
+  var rocketT = 0;        // seconds of rocket mode remaining
+  var rocketSeq = [];     // recent letter keys typed
+  var trail = [];         // rocket trail particles
+
   function loadBest() {
     try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; }
   }
@@ -61,6 +68,9 @@
     speed = SPEED_START;
     nextGateX = W + 160;
     flashT = 0;
+    rocketT = 0;
+    rocketSeq = [];
+    trail = [];
     scoreEl.textContent = '0';
   }
 
@@ -85,6 +95,21 @@
       hideOverlay();
     }
     bird.vy = FLAP_VY;
+  }
+
+  function activateRocket() {
+    rocketT = 4;
+  }
+
+  function handleLetter(code) {
+    if (!/^Key[A-Z]$/.test(code)) return;
+    var letter = code.slice(3).toLowerCase();
+    rocketSeq.push(letter);
+    if (rocketSeq.length > ROCKET_CODE.length) rocketSeq.shift();
+    if (rocketSeq.join('') === ROCKET_CODE) {
+      rocketSeq = [];
+      activateRocket();
+    }
   }
 
   function die() {
@@ -126,6 +151,21 @@
     bird.y += bird.vy * dt;
     bird.tilt = Math.max(-0.45, Math.min(1.1, bird.vy / 500));
 
+    // Rocket mode: countdown + trail particles (easter egg).
+    if (rocketT > 0) {
+      rocketT = Math.max(0, rocketT - dt);
+      trail.push({
+        x: BIRD_X - BIRD_R - 2,
+        y: bird.y + (Math.random() * 8 - 4),
+        life: 0.45,
+      });
+    }
+    for (var t = trail.length - 1; t >= 0; t--) {
+      trail[t].life -= dt;
+      trail[t].x -= speed * dt;
+      if (trail[t].life <= 0) trail.splice(t, 1);
+    }
+
     speed = speedFor(score);
 
     // Keep the queue stocked ahead of the bird.
@@ -152,6 +192,7 @@
       // Collision: circle vs two rects (top and bottom pillar).
       if (BIRD_X + BIRD_R > gate.x && BIRD_X - BIRD_R < gate.x + GATE_W) {
         if (bird.y - BIRD_R < gate.gapY || bird.y + BIRD_R > gate.gapY + gate.gap) {
+          if (rocketT > 0) continue; // rocket mode smashes through pillars
           die();
           return;
         }
@@ -160,7 +201,8 @@
 
     if (bird.y - BIRD_R < 0 || bird.y + BIRD_R > H) {
       bird.y = Math.max(BIRD_R, Math.min(H - BIRD_R, bird.y));
-      die();
+      if (rocketT > 0) bird.vy = Math.max(FLAP_VY, Math.min(0, bird.vy)); // bounce off edges
+      else die();
     }
   }
 
@@ -183,10 +225,42 @@
   }
 
   function drawBird() {
+    // Rocket trail particles (behind the bird).
+    for (var i = 0; i < trail.length; i++) {
+      var p = trail[i];
+      ctx.globalAlpha = Math.max(0, p.life / 0.45) * 0.8;
+      ctx.fillStyle = p.life > 0.25 ? '#fb923c' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     ctx.save();
     ctx.translate(BIRD_X, bird.y);
     ctx.rotate(bird.tilt);
-    ctx.shadowColor = '#fbbf24';
+    if (rocketT > 0) {
+      // Rocket flame flickering behind the bird.
+      var flick = 0.7 + Math.random() * 0.6;
+      ctx.shadowColor = '#fb923c';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.moveTo(-BIRD_R - 1, -4);
+      ctx.lineTo(-BIRD_R - 10 * flick, 0);
+      ctx.lineTo(-BIRD_R - 1, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.moveTo(-BIRD_R - 1, -2);
+      ctx.lineTo(-BIRD_R - 5 * flick, 0);
+      ctx.lineTo(-BIRD_R - 1, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.shadowColor = rocketT > 0 ? '#22d3ee' : '#fbbf24';
     ctx.shadowBlur = 16;
     ctx.fillStyle = '#fbbf24';
     ctx.beginPath();
@@ -229,6 +303,14 @@
     for (var g = 0; g < gates.length; g++) drawGate(gates[g]);
     if (bird) drawBird();
 
+    if (rocketT > 3) {
+      ctx.font = 'bold 22px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillText('\u{1F680} ROCKET MODE!', W / 2, 80);
+      ctx.textAlign = 'start';
+    }
+
     if (flashT > 0) {
       ctx.fillStyle = 'rgba(255, 80, 80, ' + (flashT * 3) + ')';
       ctx.fillRect(0, 0, W, H);
@@ -252,6 +334,7 @@
       e.preventDefault();
       flap();
     }
+    handleLetter(e.code);
   });
   canvas.addEventListener('pointerdown', function (e) {
     e.preventDefault();
@@ -273,6 +356,8 @@
     },
     setScoreForTest: function (v) { score = v; },
     die: die,
+    rocket: activateRocket,
+    rocketActive: function () { return rocketT > 0; },
   };
 
   best = loadBest();

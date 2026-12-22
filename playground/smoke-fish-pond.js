@@ -393,6 +393,64 @@ const TAP_AND_STEP = `(() => {
     const overOv = await evalJs(`window.__fishPond.getOverlay()`);
     checks.push(["game-over overlay shows Time's Up!", overOv.hidden === false && overOv.title === "Time's Up!"]);
 
+    // --- regression (FP-1): no score/time mutations after endGame in the
+    // same frame. Two waves overlap: wave 1 splashes a toad that drains the
+    // clock to 0 (endGame snapshots best); wave 2 contains a fish that must
+    // NOT be caught afterwards, and a bubble at the toad center must NOT pop
+    // afterwards (which would revive timeLeft above 0). ---
+    const midWaveEnd = await evalJs(`(() => {
+      const S = window.__fishPond;
+      const s = S.state;
+      s.running = true;
+      s.score = 100; s.combo = 0; s.comboTimer = 0;
+      s.best = 50;
+      s.fish.length = 0; s.toads.length = 0; s.waves.length = 0; s.bubbles.length = 0;
+      s.fishTimer = 999; s.toadTimer = 999; s.rippleTimer = 999; s.bubbleTimer = 999;
+      s.timeLeft = 2;
+      S.tap(200, 150);                    // wave 1: centered on the toad
+      S.tap(220, 150);                    // wave 2: centered on the fish (d=20 > HIT_R from wave 1)
+      S.spawnToad();
+      const t = s.toads[s.toads.length - 1];
+      t.x = 200; t.y = 150; t.vx = 0; t.vy = 0; t.hop = 0;
+      S.spawnFish(false);
+      const f = s.fish[s.fish.length - 1];
+      f.x = 220; f.y = 150; f.vx = 0; f.vy = 0; f.wiggle = 0;
+      S.step(0.001);                      // wave 1 -> toad -> endGame; wave 2 must not score
+      const midWave = { score: s.score, fishLeft: s.fish.length, running: s.running,
+                        timeLeft: s.timeLeft, best: s.best, stored: S.storedHighScore() };
+      return midWave;
+    })()`);
+    checks.push(['toad mid-wave: fish in a later wave is NOT caught after endGame',
+      midWaveEnd.running === false && midWaveEnd.fishLeft === 1]);
+    checks.push(['toad mid-wave: score only includes the toad penalty (100 -> 80)',
+      midWaveEnd.score === 80]);
+    checks.push(['toad mid-wave: saved best matches the frozen final score (80)',
+      midWaveEnd.best === 80 && midWaveEnd.stored === 80]);
+    checks.push(['toad mid-wave: clock stays at 0 after game over',
+      midWaveEnd.timeLeft === 0]);
+
+    const bubbleAfterEnd = await evalJs(`(() => {
+      const S = window.__fishPond;
+      const s = S.state;
+      s.running = true;
+      s.score = 100; s.combo = 0; s.comboTimer = 0;
+      s.fish.length = 0; s.toads.length = 0; s.waves.length = 0; s.bubbles.length = 0;
+      s.fishTimer = 999; s.toadTimer = 999; s.rippleTimer = 999; s.bubbleTimer = 999;
+      s.timeLeft = 2;
+      S.tap(200, 150);
+      S.spawnToad();
+      const t = s.toads[s.toads.length - 1];
+      t.x = 200; t.y = 150; t.vx = 0; t.vy = 0; t.hop = 0;
+      S.spawnBubble();
+      const b = s.bubbles[s.bubbles.length - 1];
+      b.x = 200; b.y = 150; b.vy = 0;     // same center: would pop right after the toad
+      S.step(0.001);
+      return { running: s.running, timeLeft: s.timeLeft, bubblesLeft: s.bubbles.length };
+    })()`);
+    checks.push(['bubble in the toad wave does NOT pop after endGame',
+      bubbleAfterEnd.running === false && bubbleAfterEnd.timeLeft === 0
+      && bubbleAfterEnd.bubblesLeft === 1]);
+
     // --- high-score banner logic: beat / tie / under / zero ---
     const reloadAndRun = async (storedBest, finalScore) => {
       await evalJs(`localStorage.setItem('fish-pond-high-score', '${storedBest}'); true;`);

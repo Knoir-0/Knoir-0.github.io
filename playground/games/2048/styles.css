@@ -364,6 +364,40 @@ body {
 }
 
 /* --------------------------------------------------------------------------
+   🌈 Rainbow Mode easter egg (type R-A-I-N-B-O-W mid-game)
+   -------------------------------------------------------------------------- */
+@keyframes rainbowHue {
+  0%   { filter: hue-rotate(0deg)   saturate(1.4); }
+  100% { filter: hue-rotate(360deg) saturate(1.4); }
+}
+
+body.rainbow-mode .tile-inner {
+  animation: rainbowHue 1.2s linear infinite;
+}
+
+body.rainbow-mode .board {
+  box-shadow: 0 0 32px rgba(255, 93, 158, 0.5), 0 0 64px rgba(77, 227, 255, 0.35);
+}
+
+.rainbow-confetti {
+  position: fixed;
+  top: -2rem;
+  z-index: 20;
+  font-size: 1.3rem;
+  pointer-events: none;
+  animation: confettiFall 2.2s ease-in forwards;
+}
+
+@keyframes confettiFall {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(120vh) rotate(540deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rainbow-confetti { animation: none; opacity: 0; }
+}
+
+/* --------------------------------------------------------------------------
    Overlay
    -------------------------------------------------------------------------- */
 .overlay {

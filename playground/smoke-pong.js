@@ -157,6 +157,65 @@ async function openPage(wsUrl) {
     check('pong: top wall bounce clamped in bounds',
       walls.y >= 6 && walls.vy > 0, JSON.stringify(walls));
 
+    // --- Neon trail feature: points are recorded while the ball moves,
+    // decay over time, and are cleared on ball reset (point scored).
+    const trail = await evalJs(`(function () {
+      const p = window.__pong;
+      p.startGame();
+      p.setBall(360, 270, 5, 0);
+      p.step(1 / 60); p.step(1 / 60); p.step(1 / 60);
+      const grew = p.state.trail.length;
+      const life0 = p.state.trail[0].life;
+      p.step(0.5); // long frame: old points should have decayed away
+      const decayed = p.state.trail.every((t) => t.life <= 0.35);
+      p.setBall(719, 270, 11, 0); // just off the right edge => scores
+      p.step(1 / 60);
+      return { grew: grew, decayed: decayed, life0: life0,
+               afterScore: p.state.trail.length, scorePlayer: p.state.scorePlayer };
+    })()`);
+    check('pong trail: points recorded while ball moves', trail.grew >= 3, JSON.stringify(trail));
+    check('pong trail: point lifetimes decay with dt', trail.decayed && trail.life0 <= 0.35, JSON.stringify(trail));
+    check('pong trail: cleared on ball reset after scoring', trail.afterScore <= 1 && trail.scorePlayer === 1, JSON.stringify(trail));
+
+    // --- 🕺 Disco mode easter egg: typing "disco" during play lights up
+    // the arena for a few seconds. Wrong letters reset progress; typing is
+    // ignored when the game is paused; startGame clears the effect.
+    // (Pong listens on window keydown, so dispatch there.)
+    const disco = await evalJs(`(async function () {
+      const p = window.__pong;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const type = (s) => { for (const ch of s) window.dispatchEvent(new KeyboardEvent('keydown', { key: ch })); };
+      p.startGame();
+      const offAtBoot = p.discoActive();
+      // wrong letter mid-word resets progress
+      type('dis'); type('x'); type('co');
+      const offAfterBad = p.discoActive();
+      // full word activates
+      type('disco');
+      const onAfterWord = p.discoActive();
+      const t1 = p.state.discoT;
+      await sleep(150); // let the live loop decay discoT
+      // typing while already lit is ignored (no retrigger: t2 < t1, not back to 5)
+      type('disco');
+      const t2 = p.state.discoT;
+      // live loop decays the timer and the effect ends
+      p.state.discoT = 0.05;
+      await sleep(150);
+      const offAfterDecay = p.discoActive();
+      // startGame clears it
+      p.disco();
+      const onForClear = p.discoActive();
+      p.startGame();
+      const offAfterRestart = p.discoActive();
+      return { offAtBoot, offAfterBad, onAfterWord, t1, t2, offAfterDecay, onForClear, offAfterRestart };
+    })()`);
+    check('pong disco: inactive before typing', disco.offAtBoot === false, JSON.stringify(disco));
+    check('pong disco: wrong letter resets sequence', disco.offAfterBad === false, JSON.stringify(disco));
+    check('pong disco: typing "disco" activates', disco.onAfterWord === true && disco.t1 > 4.9 && disco.t1 <= 5, JSON.stringify(disco));
+    check('pong disco: retype while lit does not retrigger', disco.t2 <= disco.t1, JSON.stringify(disco));
+    check('pong disco: effect ends when timer decays', disco.offAfterDecay === false, JSON.stringify(disco));
+    check('pong disco: startGame clears disco', disco.onForClear === true && disco.offAfterRestart === false, JSON.stringify(disco));
+
     // --- Let the real rAF loop run a bit, then check for runtime errors.
     await sleep(1500);
     check('pong: no runtime errors during live loop', errors.length === 0, errors.join(' | '));
