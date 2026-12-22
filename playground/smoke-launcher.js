@@ -83,25 +83,43 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 1. Boot
     check('page loads without JS errors', errors.length === 0, errors.join(' | '));
-    check('24 game cards rendered', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length`) === 24);
-    check('all 24 cards visible at boot', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 24);
+    check('23 game cards rendered', await evalJs(
+      `document.querySelectorAll('.game-card[data-genre]').length`) === 23);
+    check('all 23 cards visible at boot', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 23);
     check('all game links intact', await evalJs(
       `[...document.querySelectorAll('.game-card[data-genre]')].every(c => c.tagName === 'A' && /^games\\/.+\\/index\\.html$/.test(c.getAttribute('href')))`));
     check('empty state hidden at boot', await evalJs(`document.getElementById('grid-empty').hidden`));
 
-    // 2. Genre chip filter
+    // 2. Genre chip filter (Classic: snake, breakout, pong, tetris)
+    await evalJs(`[...document.querySelectorAll('.filter-chip')].find(c => c.dataset.genre === 'Classic').click()`);
+    await sleep(100);
+    check('Classic chip shows 4 games', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 4);
+    check('Classic chip marked active/pressed', await evalJs(
+      `(() => { const c = [...document.querySelectorAll('.filter-chip')].find(x => x.dataset.genre === 'Classic');
+         return c.classList.contains('is-active') && c.getAttribute('aria-pressed') === 'true'; })()`));
+    check('visible cards are all Classic', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden)
+         .every(c => c.dataset.genre === 'Classic')`));
+    // Every chip-count badge matches its actual card count (guards against drift)
+    check('every chip count matches its cards', await evalJs(
+      `[...document.querySelectorAll('.filter-chip')].filter(c => c.dataset.genre !== 'all')
+         .every(c => parseInt(c.querySelector('.chip-count').textContent, 10) ===
+                     [...document.querySelectorAll('.game-card[data-genre="' + c.dataset.genre + '"]')].length)`));
     await evalJs(`[...document.querySelectorAll('.filter-chip')].find(c => c.dataset.genre === 'Puzzle').click()`);
     await sleep(100);
-    check('Puzzle chip shows 4 games', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 4);
+    check('Puzzle chip shows 3 games', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 3);
     check('Puzzle chip marked active/pressed', await evalJs(
       `(() => { const c = [...document.querySelectorAll('.filter-chip')].find(x => x.dataset.genre === 'Puzzle');
          return c.classList.contains('is-active') && c.getAttribute('aria-pressed') === 'true'; })()`));
     check('visible cards are all Puzzle', await evalJs(
       `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden)
          .every(c => c.dataset.genre === 'Puzzle')`));
+    // Retired genre must not linger as a chip
+    check('Platformer chip removed', await evalJs(
+      `![...document.querySelectorAll('.filter-chip')].some(c => c.dataset.genre === 'Platformer')`));
 
     // 3. Search combined with genre
     await evalJs(`(() => { const s = document.getElementById('game-search');
@@ -115,10 +133,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = 'slingshot'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('search matches description text (Gravity Well + Gravity Garden via "slingshot")', await evalJs(
+    check('search matches description text (Gravity Well via "slingshot")', await evalJs(
       `(() => { const vis = [...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden);
          const genres = vis.map(c => c.dataset.genre).sort().join(',');
-         return vis.length === 2 && genres === 'Arcade,Physics'; })()`));
+         return vis.length === 1 && genres === 'Physics'; })()`));
 
     // 5. No matches -> empty state
     await evalJs(`(() => { const s = document.getElementById('game-search');
@@ -134,8 +152,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(100);
-    check('clearing search restores all 24 cards', await evalJs(
-      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 24);
+    check('clearing search restores all 23 cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].filter(c => !c.hidden).length`) === 23);
     check('empty state hidden again', await evalJs(`document.getElementById('grid-empty').hidden`));
 
     // 7. "/" shortcut focuses search
@@ -335,7 +353,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('the search box flips itself empty', await evalJs(
       `document.getElementById('game-search').value === ''`));
     check('disco does not change the card count', await evalJs(
-      `document.querySelectorAll('.game-card[data-genre]').length === 24 &&
+      `document.querySelectorAll('.game-card[data-genre]').length === 23 &&
        ![...document.querySelectorAll('.game-card[data-genre]')].some(c => c.hidden)`));
     // Escape stops the music.
     await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
