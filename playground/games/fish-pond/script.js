@@ -66,6 +66,8 @@
   const WAVE_MAX = 52;           // ring radius when it fades out
   const HIT_R = 18;              // catch radius: fish/toad center must be within this of the tap
   const TOAD_TIME_PENALTY = 3;   // seconds lost for splashing a toad
+  const BUBBLE_TIME_BONUS = 5;   // seconds gained for popping a bonus bubble
+  const BUBBLE_R = 11;           // bubble radius (tap/catch distance uses this)
 
   const FISH_COLORS = ['#4de3ff', '#7deaff', '#9b6bff', '#ff9aa2', '#7dffb2'];
   const GOLD_COLOR = '#ffd86b';
@@ -90,12 +92,14 @@
     comboTimer: 0,
     fish: [],          // {x,y,vx,vy,size,color,gold,caught,trail}
     toads: [],         // {x,y,vx,vy,size,hop,caught}
+    bubbles: [],       // bonus time bubbles {x,y,r,vy,drift,phase,popped}
     waves: [],         // {x,y,r,caught:Set}
     droplets: [],      // splash particles {x,y,vx,vy,life,color}
     ripples: [],       // ambient lily ripples {x,y,r,max,life}
     floats: [],        // rising score popups {x,y,text,color,life}
     fishTimer: 0,
     toadTimer: 4,
+    bubbleTimer: 2,
     rippleTimer: 0,
     shake: 0,
     time: 0,           // total elapsed (drives ambient animation)
@@ -233,6 +237,30 @@
   function tap(x, y) {
     if (!state.running) return;
     state.waves.push({ x, y, r: 6, caught: [] });
+    // a direct tap on a bubble pops it immediately
+    for (const b of state.bubbles) {
+      if (!b.popped && Math.hypot(b.x - x, b.y - y) <= b.r + 6) popBubble(b);
+    }
+  }
+
+  function spawnBubble() {
+    state.bubbles.push({
+      x: 30 + Math.random() * (W - 60),
+      y: H + BUBBLE_R + 6,
+      r: BUBBLE_R * (0.8 + Math.random() * 0.5),
+      vy: 26 + Math.random() * 18,
+      drift: (Math.random() - 0.5) * 26,
+      phase: Math.random() * Math.PI * 2,
+      popped: false,
+    });
+  }
+
+  function popBubble(b) {
+    if (b.popped) return;
+    b.popped = true;
+    state.timeLeft = Math.min(state.timeLeft + BUBBLE_TIME_BONUS, 60);
+    burst(b.x, b.y, '#9fd8ff', 8);
+    floatText(b.x, b.y - b.r - 8, '+' + BUBBLE_TIME_BONUS + 's', '#9fd8ff');
   }
 
   function update(dt) {
@@ -263,6 +291,18 @@
       spawnToad();
       state.toadTimer = 3.5 + Math.random() * 3;
     }
+    // bonus bubbles rise from the pond floor (only while playing)
+    state.bubbleTimer -= dt;
+    if (state.running && state.bubbleTimer <= 0 && state.bubbles.length < 3) {
+      spawnBubble();
+      state.bubbleTimer = 4 + Math.random() * 3;
+    }
+    for (const b of state.bubbles) {
+      b.phase += dt * 2.2;
+      b.y -= b.vy * dt;
+      b.x += Math.sin(b.phase) * b.drift * dt;
+    }
+    state.bubbles = state.bubbles.filter(b => !b.popped && b.y > 16 + b.r);
 
     // fish drift
     for (const f of state.fish) {
@@ -314,6 +354,14 @@
         if (d <= HIT_R) {
           wv.caught.push(t);
           splashToad(t);
+        }
+      }
+      // shockwaves also pop bonus bubbles (generous radius: HIT_R + bubble r)
+      for (const b of state.bubbles) {
+        if (b.popped || wv.caught.includes(b)) continue;
+        if (Math.hypot(b.x - wv.x, b.y - wv.y) <= HIT_R + b.r) {
+          wv.caught.push(b);
+          popBubble(b);
         }
       }
     }
@@ -564,6 +612,27 @@
     ctx.restore();
   }
 
+  function drawBubble(b) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.strokeStyle = 'rgba(159, 216, 255, 0.85)';
+    ctx.fillStyle = 'rgba(159, 216, 255, 0.16)';
+    ctx.shadowColor = '#9fd8ff';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // highlight glint
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.arc(-b.r * 0.35, -b.r * 0.35, b.r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawWaves() {
     for (const wv of state.waves) {
       const alpha = Math.max(0, 1 - wv.r / WAVE_MAX);
@@ -612,6 +681,7 @@
     }
     drawPond();
     for (const t of state.toads) drawToad(t);
+    for (const b of state.bubbles) drawBubble(b);
     for (const f of state.fish) drawFish(f);
     drawWaves();
     drawDroplets();
@@ -651,10 +721,12 @@
     state.comboTimer = 0;
     state.fish = [];
     state.toads = [];
+    state.bubbles = [];
     state.waves = [];
     state.droplets = [];
     state.fishTimer = 0;
     state.toadTimer = 4;
+    state.bubbleTimer = 2;
     state.shake = 0;
     overlay.classList.add('hidden');
     updateHud();
@@ -722,7 +794,10 @@
     tap,
     spawnFish,
     spawnToad,
+    spawnBubble,
+    popBubble,
     step: (dt) => update(dt),
+    setTimeLeft: (v) => { state.timeLeft = v; },
     setScore: (v) => { state.score = v; },
     setBest: (v) => { state.best = v; },
     setTime: (v) => { state.timeLeft = v; },

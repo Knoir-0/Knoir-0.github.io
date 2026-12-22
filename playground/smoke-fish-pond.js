@@ -290,6 +290,89 @@ const TAP_AND_STEP = `(() => {
     checks.push(['gold koi emits a shimmer trail while swimming', trail.grew >= 2]);
     checks.push(['trail fish is removed when caught', trail.left === 0]);
 
+    // --- bonus bubbles: rise, direct-tap pops +5s, wave catches don't score ---
+    const bubbles = await evalJs(`(() => {
+      const S = window.__fishPond;
+      const s = S.state;
+      const clean = () => {
+        s.fish.length = 0; s.toads.length = 0; s.waves.length = 0; s.bubbles.length = 0;
+        s.fishTimer = 999; s.toadTimer = 999; s.rippleTimer = 999; s.bubbleTimer = 999;
+        s.score = 0; s.combo = 0; s.comboTimer = 0;
+      };
+      s.running = true;
+
+      // 1) ambient bubble rises
+      clean();
+      S.spawnBubble();
+      const b0 = s.bubbles[s.bubbles.length - 1];
+      const y0 = b0.y;
+      S.step(0.1);
+      const rose = b0.y < y0;
+
+      // 2) direct tap pops it for +5s (clamped at 60), no score, no combo
+      clean();
+      S.spawnBubble();
+      const b1 = s.bubbles[s.bubbles.length - 1];
+      b1.x = 200; b1.y = 150; b1.vy = 0;
+      s.timeLeft = 30;
+      S.tap(200, 150);
+      S.step(0.001);
+      const direct = { left: s.bubbles.length, timeLeft: s.timeLeft, score: s.score, combo: s.combo };
+
+      // 2b) clamp at 60 (fresh bubble: b1 is already popped)
+      S.spawnBubble();
+      const bClamp = s.bubbles[s.bubbles.length - 1];
+      bClamp.x = 200; bClamp.y = 150; bClamp.vy = 0;
+      s.timeLeft = 58;
+      S.popBubble(bClamp);
+      const clamped = s.timeLeft;
+
+      // 3) wave crossing the bubble catches it (+5s, no score/combo)
+      clean();
+      S.spawnBubble();
+      const b2 = s.bubbles[s.bubbles.length - 1];
+      b2.x = 200; b2.y = 150; b2.vy = 0;
+      s.timeLeft = 30;
+      S.tap(200, 150);              // r=6, inner band d <= r + b.r
+      S.step(0.001);
+      const viaWave = { left: s.bubbles.length, timeLeft: s.timeLeft, score: s.score, combo: s.combo };
+
+      // 4) no re-catch on later frames
+      s.timeLeft = 30;
+      for (let i = 0; i < 10; i++) S.step(0.02);
+      const timeAfter = s.timeLeft;
+
+      // 5) bubbles pop at the surface and free the slot
+      clean();
+      S.spawnBubble();
+      const b3 = s.bubbles[s.bubbles.length - 1];
+      b3.x = 200; b3.y = 30; b3.vy = 500;
+      S.step(0.05);
+      const surfaced = s.bubbles.length;
+
+      // 6) bubbleTimer spawns ambient bubbles while running
+      clean();
+      s.bubbleTimer = 0.01;
+      S.step(0.02);
+      const spawned = s.bubbles.length;
+
+      // leave the pond empty + idle-ish for the following toad checks
+      clean();
+      s.score = 170; s.combo = 2; s.comboTimer = 2.5;
+      return { rose, direct, clamped, viaWave, timeAfter, surfaced, spawned };
+    })()`);
+    checks.push(['ambient bubbles rise from the pond floor', bubbles.rose === true]);
+    checks.push(['direct tap pops a bubble for +5s, no score/combo',
+      bubbles.direct.left === 0 && Math.abs(bubbles.direct.timeLeft - 35) < 0.001
+      && bubbles.direct.score === 0 && bubbles.direct.combo === 0]);
+    checks.push(['bubble time bonus is clamped at 60s', bubbles.clamped === 60]);
+    checks.push(['shockwave crossing a bubble catches it (+5s)',
+      bubbles.viaWave.left === 0 && Math.abs(bubbles.viaWave.timeLeft - 35) < 0.001
+      && bubbles.viaWave.score === 0 && bubbles.viaWave.combo === 0]);
+    checks.push(['wave does not re-catch the same bubble', bubbles.timeAfter <= 30]);
+    checks.push(['bubbles pop at the surface', bubbles.surfaced === 0]);
+    checks.push(['bubbleTimer spawns ambient bubbles', bubbles.spawned === 1]);
+
     // --- toad: -20 score, -3s, combo reset, score floors at 0 ---
     await evalJs(PLACE_TOAD(200, 150));
     const toad = await evalJs(TAP_AND_STEP);
