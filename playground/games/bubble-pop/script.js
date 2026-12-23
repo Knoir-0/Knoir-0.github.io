@@ -753,7 +753,7 @@
     setShotsLeft: function (n) { state.shotsPerRow = state.shotsSinceRow + n; },
     disco: activateDisco,
     discoActive: discoActive,
-    resetDisco: function () { state.discoT = 0; discoIdx = 0; boardWrap.classList.remove('disco-mode'); },
+    resetDisco: function () { state.discoT = 0; discoIdx = 0; state.particles = []; boardWrap.classList.remove('disco-mode'); },
     cellX: cellX,
     cellY: cellY,
     rowLen: rowLen,

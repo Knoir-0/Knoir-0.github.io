@@ -334,6 +334,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       `window.__bubblePop.discoActive() === false &&
        !document.getElementById('board-wrap').classList.contains('disco-mode')`));
 
+    // ---------------------------------------------------------------- (h) confetti leak regression (BUG: leftover disco confetti)
+    // Confetti particles used to survive disco expiry, resetDisco(), and game restart,
+    // so stale rainbow bits kept floating over fresh boards / game-over overlays.
+    await evalJs(`(() => { window.__bubblePop.disco(); })()`); // ensure disco active
+    const leakBefore = await evalJs(`window.__bubblePop.state.particles.length`);
+    await evalJs(`window.__bubblePop.resetDisco(); true`);
+    check('8. resetDisco() clears confetti particles', await evalJs(
+      `window.__bubblePop.state.particles.length === 0`), `had ${leakBefore} particles`);
+
+    await evalJs(`(() => { window.__bubblePop.disco(); })()`); // re-activate
+    await evalJs(`window.__bubblePop.start()`); // restart mid-disco (game-over path goes through start too)
+    check('9. restart clears leftover confetti particles', await evalJs(
+      `window.__bubblePop.state.particles.length === 0`));
+    await evalJs(`window.__bubblePop.resetDisco(); true`);
+    check('10. cleanup: disco reset after leak checks', await evalJs(
+      `window.__bubblePop.discoActive() === false`));
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;
