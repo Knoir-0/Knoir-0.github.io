@@ -325,11 +325,20 @@
       trail.push({ x: ship.x, y: ship.y });
       if (trail.length > 40) trail.shift();
 
-      // dust collection
+      // dust collection (with HOOVER_R stardust vacuum — FR5)
       for (var j = 0; j < dust.length; j++) {
         var mo = dust[j];
         mo.tw += dt * 4;
         var mx = mo.x - ship.x, my = mo.y - ship.y;
+        var md = Math.sqrt(mx * mx + my * my);
+        if (md < HOOVER_R && md > SHIP_R + 7) {
+          // vacuum: pull the mote toward the ship, stronger when closer
+          var k = Math.min(4 * (1 - md / HOOVER_R) * dt, 1);
+          mo.x -= mx * k;
+          mo.y -= my * k;
+          mx = mo.x - ship.x;
+          my = mo.y - ship.y;
+        }
         if (mx * mx + my * my < (SHIP_R + 7) * (SHIP_R + 7)) {
           score++;
           scoreEl.textContent = String(score);
@@ -548,6 +557,11 @@
     pausedBy: function () { return pausedBy; },
     pressKey: function (key) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: key }));
-    }
+    },
+    // FR5 hooks: let the smoke test place the ship / dust deterministically
+    setShip: function (x, y) { ship.x = x; ship.y = y; ship.vx = 0; ship.vy = 0; },
+    setDust: function (arr) { dust = arr; },
+    getDust: function () { return dust; },
+    getShip: function () { return ship; }
   };
 })();

@@ -150,6 +150,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`window.__gravityWell.pressKey('r')`);
     check('restart while paused clears paused (GW-2 nit)', await evalJs(`window.__gravityWell.paused() === false && window.__gravityWell.state() === 'playing'`));
 
+    // 7. FR5 regression: stardust inside HOOVER_R (95px) gets vacuumed toward
+    //    the ship (dead-constant bug: HOOVER_R was declared but never used).
+    await evalJs(`(() => {
+      window.__gravityWell.setShip(450, 300);
+      window.__gravityWell.setDust([{ x: 510, y: 300, tw: 0 }]); // 60px away: inside HOOVER_R, outside pickup
+    })()`);
+    await sleep(400);
+    const d1 = await evalJs(`(() => {
+      const s = window.__gravityWell.getShip();
+      const m = window.__gravityWell.getDust()[0];
+      return Math.hypot(m.x - s.x, m.y - s.y);
+    })()`);
+    check('mote inside HOOVER_R drifts toward ship (FR5)', d1 < 50, `dist=${d1.toFixed(1)}`);
+    // Mote outside HOOVER_R must NOT be vacuumed (only ship drift allowed).
+    await evalJs(`(() => {
+      window.__gravityWell.setShip(450, 300);
+      window.__gravityWell.setDust([{ x: 620, y: 300, tw: 0 }]); // 170px away: outside HOOVER_R
+    })()`);
+    const farBefore = await evalJs(`(() => {
+      const s = window.__gravityWell.getShip();
+      const m = window.__gravityWell.getDust()[0];
+      return Math.hypot(m.x - s.x, m.y - s.y);
+    })()`);
+    await sleep(400);
+    const farAfter = await evalJs(`(() => {
+      const s = window.__gravityWell.getShip();
+      const m = window.__gravityWell.getDust()[0];
+      return Math.hypot(m.x - s.x, m.y - s.y);
+    })()`);
+    check('mote outside HOOVER_R is not vacuumed (FR5)', Math.abs(farAfter - farBefore) < 25, `before=${farBefore.toFixed(1)} after=${farAfter.toFixed(1)}`);
+    check('no runtime errors from vacuum logic', errors.length === 0, errors.join(' | '));
+
     let failed = 0;
     for (const r of results) {
       console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);
