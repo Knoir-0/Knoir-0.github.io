@@ -438,8 +438,9 @@
     e.preventDefault();
     if (!running) return;
     const idx = cellAt(e.clientX, e.clientY);
-    if (idx >= 0) bonk(idx);
-    else whiff();
+    // BUG-4 fix: bonk() returns false on empty/already-hit holes — those must
+    // count as whiffs (combo reset + accuracy stat), not free combo-preserving clicks.
+    if (idx < 0 || !bonk(idx)) whiff();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -451,7 +452,7 @@
       return;
     }
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= 9) { e.preventDefault(); bonk(n - 1); return; }
+    if (n >= 1 && n <= 9) { e.preventDefault(); if (!bonk(n - 1)) whiff(); return; }
     if (e.key && e.key.length === 1 && /[a-zA-Z]/.test(e.key)) partyLetter(e.key);
   });
 

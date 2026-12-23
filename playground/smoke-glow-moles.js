@@ -153,6 +153,40 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const r5 = await evalJs(`window.__glowMoles.state()`);
     check('keyboard "6" bonks hole 5', r5 && r5.hits >= 5);
 
+    // 5b. Regression (BUG-4): clicking/pressing an EMPTY hole must whiff
+    //     (combo reset + whiff stat), not silently preserve the combo.
+    await evalJs(`window.__glowMoles.reset()`);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(150); // inside the 400ms spawn warm-up -> no random moles
+    await evalJs(`(() => { window.__glowMoles.spawnNow(0, 'mole'); window.__glowMoles.bonk(0); })()`);
+    check('BUG-4 setup: combo is 1 after a hit', await evalJs(
+      `window.__glowMoles.state().combo === 1`));
+    const w1 = await evalJs(`(() => {
+      const c = document.getElementById('board');
+      const rect = c.getBoundingClientRect();
+      // hole 1 center is canvas (240, 78); clear it so it is definitely empty
+      window.__glowMoles.clearHole(1);
+      const before = window.__glowMoles.state().whiffs;
+      const x = rect.left + 240 * (rect.width / c.width);
+      const y = rect.top + (78 - 16) * (rect.height / c.height);
+      c.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
+      const s = window.__glowMoles.state();
+      return { whiffs: s.whiffs > before, combo: s.combo === 0 }; })()`);
+    check('BUG-4: pointerdown on empty hole counts as whiff', w1.whiffs === true);
+    check('BUG-4: pointerdown on empty hole resets combo', w1.combo === true);
+    const w2 = await evalJs(`(() => {
+      window.__glowMoles.spawnNow(2, 'mole'); window.__glowMoles.bonk(2);
+      const before = window.__glowMoles.state().whiffs;
+      // hole 3 is empty; pressing "4" must whiff, not silently pass
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+      const s = window.__glowMoles.state();
+      return { whiffs: s.whiffs > before, combo: s.combo === 0 }; })()`);
+    check('BUG-4: keyboard bonk on empty hole counts as whiff', w2.whiffs === true);
+    check('BUG-4: keyboard bonk on empty hole resets combo', w2.combo === true);
+    await evalJs(`window.__glowMoles.reset()`);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(200);
+
     // 6. Canvas pointer input
     const clicked = await evalJs(`(() => {
       const c = document.getElementById('board');
