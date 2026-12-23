@@ -842,6 +842,7 @@ body.gravity-mode .game-card-icon {
   body.gravity-mode .game-card-icon,
   body.title-rainbow .arcade-title,
   .duck-rider,
+  .rocket-rider,
   .party-toast,
   .grid-empty.xyzzy-voice,
   .tank-fish,
@@ -876,6 +877,28 @@ body.gravity-mode .game-card-icon {
   48%  { transform: translateX(70vw)  translateY(8px)   scaleX(-1) rotate(-4deg); }
   60%  { transform: translateX(90vw)  translateY(-12px) scaleX(-1) rotate(5deg); }
   100% { transform: translateX(112vw) translateY(0)     scaleX(-1) rotate(-4deg); }
+}
+
+/* 🚀 Secret #9: sudo — a rocket launches on command (search "sudo") */
+.rocket-rider {
+  position: fixed;
+  bottom: 4vh;
+  right: 12vw;
+  z-index: 71;
+  font-size: 3rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 0 16px rgba(255, 150, 80, 0.6));
+  animation: rocketLaunch var(--dur, 3s) cubic-bezier(0.5, 0, 0.9, 0.4) forwards;
+}
+
+@keyframes rocketLaunch {
+  0%   { transform: translate(0, 0) rotate(-45deg) scale(1); opacity: 1; }
+  8%   { transform: translate(-3px, 4px) rotate(-44deg) scale(1.02); }
+  16%  { transform: translate(3px, -2px) rotate(-46deg) scale(1.04); }
+  100% { transform: translate(24vw, -120vh) rotate(-45deg) scale(0.7); opacity: 0.9; }
 }
 
 /* 🌈 Title Tap easter egg — click the title 5x */

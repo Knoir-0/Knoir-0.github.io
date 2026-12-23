@@ -115,6 +115,41 @@
     search.addEventListener('search', maybeSummonDuck); // native clear button in some browsers
   }
 
+  // ===== Secret #9: sudo — launch the rocket 🚀 =====
+  // Type "sudo" into the search box (with great power comes great
+  // responsibility) and a rocket blasts off from the bottom of the page.
+  // Click it for a status report. The search box stays out of the way.
+  var rocketLaunches = 0;
+  function launchRocket() {
+    var rocket = document.createElement('div');
+    rocket.className = 'rocket-rider';
+    rocket.setAttribute('role', 'button');
+    rocket.setAttribute('aria-label', 'rocket');
+    rocket.textContent = '\uD83D\uDE80';
+    var dur = 2600 + Math.random() * 900;
+    rocket.style.setProperty('--dur', dur.toFixed(2) + 'ms');
+    rocket.addEventListener('animationend', function () { rocket.remove(); });
+    rocket.addEventListener('click', function () {
+      lightsOutToast('\uD83D\uDE80 Boosters: nominal.');
+      rocket.remove();
+    });
+    document.body.appendChild(rocket);
+    rocketLaunches++;
+  }
+  function maybeLaunchRocket() {
+    if (search && search.value.trim().toLowerCase() === 'sudo') {
+      launchRocket();
+      search.value = ''; // liftoff clears the pad
+      applyFilter();
+    }
+  }
+  if (search) {
+    search.addEventListener('input', maybeLaunchRocket);
+    // Test hook (harmless in normal use).
+    window.__launcher.rocket = function () { return !!document.querySelector('.rocket-rider'); };
+    window.__launcher.launchRocket = launchRocket;
+  }
+
   // ===== Secret #5: xyzzy =====
   // The legendary cave word from Colossal Cave Adventure. Type it into the
   // search box (it matches nothing) and the "no games match" line answers

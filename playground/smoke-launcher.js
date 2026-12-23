@@ -232,6 +232,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const d = document.querySelector('.duck-rider'); if (d) d.remove(); })()`);
     check('no errors from duck egg', errors.length === 0, errors.join(' | '));
 
+    // 8d2. 🚀 sudo easter egg — type "sudo" and a rocket launches
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'sudo'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "sudo" launches the rocket', await evalJs(
+      `!!document.querySelector('.rocket-rider')`));
+    check('sudo clears the search box', await evalJs(
+      `document.getElementById('game-search').value === ''`));
+    check('rocket hook reports launch', await evalJs(
+      `window.__launcher.rocket() === true`));
+    await evalJs(`document.querySelector('.rocket-rider').click()`);
+    check('clicking the rocket reports boosters nominal', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('Boosters'))`));
+    check('rocket removed after click', await evalJs(
+      `!document.querySelector('.rocket-rider')`));
+    check('no errors from sudo egg', errors.length === 0, errors.join(' | '));
+
     // 8e. 🕳️ xyzzy easter egg — the legendary cave word
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = 'xyzzy'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
