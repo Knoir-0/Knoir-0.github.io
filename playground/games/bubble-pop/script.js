@@ -65,7 +65,8 @@
     current: 0,     // color index loaded in the launcher
     seed: 1234567,
     particles: [],
-    shakeT: 0
+    shakeT: 0,
+    discoT: 0 // > 0 while disco mode (secret) is active
   };
 
   // ---------------------------------------------------------------- rng
@@ -147,6 +148,44 @@
     return n;
   }
 
+  // ---------------------------------------------------------------- disco mode (secret)
+  var DISCO_WORD = ['d', 'i', 's', 'c', 'o'];
+  var DISCO_TIME = 6; // seconds
+  var discoIdx = 0;
+
+  function discoActive() { return state.discoT > 0; }
+
+  function activateDisco() {
+    if (state.discoT > 0) return; // already dancing — no re-trigger
+    state.discoT = DISCO_TIME;
+    boardWrap.classList.add('disco-mode');
+    var cx = LAUNCH_X, cy = LAUNCH_Y - 40;
+    for (var i = 0; i < 36; i++) {
+      var a = (Math.PI * 2 * i) / 36;
+      state.particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(a) * (90 + Math.random() * 130),
+        vy: Math.sin(a) * (90 + Math.random() * 130) - 60,
+        life: 1.1,
+        color: 'hsl(' + Math.round((i / 36) * 360) + ', 90%, 65%)'
+      });
+    }
+    beep(523, 0.09, 'triangle', 0.06);
+    beep(659, 0.11, 'triangle', 0.05);
+    beep(784, 0.14, 'triangle', 0.04);
+  }
+
+  function discoLetter(key) {
+    var k = (key || '').toLowerCase();
+    if (k.length !== 1) return;
+    if (k === DISCO_WORD[discoIdx]) {
+      discoIdx++;
+      if (discoIdx === DISCO_WORD.length) { discoIdx = 0; activateDisco(); }
+    } else {
+      discoIdx = (k === DISCO_WORD[0]) ? 1 : 0;
+    }
+  }
+
   function colorsOnBoard() {
     var seen = {};
     for (var r = 0; r < state.grid.length; r++) {
@@ -170,8 +209,11 @@
     state.parity = 0;
     state.colors = colorCount;
     for (var r = 0; r < rows; r++) {
+      // Size each row by rowLen(r) so odd-parity rows are COLS-1 wide —
+      // a fixed COLS-wide row would leave phantom cells that are never drawn
+      // but inflate countBubbles() and can trigger dangerReached()/dropFloaters().
       var row = [];
-      for (var c = 0; c < COLS; c++) {
+      for (var c = 0; c < rowLen(r); c++) {
         row.push(rng() < 0.86 ? { color: Math.floor(rng() * colorCount) } : null);
       }
       state.grid.push(row);
@@ -332,11 +374,16 @@
     }
     // Board fully empty above? extend a row so there is somewhere to land.
     if (!best) {
-      var row = [];
-      for (var i = 0; i < COLS; i++) row.push(null);
+      // Flip parity FIRST, then size the row by rowLen(0) so the new top row
+      // matches the grid geometry (no phantom trailing cell).
       state.parity = (state.parity + 1) % 2;
+      var row = [];
+      for (var i = 0; i < rowLen(0); i++) row.push(null);
       state.grid.unshift(row);
-      best = [0, Math.round((s.x - 2 * R) / (2 * R))];
+      // cellX(0, c) = R + c*2R + (parity offset ? R : 0); invert it to snap
+      // to the nearest column instead of a fixed (s.x - 2R)/(2R) approximation.
+      var off = rowParity(0) === 1 ? R : 0;
+      best = [0, Math.round((s.x - R - off) / (2 * R))];
       if (best[1] < 0) best[1] = 0;
       if (best[1] >= rowLen(0)) best[1] = rowLen(0) - 1;
     }
@@ -420,6 +467,9 @@
     state.seed = 1234567 + (state.levelAtDeath || 0) * 0; // deterministic per session
     state.grid = [];
     state.parity = 0;
+    state.discoT = 0;
+    discoIdx = 0;
+    boardWrap.classList.remove('disco-mode');
     buildBoard(5, 4);
     showCombo();
   }
@@ -433,6 +483,8 @@
 
   function gameOver(reason) {
     state.phase = 'over';
+    state.discoT = 0; // the party's over
+    boardWrap.classList.remove('disco-mode');
     state.overReason = reason;
     state.levelAtDeath = state.level;
     if (state.score > state.best) {
@@ -464,6 +516,10 @@
   // ---------------------------------------------------------------- update
   function stepOnce(dt) {
     if (state.phase !== 'playing') return;
+    if (state.discoT > 0) {
+      state.discoT -= dt;
+      if (state.discoT <= 0) { state.discoT = 0; boardWrap.classList.remove('disco-mode'); }
+    }
 
     if (state.shot) {
       var s = state.shot;
@@ -520,6 +576,14 @@
 
   function render() {
     ctx.clearRect(0, 0, W, H);
+
+    // disco mode: hue-cycle the whole board while it lasts
+    if (state.discoT > 0) {
+      boardWrap.classList.add('disco-mode');
+      ctx.filter = 'hue-rotate(' + Math.round((performance.now() * 0.15) % 360) + 'deg)';
+    } else if (ctx.filter) {
+      ctx.filter = 'none';
+    }
 
     // danger line
     ctx.strokeStyle = 'rgba(255, 107, 107, 0.55)';
@@ -618,6 +682,8 @@
       e.preventDefault();
       if (state.phase === 'playing') fire();
       else start();
+    } else if (state.phase === 'playing') {
+      discoLetter(e.key);
     }
   });
   document.addEventListener('keyup', function (e) { keys[e.key] = false; });
@@ -685,6 +751,9 @@
       }
     },
     setShotsLeft: function (n) { state.shotsPerRow = state.shotsSinceRow + n; },
+    disco: activateDisco,
+    discoActive: discoActive,
+    resetDisco: function () { state.discoT = 0; discoIdx = 0; boardWrap.classList.remove('disco-mode'); },
     cellX: cellX,
     cellY: cellY,
     rowLen: rowLen,

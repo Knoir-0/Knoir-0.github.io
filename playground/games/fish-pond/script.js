@@ -97,6 +97,9 @@
     droplets: [],      // splash particles {x,y,vx,vy,life,color}
     ripples: [],       // ambient lily ripples {x,y,r,max,life}
     floats: [],        // rising score popups {x,y,text,color,life}
+    shark: null,       // easter egg: {x,y,vx,size,wiggle,wakeTimer} or null
+    tapCount: 0,       // rapid-tap counter for the shark secret
+    lastTap: -9,
     fishTimer: 0,
     toadTimer: 4,
     bubbleTimer: 2,
@@ -234,12 +237,127 @@
     if (state.timeLeft <= 0) endGame();
   }
 
+  // ---------- easter egg: SHARK MODE (type S-H-A-R-K) ----------
+  // A big shark cruises across the pond, scattering nearby fish. Purely
+  // cosmetic: no score/time effect.
+  const SHARK_WORD = 'SHARK';
+  let sharkSeq = 0;
+
+  function spawnShark() {
+    const fromLeft = Math.random() < 0.5;
+    state.shark = {
+      x: fromLeft ? -70 : W + 70,
+      y: 110 + Math.random() * (H - 190),
+      vx: (fromLeft ? 1 : -1) * 85,
+      size: 34,
+      wiggle: Math.random() * Math.PI * 2,
+      wakeTimer: 0,
+    };
+    state.shake = Math.min(state.shake + 4, 8);
+    floatText(W / 2, 60, '\u{1F988} SHARK!', '#9fd8ff');
+  }
+
+  function handleSharkLetter(code) {
+    if (code.length !== 1 || !/^[A-Z]$/.test(code)) return;
+    if (code === SHARK_WORD[sharkSeq]) {
+      sharkSeq += 1;
+      if (sharkSeq === SHARK_WORD.length) {
+        sharkSeq = 0;
+        if (!state.shark) spawnShark();
+      }
+    } else {
+      sharkSeq = code === SHARK_WORD[0] ? 1 : 0;
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key && e.key.length === 1 && /[a-zA-Z]/.test(e.key)) handleSharkLetter(e.key.toUpperCase());
+  });
+
+  function drawShark(s) {
+    const dir = s.vx >= 0 ? 1 : -1;
+    const sc = 1 + Math.sin(state.time * 2 + s.wiggle) * 0.03;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.scale(dir * sc, sc);
+    // soft shadow on the pond floor
+    ctx.save();
+    ctx.translate(0, 16);
+    ctx.fillStyle = 'rgba(3, 10, 20, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s.size * 1.1, s.size * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // body
+    const bg = ctx.createLinearGradient(0, -s.size * 0.5, 0, s.size * 0.5);
+    bg.addColorStop(0, '#6b7d8f');
+    bg.addColorStop(1, '#39434e');
+    ctx.fillStyle = bg;
+    ctx.shadowColor = '#9fd8ff';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s.size, s.size * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // dorsal fin
+    ctx.beginPath();
+    ctx.moveTo(-s.size * 0.15, -s.size * 0.3);
+    ctx.lineTo(s.size * 0.05, -s.size * 0.75);
+    ctx.lineTo(s.size * 0.25, -s.size * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    // pectoral fin
+    ctx.beginPath();
+    ctx.moveTo(s.size * 0.15, s.size * 0.15);
+    ctx.lineTo(-s.size * 0.05, s.size * 0.55);
+    ctx.lineTo(s.size * 0.35, s.size * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    // tail (wiggles)
+    const tw = Math.sin(s.wiggle) * s.size * 0.12;
+    ctx.beginPath();
+    ctx.moveTo(-s.size * 0.85, 0);
+    ctx.lineTo(-s.size * 1.35, -s.size * 0.55 + tw);
+    ctx.lineTo(-s.size * 1.1, tw * 0.4);
+    ctx.lineTo(-s.size * 1.3, s.size * 0.4 + tw);
+    ctx.closePath();
+    ctx.fill();
+    // belly highlight
+    ctx.fillStyle = 'rgba(232, 247, 255, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(s.size * 0.1, s.size * 0.14, s.size * 0.6, s.size * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // gill slits
+    ctx.strokeStyle = 'rgba(11, 14, 26, 0.5)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(s.size * (0.42 - i * 0.1), -s.size * 0.12);
+      ctx.lineTo(s.size * (0.38 - i * 0.1), s.size * 0.1);
+      ctx.stroke();
+    }
+    // eye
+    ctx.fillStyle = '#0b0e1a';
+    ctx.beginPath();
+    ctx.arc(s.size * 0.68, -s.size * 0.1, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function tap(x, y) {
     if (!state.running) return;
     state.waves.push({ x, y, r: 6, caught: [] });
     // a direct tap on a bubble pops it immediately
     for (const b of state.bubbles) {
       if (!b.popped && Math.hypot(b.x - x, b.y - y) <= b.r + 6) popBubble(b);
+    }
+    // secret: 7 quick taps within 1.5s summons a shark cruise
+    if (state.time - state.lastTap < 1.5) state.tapCount += 1;
+    else state.tapCount = 1;
+    state.lastTap = state.time;
+    if (state.tapCount >= 7) {
+      state.tapCount = 0;
+      spawnShark();
     }
   }
 
@@ -371,6 +489,36 @@
     state.fish = state.fish.filter(f => !f.caught);
     state.toads = state.toads.filter(t => !t.caught);
     state.waves = state.waves.filter(wv => wv.r < WAVE_MAX);
+
+    // shark cruise (easter egg) — drifts across, wakes bubbles, scatters fish
+    const sh = state.shark;
+    if (sh) {
+      sh.x += sh.vx * dt;
+      sh.wiggle += dt * 4;
+      sh.wakeTimer -= dt;
+      if (sh.wakeTimer <= 0) {
+        state.droplets.push({
+          x: sh.x - Math.sign(sh.vx) * sh.size,
+          y: sh.y + (Math.random() - 0.5) * 12,
+          vx: -sh.vx * 0.15 + (Math.random() - 0.5) * 20,
+          vy: -15 - Math.random() * 25,
+          life: 0.5 + Math.random() * 0.3,
+          color: 'rgba(159, 216, 255, 0.7)',
+        });
+        sh.wakeTimer = 0.07;
+      }
+      for (const f of state.fish) {
+        const dx = f.x - sh.x, dy = f.y - sh.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.001 && d < 95) {
+          f.vx += (dx / d) * 160 * dt;
+          f.vy += (dy / d) * 160 * dt;
+          const sp = Math.hypot(f.vx, f.vy);
+          if (sp > 95) { f.vx *= 95 / sp; f.vy *= 95 / sp; }
+        }
+      }
+      if (sh.x < -95 || sh.x > W + 95) state.shark = null;
+    }
 
     // droplets
     for (const d of state.droplets) {
@@ -582,6 +730,82 @@
     }
   }
 
+  function spawnShark() {
+    if (state.shark) return;
+    const fromLeft = Math.random() < 0.5;
+    state.shark = {
+      x: fromLeft ? -80 : W + 80,
+      y: 90 + Math.random() * (H - 180),
+      vx: (fromLeft ? 1 : -1) * (55 + Math.random() * 20),
+      size: 42,
+      wiggle: 0,
+      wakeTimer: 0,
+    };
+    state.ripples.push({ x: state.shark.x < 0 ? 8 : W - 8, y: state.shark.y, r: 2, max: 40, life: 1 });
+    floatText(W / 2, 70, '🦈?!', '#9fd8ff');
+  }
+
+  function drawShark(sh) {
+    const dir = sh.vx >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.translate(sh.x, sh.y);
+    // shadow on the pond floor
+    ctx.fillStyle = 'rgba(3, 10, 20, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(0, 14, sh.size * 0.9, sh.size * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.scale(dir, 1);
+    const s = sh.size;
+    // body
+    const bg = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.4);
+    bg.addColorStop(0, '#5b7d99');
+    bg.addColorStop(1, '#37536b');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s, s * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // belly
+    ctx.fillStyle = 'rgba(220, 235, 245, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(s * 0.08, s * 0.12, s * 0.7, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // dorsal fin
+    ctx.fillStyle = '#48688a';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.15, -s * 0.28);
+    ctx.quadraticCurveTo(0, -s * 0.75, s * 0.22, -s * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    // pectoral fin
+    ctx.beginPath();
+    ctx.moveTo(s * 0.15, s * 0.1);
+    ctx.lineTo(-s * 0.05, s * 0.45);
+    ctx.lineTo(s * 0.32, s * 0.22);
+    ctx.closePath();
+    ctx.fill();
+    // tail (wiggles)
+    const tw = Math.sin(sh.wiggle) * s * 0.14;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.85, 0);
+    ctx.lineTo(-s * 1.35, -s * 0.5 + tw);
+    ctx.lineTo(-s * 1.1, tw * 0.5);
+    ctx.lineTo(-s * 1.3, s * 0.35 + tw);
+    ctx.closePath();
+    ctx.fill();
+    // eye + gill slit
+    ctx.fillStyle = '#0b0e1a';
+    ctx.beginPath();
+    ctx.arc(s * 0.62, -s * 0.08, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(11, 14, 26, 0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(s * 0.42, -s * 0.12);
+    ctx.quadraticCurveTo(s * 0.38, 0, s * 0.42, s * 0.1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawToad(t) {
     ctx.save();
     ctx.translate(t.x, t.y);
@@ -686,6 +910,7 @@
     for (const t of state.toads) drawToad(t);
     for (const b of state.bubbles) drawBubble(b);
     for (const f of state.fish) drawFish(f);
+    if (state.shark) drawShark(state.shark);
     drawWaves();
     drawDroplets();
     // drifting light motes
@@ -731,6 +956,9 @@
     state.toadTimer = 4;
     state.bubbleTimer = 2;
     state.shake = 0;
+    state.shark = null;
+    state.tapCount = 0;
+    state.lastTap = -9;
     overlay.classList.add('hidden');
     updateHud();
   }
@@ -798,6 +1026,7 @@
     spawnFish,
     spawnToad,
     spawnBubble,
+    summonShark: spawnShark,
     popBubble,
     step: (dt) => update(dt),
     setTimeLeft: (v) => { state.timeLeft = v; },

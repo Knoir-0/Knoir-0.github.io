@@ -160,6 +160,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('new row is full + landed shot present', await evalJs(
       `window.__bubblePop.countBubbles() === 11`)); // 10-cell top row + 1 landed shot
 
+    // ---------------------------------------------------------------- (a2) fresh board rows respect parity (MAJOR-1 regression)
+    // buildBoard() used to make every row COLS-wide even for odd-parity rows,
+    // leaving phantom cells that inflated countBubbles() and could trigger
+    // dangerReached()/free fall score. Every row must match rowLen(r).
+    await evalJs(`window.__bubblePop.start()`);
+    check('fresh board: every row length matches rowLen (no phantom cells)', await evalJs(
+      `window.__bubblePop.state.grid.every((row, r) => row.length === window.__bubblePop.rowLen(r))`));
+    check('fresh board: parity 0 alternates row widths 11/10', await evalJs(
+      `(() => { const B = window.__bubblePop; return B.state.parity === 0 &&
+        B.state.grid[0].length === 11 && B.state.grid[1].length === 10; })()`));
+    check('fresh board: level 1 board has 5 rows', await evalJs(
+      `window.__bubblePop.state.grid.length === 5`));
+    // After level-up refills too (buildBoard is re-entered).
+    await evalJs(`(() => { const B = window.__bubblePop; B.start(); B.clearGrid();
+      B.place(0, 4, 0); B.place(0, 5, 0);
+      B.setShot(B.cellX(0, 3), B.cellY(0) + 60, 0, -100, 0); })()`);
+    await stepUntil(`!window.__bubblePop.state.shot`);
+    check('level-up clears board and refills', await evalJs(
+      `window.__bubblePop.state.level === 2 && window.__bubblePop.countBubbles() > 0`));
+    check('level-up refill rows also respect parity', await evalJs(
+      `window.__bubblePop.state.grid.every((row, r) => row.length === window.__bubblePop.rowLen(r))`));
+
     // ---------------------------------------------------------------- (b) match-3 pops
     await evalJs(`window.__bubblePop.start()`);
     await evalJs(`(() => { const B = window.__bubblePop; B.clearGrid();
@@ -251,6 +273,66 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
        window.__bubblePop.state.level === 1 &&
        window.__bubblePop.state.combo === 0`));
     check('best persists across restart', await evalJs(`window.__bubblePop.state.best === 500`));
+
+    // ---------------------------------------------------------------- disco mode (easter egg)
+    // Type a partial/wrong sequence first: must NOT activate.
+    await evalJs(`(() => {
+      const fire = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+      ['d', 'i', 'x', 'd'].forEach(fire);
+      return true;
+    })()`);
+    check('1. Wrong letters do not activate disco', await evalJs(
+      `window.__bubblePop.discoActive() === false &&
+       !document.getElementById('board-wrap').classList.contains('disco-mode')`));
+
+    await evalJs(`(() => {
+      const fire = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+      ['d', 'i', 's', 'c', 'o'].forEach(fire);
+      return true;
+    })()`);
+    const d1 = await evalJs(`({
+      active: window.__bubblePop.discoActive(),
+      cls: document.getElementById('board-wrap').classList.contains('disco-mode'),
+      parts: window.__bubblePop.state.particles.length,
+      discoT: window.__bubblePop.state.discoT
+    })`);
+    check('2. D-I-S-C-O activates disco mode + board class + confetti',
+      d1.active === true && d1.cls === true && d1.parts > 0, JSON.stringify(d1));
+
+    // Re-completing the word while active is a no-op (timer not extended).
+    await sleep(500);
+    await evalJs(`(() => {
+      const fire = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+      ['d', 'i', 's', 'c', 'o'].forEach(fire);
+      return true;
+    })()`);
+    const d2 = await evalJs(`window.__bubblePop.state.discoT`);
+    check('3. Re-completing word while active does not extend timer',
+      d2 < d1.discoT && d2 > 0, `t ${d1.discoT} -> ${d2}`);
+
+    // Gameplay unaffected by disco.
+    check('4. Disco does not change bubble count', await evalJs(`(() => {
+      window.__bubblePop.clearGrid();
+      window.__bubblePop.place(0, 0, 0);
+      window.__bubblePop.place(0, 1, 0);
+      return window.__bubblePop.countBubbles() === 2;
+    })()`));
+
+    // Expiry: timer drains to 0 and class removed.
+    await sleep(6500);
+    const d3 = await evalJs(`({
+      active: window.__bubblePop.discoActive(),
+      cls: document.getElementById('board-wrap').classList.contains('disco-mode')
+    })`);
+    check('5. Disco expires after ~6s', d3.active === false && d3.cls === false, JSON.stringify(d3));
+
+    // reset clears it.
+    await evalJs(`window.__bubblePop.disco(); true`);
+    check('6. Disco re-activates after expiry', await evalJs(`window.__bubblePop.discoActive() === true`));
+    await evalJs(`window.__bubblePop.resetDisco(); true`);
+    check('7. resetDisco clears disco', await evalJs(
+      `window.__bubblePop.discoActive() === false &&
+       !document.getElementById('board-wrap').classList.contains('disco-mode')`));
 
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 

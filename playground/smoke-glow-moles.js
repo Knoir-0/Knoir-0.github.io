@@ -96,6 +96,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('overlay hides on start', await evalJs(`document.getElementById('overlay').classList.contains('hidden')`));
     check('game is running', await evalJs(`window.__glowMoles.state().running === true`));
 
+    // 2b. Regression: spawn-delay warm-up — no mole during the first ~400ms
+    await evalJs(`window.__glowMoles.reset()`);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(150);
+    check('no mole spawns during 400ms warm-up (spawnAt epoch fix)', await evalJs(
+      `window.__glowMoles.active() === 0`), '');
+    await sleep(600);
+    check('mole spawns after warm-up', await evalJs(`window.__glowMoles.active() >= 1`));
+    await evalJs(`window.__glowMoles.reset()`);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(200);
+
     // 3. Spawning works
     await sleep(1500);
     check('moles spawn over time', await evalJs(`(() => {
@@ -130,9 +142,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('bomb resets combo to 0', r4 && r4.combo === 0);
     check('bomb costs points and time', r4 && r4.score === 11 && r4.timeLeft <= 43);
 
-    // bonking empty hole does nothing
+    // bonking empty hole does nothing (clear holes first so random spawns can't interfere)
+    await evalJs(`window.__glowMoles.clearHole(7); window.__glowMoles.spawnNow(8, 'mole')`);
     check('bonk on empty hole is a no-op', await evalJs(
-      `window.__glowMoles.spawnNow(8, 'mole'), window.__glowMoles.bonk(7) === false`));
+      `window.__glowMoles.bonk(7) === false`));
 
     // 5. Keyboard bonk (key "9" -> hole 8)
     await evalJs(`(() => { window.__glowMoles.spawnNow(5, 'mole'); })()`);
@@ -152,6 +165,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       c.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
       return window.__glowMoles.state().hits > before; })()`);
     check('pointer click bonks the mole under cursor', clicked === true);
+
+    // 6b. Regression (MINOR-4): retracted moles are removed, not phantom-hit.
+    //     Runs right after a fresh start so the 400ms spawn warm-up keeps it deterministic.
+    await evalJs(`window.__glowMoles.reset()`);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await evalJs(`(() => { const s0 = window.__glowMoles.state().score;
+      window.__glowMoles.spawnNow(0, 'mole', 50); // retract after 50ms
+      return s0; })()`);
+    await sleep(300); // within the 400ms warm-up -> no random spawns interfere
+    check('retracted mole is removed (no phantom window)', await evalJs(
+      `window.__glowMoles.active() === 0`));
+    const phantom = await evalJs(`(() => {
+      const before = window.__glowMoles.state().score;
+      const bonked = window.__glowMoles.bonk(0);
+      return bonked === false && window.__glowMoles.state().score === before; })()`);
+    check('bonk on fully retracted hole is a no-op', phantom === true);
+    await evalJs(`window.__glowMoles.reset()`);
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(100);
 
     // 7. End of round (fast-forward the clock via the test hook)
     const scoreBeforeEnd = await evalJs(`window.__glowMoles.state().score`);

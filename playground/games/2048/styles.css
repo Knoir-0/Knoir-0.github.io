@@ -398,6 +398,33 @@ body.rainbow-mode .board {
 }
 
 /* --------------------------------------------------------------------------
+   🐔 Chicken Mode easter egg (type C-H-I-C-K-E-N mid-game)
+   -------------------------------------------------------------------------- */
+body.chicken-mode .board {
+  box-shadow: 0 0 32px rgba(255, 216, 107, 0.45), 0 0 64px rgba(255, 140, 66, 0.3);
+}
+
+.chicken-hop {
+  position: fixed;
+  bottom: 2.2rem;
+  z-index: 20;
+  pointer-events: none;
+  animation: chickenHop 2.4s ease-in-out forwards;
+}
+
+@keyframes chickenHop {
+  0%   { transform: translateY(0); opacity: 1; }
+  25%  { transform: translateY(-46px); }
+  50%  { transform: translateY(0); }
+  70%  { transform: translateY(-26px); }
+  100% { transform: translateY(0); opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chicken-hop { animation: none; opacity: 0; }
+}
+
+/* --------------------------------------------------------------------------
    Overlay
    -------------------------------------------------------------------------- */
 .overlay {

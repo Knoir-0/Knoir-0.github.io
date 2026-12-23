@@ -145,6 +145,18 @@ body {
   animation: bubble-shake 0.28s ease;
 }
 
+/* Disco mode (secret easter egg) — type D-I-S-C-O mid-game */
+.board-wrap.disco-mode {
+  animation: disco-glow 1s linear infinite;
+}
+
+@keyframes disco-glow {
+  0% { box-shadow: 0 0 22px rgba(255, 0, 200, 0.45); }
+  33% { box-shadow: 0 0 26px rgba(255, 220, 0, 0.45); }
+  66% { box-shadow: 0 0 26px rgba(0, 220, 255, 0.45); }
+  100% { box-shadow: 0 0 22px rgba(255, 0, 200, 0.45); }
+}
+
 @keyframes bubble-shake {
   0%, 100% { transform: translate(0, 0); }
   25% { transform: translate(-4px, 2px); }
@@ -165,6 +177,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .board-wrap.shake {
     animation: none;
+  }
+
+  .board-wrap.disco-mode {
+    animation: none;
+    box-shadow: 0 0 24px rgba(255, 0, 200, 0.35);
   }
 
   .combo-badge {

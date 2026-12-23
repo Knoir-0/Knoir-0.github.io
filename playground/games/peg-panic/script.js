@@ -54,6 +54,9 @@
   const boardWrap = document.getElementById('board-wrap');
 
   let overlayAction = 'start';
+  // Round-generation token: incremented on every reset() so stale timeouts
+  // from a previous round can never act on a fresh one (see awardHit).
+  let roundId = 0;
 
   // ---------- persistence ----------
   function loadBest() {
@@ -122,6 +125,7 @@
 
   // ---------- game flow ----------
   function reset() {
+    roundId++;
     state.score = 0;
     state.ballsLeft = START_BALLS;
     state.pegs = buildPegs();
@@ -224,9 +228,13 @@
     syncHud();
 
     if (targetsLeft() === 0 && state.phase === 'flying') {
-      // clearing mid-flight: let the ball finish visually, end shortly
+      // clearing mid-flight: let the ball finish visually, end shortly.
+      // Capture the round id so a stale timer from an old round (ball already
+      // dropped, player restarted and fired again within the window) can't
+      // end the fresh round.
+      const round = roundId;
       setTimeout(() => {
-        if (state.phase === 'flying') endRound('cleared');
+        if (round === roundId && state.phase === 'flying') endRound('cleared');
       }, 700);
     }
   }
@@ -245,6 +253,11 @@
       });
     }
   }
+
+  // Clear the class when the animation finishes so every bonus hit re-triggers it.
+  boardWrap.addEventListener('animationend', () => {
+    boardWrap.classList.remove('shake');
+  });
 
   function shake() {
     boardWrap.classList.remove('shake');
@@ -310,6 +323,8 @@
       } else {
         loseBall();
       }
+      // PEG-2 fix: bail before the safety check when the ball is already gone.
+      if (!state.ball) return;
     }
 
     // safety: stuck / too old
@@ -387,8 +402,14 @@
   window.addEventListener('keydown', (e) => {
     // Canvas y-axis points down: a smaller angle aims rightward, so
     // ArrowLeft must increase the angle and ArrowRight decrease it.
-    if (e.key === 'ArrowLeft') state.aimAngle = Math.min(Math.PI * 0.88, state.aimAngle + 0.06);
-    if (e.key === 'ArrowRight') state.aimAngle = Math.max(Math.PI * 0.12, state.aimAngle - 0.06);
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      state.aimAngle = Math.min(Math.PI * 0.88, state.aimAngle + 0.06);
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      state.aimAngle = Math.max(Math.PI * 0.12, state.aimAngle - 0.06);
+    }
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (state.phase === 'aiming') fire();

@@ -46,7 +46,7 @@
     score = 0; timeLeft = ROUND; combo = 0; maxCombo = 0; hits = 0; whiffs = 0;
     particles = [];
     elapsed = 0;
-    spawnAt = 400;
+    spawnAt = performance.now() + 400; // 400ms warm-up before first mole (spawnAt is compared against rAF timestamps)
     resetHoles();
     updateHud();
   }
@@ -127,7 +127,7 @@
     return true;
   }
 
-  function whiff(x, y) {
+  function whiff() {
     if (!running) return;
     whiffs++;
     combo = 0; // missing resets the combo — precision matters
@@ -151,7 +151,9 @@
       if (!m) continue;
       const age = now - m.t0;
       if (m.hitT && now - m.hitT > FALL_MS) h.mole = null;
-      else if (age > m.dur + FALL_MS && !m.hitT) h.mole = null;
+      // Remove once the mole is fully retracted (rise reaches 0 at age >= m.dur,
+      // see moleRise) — otherwise clicks can bonk an invisible mole for points.
+      else if (age >= m.dur && !m.hitT) h.mole = null;
       if (h.flash > 0) h.flash = Math.max(0, h.flash - dt * 3);
     }
 
@@ -346,7 +348,7 @@
     if (!running) return;
     const idx = cellAt(e.clientX, e.clientY);
     if (idx >= 0) bonk(idx);
-    else whiff(e.clientX, e.clientY);
+    else whiff();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -370,14 +372,16 @@
   // test hook
   window.__glowMoles = {
     state: () => ({ running, score, timeLeft: Math.ceil(timeLeft), best, combo, maxCombo, hits, whiffs }),
+    active: () => holes.reduce((n, h) => n + (h.mole ? 1 : 0), 0),
     start: startGame,
     reset: () => { running = false; resetGame(); draw(performance.now()); },
-    spawnNow: (idx, type) => {
+    spawnNow: (idx, type, dur) => {
       if (idx == null || idx < 0 || idx >= holes.length) return false;
-      holes[idx].mole = { type: type || 'mole', t0: performance.now(), dur: 4000, hitT: 0 };
+      holes[idx].mole = { type: type || 'mole', t0: performance.now(), dur: dur || 4000, hitT: 0 };
       return true;
     },
     bonk: (idx) => bonk(idx),
+    clearHole: (idx) => { if (idx >= 0 && idx < holes.length) holes[idx].mole = null; },
     setTimeLeft: (t) => { timeLeft = t; },
   };
 })();

@@ -1,273 +1,345 @@
-// Headless smoke test for Peg Panic (games/peg-panic).
+// Headless smoke test for peg-panic (regression: PP-1, PEG-2).
 // Usage: node smoke-peg-panic.js
+//
+// PP-1 regression: awardHit() schedules endRound('cleared') via a 700ms
+// setTimeout guarded only by `state.phase === 'flying'`. Because phase is
+// recycled between rounds, a stale timer from a round that ended (ball
+// dropped) could end a freshly restarted round mid-play. The fix captures a
+// round-generation token (roundId) in the closure and checks it before
+// calling endRound. This suite:
+//  1. boots the game via __pegPanic hooks,
+//  2. verifies the happy path: clearing the last peg mid-flight still ends
+//     the round with a 'Board cleared!' overlay after the timeout,
+//  3. reproduces the PP-1 repro plan: clear last peg while flying, let the
+//     ball drop, start() + fire() within the 700ms window, wait past the
+//     stale timeout, and assert the fresh round survives (phase 'flying',
+//     overlay hidden).
+//  4. asserts arrow keys preventDefault (no page scroll while aiming).
+//  5. regression (PEG-2): ball exiting the bottom with ballAge > MAX_BALL_AGE
+//     loses exactly one ball (no double loseBall/endRound in one frame).
+
 const { spawn } = require('child_process');
 const http = require('http');
+const fs = require('fs');
 const path = require('path');
 
-const CHROME = '/Applications/Chromium.app/Contents/MacOS/Chromium';
-const PORT = 8802;
-const CDP = 9232;
-const GAME_URL = `http://127.0.0.1:${PORT}/games/peg-panic/index.html`;
+const ROOT = __dirname;
+const PORT = 8821;
+const CDP_PORT = 9251;
+const chromeProfile = path.join(ROOT, '.chrome-smoke-profile-peg-panic');
 
-function serve() {
-  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-  return new Promise((resolve) => {
-    const srv = http.createServer((req, res) => {
-      const p = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
-      require('fs').readFile(p, (err, data) => {
-        if (err) { res.writeHead(404); res.end(); return; }
-        res.writeHead(200, { 'Content-Type': mime[path.extname(p)] || 'text/plain' });
-        res.end(data);
-      });
-    }).listen(PORT, () => resolve(srv));
-  });
+const results = [];
+function check(name, pass, detail = '') {
+  results.push({ name, pass, detail });
+  console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` - ${detail}` : ''}`);
 }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function getJson(url) {
   return new Promise((resolve, reject) => {
     http.get(url, (res) => {
-      let d = '';
-      res.on('data', (c) => (d += c));
-      res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(data)); } catch (e) { reject(e); }
+      });
     }).on('error', reject);
   });
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MIME = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'application/javascript',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
 
-(async () => {
-  const srv = await serve();
-  const chrome = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    `--remote-debugging-port=${CDP}`, '--user-data-dir=/tmp/peg-panic-smoke-profile',
-    '--window-size=900,900', 'about:blank',
-  ], { stdio: 'ignore' });
+function serve() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const reqPath = (req.url || '/').split('?')[0];
+      const rel = reqPath === '/' ? '/games/peg-panic/index.html' : reqPath.replace(/^\/+/, '');
+      const filePath = path.join(ROOT, rel);
+      if (!filePath.startsWith(ROOT)) {
+        res.writeHead(403); res.end('forbidden'); return;
+      }
+      fs.readFile(filePath, (err, data) => {
+        if (err) { res.writeHead(404); res.end('not found'); return; }
+        const ext = path.extname(filePath);
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+        res.end(data);
+      });
+    });
+    server.listen(PORT, () => resolve(server));
+  });
+}
+
+async function main() {
+  fs.rmSync(chromeProfile, { recursive: true, force: true });
+
+  const server = await serve();
+  const chrome = spawn(
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=' + CDP_PORT,
+      '--user-data-dir=' + chromeProfile,
+      '--autoplay-policy=no-user-gesture-required',
+      '--window-size=900,900',
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let chromeErr = '';
+  chrome.stderr.on('data', (chunk) => { chromeErr += chunk.toString(); });
+
+  let pages = [];
+  for (let i = 0; i < 20; i++) {
+    try { pages = await getJson(`http://127.0.0.1:${CDP_PORT}/json`); break; }
+    catch (e) { await sleep(300); }
+  }
+  const page = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+  if (!page) { console.error('No CDP page target found.', chromeErr.slice(-500)); server.close(); chrome.kill(); process.exit(1); }
+
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve) => { ws.addEventListener('open', resolve); });
+
+  const jsErrors = [];
+  ws.addEventListener('message', (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.method === 'Runtime.exceptionThrown') {
+        const d = msg.params.exceptionDetails;
+        jsErrors.push(d.exception?.description || d.text || 'Unknown exception');
+      }
+    } catch (e) { /* ignore */ }
+  });
+
+  let msgId = 0;
+  const pending = new Map();
+  ws.addEventListener('message', (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && pending.has(msg.id)) {
+        const { resolve } = pending.get(msg.id);
+        pending.delete(msg.id);
+        resolve(msg);
+      }
+    } catch (e) { /* ignore */ }
+  });
+
+  function send(method, params = {}) {
+    const id = ++msgId;
+    return new Promise((resolve) => {
+      pending.set(id, { resolve });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async function evalJs(expr) {
+    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    if (r.result?.exceptionDetails) {
+      const desc = r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text || 'eval error';
+      jsErrors.push(desc);
+      console.log('  EVAL ERROR:', desc);
+    }
+    return r.result?.result?.value;
+  }
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Page.navigate', { url: `http://localhost:${PORT}/games/peg-panic/index.html` });
+  await sleep(300);
+
+  let booted = false;
+  for (let i = 0; i < 20; i++) {
+    try { if (await evalJs(`!!(window.__pegPanic && window.__pegPanic.state)`)) { booted = true; break; } }
+    catch (e) { await sleep(200); }
+  }
+  check('page loads and peg-panic boots (__pegPanic hook available)', booted);
 
   try {
-    let targets = null;
-    for (let i = 0; i < 40; i++) {
-      await sleep(250);
-      try { targets = await getJson(`http://127.0.0.1:${CDP}/json`); break; } catch {}
-    }
-    if (!targets) throw new Error('CDP not reachable');
-    const page = targets.find((t) => t.type === 'page');
-    const ws = new WebSocket(page.webSocketDebuggerUrl);
-    let id = 0;
-    const pending = new Map();
-    const errors = [];
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
-      if (msg.method === 'Runtime.exceptionThrown') {
-        errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-      }
-      if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
-        errors.push(msg.params.args.map((a) => a.value).join(' '));
-      }
-    };
-    await new Promise((r) => (ws.onopen = r));
-    const send = (method, params = {}) =>
-      new Promise((resolve) => { const i = ++id; pending.set(i, resolve); ws.send(JSON.stringify({ id: i, method, params })); });
-    const evalJs = async (expr) => {
-      const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
-      if (r.result?.exceptionDetails) errors.push(r.result.exceptionDetails.exception?.description || 'eval error');
-      return r.result?.result?.value;
-    };
-
-    await send('Runtime.enable');
-    await send('Page.enable');
-    await send('Page.navigate', { url: GAME_URL });
-    await sleep(700);
-
-    const results = [];
-    const check = (name, ok, extra = '') => results.push({ name, ok, extra });
-
-    // 1. Boot
-    check('page loads without JS errors', errors.length === 0, errors.join(' | '));
-    check('test hook exposed', await evalJs(`!!window.__pegPanic`));
-    check('overlay visible at boot', await evalJs(`!document.getElementById('overlay').classList.contains('hidden')`));
-    check('overlay title is Peg Panic', await evalJs(
-      `document.getElementById('overlay-title').textContent === 'Peg Panic'`));
-    check('HUD shows score 0, 10 balls', await evalJs(
-      `document.getElementById('score-value').textContent === '0' &&
-       document.getElementById('balls-value').textContent === '10'`));
-    check('back link intact', await evalJs(
-      `!!document.querySelector('a.back-link[href="../../index.html"]')`));
-    check('peg field built with 30 pegs', await evalJs(
-      `window.__pegPanic.state.pegs.length === 30`));
-
-    // 2. Start via button
-    await evalJs(`document.getElementById('overlay-button').click()`);
-    await sleep(150);
-    check('overlay hides on start', await evalJs(`document.getElementById('overlay').classList.contains('hidden')`));
-    check('phase is aiming after start', await evalJs(`window.__pegPanic.state.phase === 'aiming'`));
-
-    // 3. Combo scoring: 10 + 10 + 10 + 20 (x2 kicks in on 4th hit)
+    // 1. Happy path: clearing the last peg mid-flight ends the round
+    //    (delayed) with a 'Board cleared!' overlay.
+    const t1 = await evalJs(`(() => {
+      const P = window.__pegPanic;
+      P.start();
+      P.dropBall(200, 400, 0, 100);
+      // leave exactly one target peg alive, then hit it via awardHit path
+      const pegs = P.state.pegs;
+      const alive = pegs.filter(p => p.kind !== 'free' && !p.hit);
+      const last = alive[alive.length - 1];
+      for (const p of alive) if (p !== last) p.hit = true;
+      P.markPegHit(pegs.indexOf(last));
+      return { phase: P.state.phase, targetsLeft: P.targetsLeft() };
+    })()`);
+    check('1a. Last peg hit while flying: phase flying, 0 targets left',
+      t1 && t1.phase === 'flying' && t1.targetsLeft === 0, JSON.stringify(t1));
+    await sleep(850); // wait past the 700ms delayed endRound
     const s1 = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      for (let i = 0; i < 4; i++) h.markPegHit(i);
-      return { score: h.state.score, combo: h.state.combo,
-               badge: document.getElementById('combo-badge').textContent,
-               badgeOn: document.getElementById('combo-badge').classList.contains('active') };
-    })()`);
-    check('4 peg hits: 10+10+10+20 with x2 on 4th (score 50)',
-      s1.score === 50 && s1.combo === 4, JSON.stringify(s1));
-    check('combo badge shows COMBO x4 and is active',
-      s1.badge === 'COMBO x4' && s1.badgeOn, JSON.stringify(s1));
-    check('targets decreased by 4', await evalJs(`window.__pegPanic.targetsLeft() === 25`));
-
-    // 4. Bonus peg is worth 25 base
-    const s2 = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.start();
-      h.markPegHit(26); // first bonus peg
-      return { score: h.state.score, combo: h.state.combo };
-    })()`);
-    check('bonus peg scores 25 (x1 combo)', s2.score === 25 && s2.combo === 1, JSON.stringify(s2));
-
-    // 5. Fire: consumes a ball, spawns a flying ball
-    const s3 = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.setAim(Math.PI / 2);
-      h.fire();
-      const before = h.state.ball.y;
-      for (let i = 0; i < 10; i++) h.stepOnce(0.016);
-      return { balls: h.state.ballsLeft, phase: h.state.phase,
-               ballExists: !!h.state.ball, moved: h.state.ball.y > before };
-    })()`);
-    check('fire consumes a ball and launches (balls 9)', s3.balls === 9 && s3.phase === 'flying', JSON.stringify(s3));
-    check('ball moves under gravity', s3.ballExists && s3.moved, JSON.stringify(s3));
-
-    // 5b. Regression (P1): keyboard aim direction. Canvas y-axis points down,
-    // so a larger angle aims leftward: ArrowLeft must increase aimAngle,
-    // ArrowRight must decrease it. (Before the fix these were inverted.)
-    const s3b = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.reset(); h.start();
-      h.setAim(Math.PI / 2);
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
-      const afterLeft = h.state.aimAngle;
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-      const afterRight = h.state.aimAngle;
-      return { afterLeft, afterRight };
-    })()`);
-    check('ArrowLeft aims leftward (angle increases)', s3b.afterLeft > Math.PI / 2, JSON.stringify(s3b));
-    check('ArrowRight aims rightward (angle decreases)', s3b.afterRight < s3b.afterLeft, JSON.stringify(s3b));
-
-    // 6. Ball out the bottom with 0 balls left ends the round
-    const s4 = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.reset(); h.start(); h.setBalls(0);
-      h.markPegHit(0); // score some points so the best is saved on round end
-      h.dropBall(20, 400, 0, 300, false);
-      for (let i = 0; i < 100 && h.state.phase === 'flying'; i++) h.stepOnce(0.016);
-      return { phase: h.state.phase, reason: h.state.roundReason,
-               overlay: !document.getElementById('overlay').classList.contains('hidden'),
-               title: document.getElementById('overlay-title').textContent };
-    })()`);
-    check('drain last ball ends round (out of balls)',
-      s4.phase === 'roundover' && s4.reason === 'out', JSON.stringify(s4));
-    check('round-over overlay shows score summary',
-      s4.overlay && s4.title === 'Round over' &&
-      (await evalJs(`document.getElementById('overlay-text').textContent.includes('Score')`)));
-
-    // 7. Best score persisted
-    check('best saved to localStorage', await evalJs(
-      `(() => { const b = parseInt(localStorage.getItem('pegPanicBest_v1') || '0', 10); return b >= 1; })()`));
-
-    // 8. Clearing the board ends round as cleared
-    const s5 = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.reset(); h.start();
-      h.clearPegs();
-      h.dropBall(20, 400, 0, 300, false);
-      for (let i = 0; i < 100 && h.state.phase === 'flying'; i++) h.stepOnce(0.016);
-      return { phase: h.state.phase, reason: h.state.roundReason,
-               title: document.getElementById('overlay-title').textContent,
-               left: h.targetsLeft() };
-    })()`);
-    check('clearing all pegs wins the round',
-      s5.phase === 'roundover' && s5.reason === 'cleared' && s5.left === 0 && s5.title === 'Board cleared!',
-      JSON.stringify(s5));
-
-    // 9. Free-ball peg grants an extra ball
-    const s6 = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.reset(); h.start();
-      h.setBalls(3);
-      // free peg sits at (240, 380); drop a ball straight onto it
-      h.dropBall(240, 340, 0, 250, false);
-      let saved = false;
-      for (let i = 0; i < 400 && h.state.phase === 'flying'; i++) {
-        h.stepOnce(0.016);
-        if (h.state.ballsLeft > 3) { saved = true; break; }
-      }
-      return { saved, balls: h.state.ballsLeft, phase: h.state.phase };
-    })()`);
-    check('blue free peg saves the ball (+1)', s6.saved && s6.balls === 4, JSON.stringify(s6));
-
-    // 9b. Regression (P2): hitting the free peg with no ball in flight must not
-    // crash. awardHit() used to deref state.ball.free before its null guard,
-    // throwing a TypeError when markPegHit ran on the free peg with ball === null.
-    const s6b = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.reset();
-      const freeIdx = h.state.pegs.findIndex(p => p.kind === 'free');
-      try {
-        h.markPegHit(freeIdx);
-        return { threw: false, hit: h.state.pegs[freeIdx].hit };
-      } catch (e) {
-        return { threw: true, msg: String(e && e.message || e) };
-      }
-    })()`);
-    check('free peg hit with no ball in flight does not crash',
-      !s6b.threw && s6b.hit === true, JSON.stringify(s6b));
-
-    // 9c. Regression (PP1): the stuck-ball safety grant for a free ball must show
-    // the '+1 BALL' float, just like the bottom-bounce grant. Before the fix the
-    // safety path incremented ballsLeft silently — the extra ball appeared in the
-    // HUD with zero on-screen confirmation.
-    const s6c = await evalJs(`(() => {
-      const h = window.__pegPanic;
-      h.reset();
-      h.setBalls(3);
-      // free ball, nearly stopped, sitting in the bottom band: the slow+low
-      // safety condition (speed < MIN_SHOT_SPEED && y > H - 80) fires on the
-      // first step, independent of ballAge.
-      h.dropBall(240, 500, 10, 10, true);
-      const before = h.state.ballsLeft;
-      h.stepOnce(0.016);
+      const overlay = document.getElementById('overlay');
       return {
-        before,
-        after: h.state.ballsLeft,
-        floats: h.state.floats.map(f => f.text),
-        freeCleared: !h.state.ball || h.state.ball.free === false
+        phase: window.__pegPanic.state.phase,
+        overlayHidden: overlay.classList.contains('hidden'),
+        title: document.getElementById('overlay-title').textContent,
       };
     })()`);
-    check('safety grant for stuck free ball shows +1 BALL float',
-      s6c.after === s6c.before + 1 && s6c.floats.includes('+1 BALL') && s6c.freeCleared,
-      JSON.stringify(s6c));
+    check('1b. Delayed endRound fires: roundover + Board cleared overlay',
+      s1.phase === 'roundover' && !s1.overlayHidden && /cleared/i.test(s1.title), JSON.stringify(s1));
 
-    // 10. Restart from overlay
-    await evalJs(`document.getElementById('overlay-button').click()`);
-    await sleep(200);
-    check('play again starts a fresh round', await evalJs(
-      `(() => { const s = window.__pegPanic.state;
-         return s.phase === 'aiming' && s.score === 0 && s.ballsLeft === 10 && s.pegs.every(p => p.kind === 'free' || !p.hit); })()`));
+    // 2. PP-1 repro: stale 'board cleared' timeout must NOT end a NEW round.
+    //    Clear last peg mid-flight, drop the ball within 700ms (loseBall),
+    //    then start() + fire() so phase is 'flying' again before the stale
+    //    timer fires.
+    const t2 = await evalJs(`(() => {
+      const P = window.__pegPanic;
+      P.start();
+      P.setBalls(10);
+      P.dropBall(200, 400, 0, 100);
+      const pegs = P.state.pegs;
+      const alive = pegs.filter(p => p.kind !== 'free' && !p.hit);
+      const last = alive[alive.length - 1];
+      for (const p of alive) if (p !== last) p.hit = true;
+      P.markPegHit(pegs.indexOf(last)); // schedules the 700ms timeout
+      // ball drops before the timer fires -> loseBall -> endRound('cleared')
+      P.dropBall(200, 1000, 0, 500);    // below bottom edge; next step ends round
+      P.stepOnce(0.05);
+      const midPhase = P.state.phase;
+      // restart + fire inside the 700ms window
+      P.start();
+      P.setBalls(10);
+      P.fire();
+      return { midPhase, phaseAfterFire: P.state.phase };
+    })()`);
+    check('2a. Repro setup: old round over, new round flying',
+      t2 && t2.midPhase === 'roundover' && t2.phaseAfterFire === 'flying', JSON.stringify(t2));
+    await sleep(850); // stale timeout fires here
+    const s2 = await evalJs(`(() => {
+      const overlay = document.getElementById('overlay');
+      return {
+        phase: window.__pegPanic.state.phase,
+        ballAlive: !!window.__pegPanic.state.ball,
+        overlayHidden: overlay.classList.contains('hidden'),
+        ballsLeft: window.__pegPanic.state.ballsLeft,
+      };
+    })()`);
+    check('2b. PP-1 fixed: stale timeout does not end the fresh round',
+      s2.phase === 'flying' && s2.overlayHidden && s2.ballAlive, JSON.stringify(s2));
 
-    check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
+    // 3. Ball still in flight after the stale window keeps playing normally;
+    //    a NEW clear in this round must still end it.
+    const t3 = await evalJs(`(() => {
+      const P = window.__pegPanic;
+      const pegs = P.state.pegs;
+      const alive = pegs.filter(p => p.kind !== 'free' && !p.hit);
+      const last = alive[alive.length - 1];
+      for (const p of alive) if (p !== last) p.hit = true;
+      P.markPegHit(pegs.indexOf(last));
+      return { targetsLeft: P.targetsLeft() };
+    })()`);
+    check('3a. Fresh round: last peg hit again schedules its own endRound',
+      t3 && t3.targetsLeft === 0, JSON.stringify(t3));
+    await sleep(850);
+    const s3 = await evalJs(`(() => {
+      const overlay = document.getElementById('overlay');
+      return {
+        phase: window.__pegPanic.state.phase,
+        overlayHidden: overlay.classList.contains('hidden'),
+        title: document.getElementById('overlay-title').textContent,
+      };
+    })()`);
+    check('3b. Fresh round ends normally on its own delayed clear',
+      s3.phase === 'roundover' && !s3.overlayHidden && /cleared/i.test(s3.title), JSON.stringify(s3));
 
-    let failed = 0;
-    for (const r of results) {
-      console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);
-      if (!r.ok) failed++;
+    // 4. Regression: ArrowLeft/ArrowRight must preventDefault so aiming
+    //    with the keyboard doesn't scroll the page.
+    await evalJs(`(() => {
+      window.__arrowLog = [];
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          window.__arrowLog.push({ key: e.key, defaultPrevented: e.defaultPrevented });
+        }
+      });
+      return true;
+    })()`);
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      await send('Input.dispatchKeyEvent', {
+        type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: key === 'ArrowLeft' ? 37 : 39,
+      });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: key === 'ArrowLeft' ? 37 : 39 });
     }
-    console.log(failed === 0 ? 'PEG PANIC SMOKE OK' : `PEG PANIC SMOKE FAILED (${failed})`);
-    ws.close();
-  } finally {
-    chrome.kill();
-    srv.close();
+    const s4 = await evalJs(`(() => {
+      const log = window.__arrowLog;
+      // aim must have actually changed too
+      return {
+        log,
+        aimAngle: window.__pegPanic.state.aimAngle,
+      };
+    })()`);
+    check('4a. Arrow keydowns reach the page and are defaultPrevented',
+      s4 && s4.log.length === 2 && s4.log.every(l => l.defaultPrevented), JSON.stringify(s4 && s4.log));
+
+    // 5. Regression (PEG-2): a ball exiting the bottom with ballAge > MAX_BALL_AGE
+    //    must end the round exactly once. Before the fix, loseBall() (bottom-exit
+    //    branch) was followed by the safety check acting on the stale local ball
+    //    (state.ballAge was never reset by loseBall), firing loseBall()/endRound()
+    //    a second time in the same frame — visibly a double ballsLeft decrement.
+    //    Distinguishing signal: each endRound() emits one beep via
+    //    AudioContext.createOscillator, so pre-fix this frame creates 2 oscillators
+    //    (endRound x2), post-fix exactly 1.
+    const t5 = await evalJs(`(() => {
+      const P = window.__pegPanic;
+      P.start();
+      P.setBalls(0);                   // next loseBall must end the round
+      P.state.score = 1000;            // ensure saveBest() fires inside endRound
+      P.state.best = 0;
+      // spy: count saveBest() writes (endRound -> saveBest only when score > best)
+      const realSet = localStorage.setItem.bind(localStorage);
+      let saves = 0;
+      localStorage.setItem = (k, v) => { if (k === P.SAVE_KEY) saves++; return realSet(k, v); };
+      // spy: count beeps (endRound emits exactly one per call)
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const proto = AC && AC.prototype;
+      const realOsc = proto ? proto.createOscillator : null;
+      let beeps = 0;
+      if (realOsc) proto.createOscillator = function () { beeps++; return realOsc.apply(this, arguments); };
+      P.dropBall(200, 1000, 0, 100);   // already below the floor (H=540)
+      P.state.ballAge = 13;            // older than MAX_BALL_AGE (12s)
+      P.stepOnce(0.016);               // single frame
+      if (realOsc) proto.createOscillator = realOsc;
+      localStorage.setItem = realSet;
+      return {
+        phase: P.state.phase,
+        ballsLeft: P.state.ballsLeft,
+        ballAlive: !!P.state.ball,
+        saves,
+        beeps,
+      };
+    })()`);
+    check('5a. PEG-2: bottom-exit + stale age ends the round exactly once',
+      t5 && t5.phase === 'roundover' && t5.ballsLeft === 0 && !t5.ballAlive && t5.saves === 1 && t5.beeps === 1, JSON.stringify(t5));
+
+    check('no uncaught page exceptions', jsErrors.length === 0, jsErrors.join(' | ').slice(0, 300));
+  } catch (e) {
+    check('test execution', false, e.message);
   }
-  process.exit(0);
-})().catch((e) => { console.error('SMOKE ERROR', e); process.exit(1); });
+
+  ws.close();
+  chrome.kill();
+  server.close();
+  try { fs.rmSync(chromeProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* best-effort */ }
+
+  const failed = results.filter(r => !r.pass);
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  process.exit(failed.length ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

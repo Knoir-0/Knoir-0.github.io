@@ -547,6 +547,73 @@
     document.body.classList.remove('rainbow-mode');
   }
 
+  // ---- Easter egg: 🐔 Chicken Mode (type C-H-I-C-K-E-N mid-game) ----
+  // Turns the board into a poultry farm. Purely cosmetic — no gameplay changes.
+  var CHICKEN_MS = 5000;
+  var chickenSeq = 0;
+  var chickenTimer = null;
+  var CHICKEN_WORD = 'CHICKEN';
+
+  function sfxCluck() {
+    playTone(700, 0.09, 'square', 0.05, 480);
+    setTimeout(function () { playTone(520, 0.1, 'square', 0.045, 340); }, 110);
+  }
+
+  function spawnChickens() {
+    for (var i = 0; i < 10; i++) {
+      (function (i) {
+        var el = document.createElement('span');
+        el.className = 'chicken-hop';
+        el.textContent = i % 3 === 2 ? '\u{1F423}' : '\u{1F414}'; // chicks mix in
+        el.style.left = (4 + Math.random() * 88) + '%';
+        el.style.animationDelay = (Math.random() * 0.9) + 's';
+        el.style.animationDuration = (1.8 + Math.random() * 1.2) + 's';
+        el.style.fontSize = (1.2 + Math.random() * 0.9) + 'rem';
+        document.body.appendChild(el);
+        var tid = setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 3600);
+        cleanupTimers.push(tid);
+      })(i);
+    }
+  }
+
+  function activateChicken() {
+    document.body.classList.add('chicken-mode');
+    spawnChickens();
+    sfxCluck();
+    if (chickenTimer) clearTimeout(chickenTimer);
+    chickenTimer = setTimeout(function () {
+      document.body.classList.remove('chicken-mode');
+    }, CHICKEN_MS);
+  }
+
+  function chickenActive() {
+    return document.body.classList.contains('chicken-mode');
+  }
+
+  function resetChicken() {
+    chickenSeq = 0;
+    if (chickenTimer) { clearTimeout(chickenTimer); chickenTimer = null; }
+    document.body.classList.remove('chicken-mode');
+  }
+
+  // Returns true if the key was consumed as part of the secret word.
+  function handleChickenLetter(code) {
+    if (!code || !/^Key[A-Z]$/.test(code)) return false;
+    var letter = code.charAt(3);
+    if (CHICKEN_WORD.charAt(chickenSeq) === letter) {
+      chickenSeq++;
+      if (chickenSeq === CHICKEN_WORD.length) {
+        chickenSeq = 0;
+        if (!chickenActive() && state === 'playing') activateChicken();
+      }
+    } else {
+      chickenSeq = letter === 'C' ? 1 : 0;
+    }
+    return true;
+  }
+
   // Returns true if the key was consumed as part of the secret word.
   function handleRainbowLetter(code) {
     if (!code || !/^Key[A-Z]$/.test(code)) return false;
@@ -566,6 +633,7 @@
   // Events
   document.addEventListener('keydown', function (e) {
     handleRainbowLetter(e.code);
+    handleChickenLetter(e.code);
     var key = e.key;
     if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
       e.preventDefault();
@@ -689,6 +757,9 @@
     rainbow: activateRainbow,
     rainbowActive: rainbowActive,
     resetRainbow: resetRainbow,
+    chicken: activateChicken,
+    chickenActive: chickenActive,
+    resetChicken: resetChicken,
     setGrid: function (matrix) {
       grid = emptyGrid();
       for (var r = 0; r < SIZE; r++) {

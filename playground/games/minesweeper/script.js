@@ -32,6 +32,8 @@
   var flagMode = false;
   var pressTimer = null; // long-press for touch flagging
   var longPressFired = false; // suppresses the synthetic click after a long-press flag
+  var zenT = 0;             // 🧘 ZEN MODE timer (easter egg: type "zen")
+  var zenIdx = 0;           // progress through the word "zen"
 
   function neighbors(i) {
     var r = Math.floor(i / SIZE), c = i % SIZE;
@@ -73,8 +75,55 @@
     timerId = setInterval(function () {
       seconds = Math.min(seconds + 1, 999);
       timerEl.textContent = pad3(seconds);
+      if (zenT > 0) {
+        zenT -= 1;
+        if (zenT <= 0) stopZen();
+      }
     }, 1000);
   }
+
+  // --- Easter egg: 🧘 ZEN MODE ---
+  // Type "zen" mid-game and mines bloom into flowers for 15 seconds.
+  var ZEN_DURATION = 15;
+  var ZEN_WORD = ['z', 'e', 'n'];
+  var ZEN_FLOWERS = ['\u{1F338}', '\u{1F33C}', '\u{1F337}', '\u{1F33B}', '\u{1F339}'];
+
+  function zenActive() { return zenT > 0; }
+
+  function floweryEmblem() {
+    return ZEN_FLOWERS[Math.floor(Math.random() * ZEN_FLOWERS.length)];
+  }
+
+  function activateZen() {
+    zenT = ZEN_DURATION;
+    if (!timerId) startTimer(); // timer drives the zen countdown
+    document.body.classList.add('zen-mode');
+  }
+
+  function stopZen() {
+    zenT = 0;
+    document.body.classList.remove('zen-mode');
+  }
+
+  function handleZenLetter(key) {
+    if (typeof key !== 'string' || key.length !== 1 || !/^[a-z]$/.test(key)) return;
+    if (key === ZEN_WORD[zenIdx]) {
+      zenIdx += 1;
+      if (zenIdx === ZEN_WORD.length) {
+        zenIdx = 0;
+        if (!zenActive() && !over) activateZen();
+      }
+    } else {
+      zenIdx = key === ZEN_WORD[0] ? 1 : 0;
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    var tag = t && t.tagName ? t.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+    if (e.key && e.key.length === 1) handleZenLetter(e.key.toLowerCase());
+  });
 
   function stopTimer() {
     if (timerId) { clearInterval(timerId); timerId = null; }
@@ -115,6 +164,13 @@
     revealedCount++;
 
     if (cell.mine) {
+      if (zenT > 0) {
+        // ZEN MODE: the mine blooms into a flower instead of exploding.
+        cell.revealed = true;
+        cell.el.classList.add('revealed', 'zen-pop');
+        cell.el.textContent = floweryEmblem();
+        return;
+      }
       hitMine(i);
       return;
     }
@@ -279,6 +335,8 @@
     flags = 0;
     revealedCount = 0;
     seconds = 0;
+    zenIdx = 0;
+    stopZen();
     timerEl.textContent = '000';
     updateMinesHud();
     renderBest();
@@ -300,6 +358,7 @@
       return {
         over: over,
         placed: placed,
+        zen: zenT,
         flags: flags,
         revealedCount: revealedCount,
         cells: cells.map(function (c) { return { mine: c.mine, revealed: c.revealed, flagged: c.flagged, adjacent: c.adjacent }; }),
@@ -308,6 +367,9 @@
     reveal: reveal,
     toggleFlag: toggleFlag,
     chord: chord,
+    zen: function () { zenT = 0; activateZen(); },
+    zenActive: zenActive,
+    resetZen: stopZen,
     // Place mines on a known board (bypasses the first-click safe zone) so
     // tests can build deterministic setups.
     placeKnownBoard: function (mineSet) {

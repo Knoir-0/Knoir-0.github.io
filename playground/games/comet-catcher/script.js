@@ -77,7 +77,40 @@
     spawnTimer: 0.8,
     shake: 0,
     overlayAction: 'start',
+    novaT: 0,
+    novaSeq: 0,
   };
+
+  // Easter egg: type "nova" mid-game to trigger SUPER NOVA — 5s of violet
+  // net energy that zaps comet shards harmlessly for bonus points.
+  const NOVA_WORD = 'nova';
+
+  function novaActive() {
+    return state.novaT > 0;
+  }
+
+  function activateNova() {
+    state.novaT = 5;
+    addToast('\u{1F31F} SUPER NOVA!', '#c084fc');
+    beep(660, 0.09, 'triangle', 0.05);
+    setTimeout(function () { beep(880, 0.09, 'triangle', 0.05); }, 90);
+    setTimeout(function () { beep(1320, 0.14, 'triangle', 0.05); }, 180);
+  }
+
+  function handleNovaLetter(e) {
+    const k = (e.key || '').toLowerCase();
+    if (k.length !== 1 || k < 'a' || k > 'z') return;
+    if (k === NOVA_WORD[state.novaSeq]) {
+      state.novaSeq += 1;
+      if (state.novaSeq === NOVA_WORD.length) {
+        state.novaSeq = 0;
+        if (state.running && !novaActive()) activateNova();
+      }
+    } else {
+      // wrong letter resets; a fresh 'n' restarts the sequence
+      state.novaSeq = k === 'n' ? 1 : 0;
+    }
+  }
 
   // pre-seeded parallax starfield
   for (let i = 0; i < 60; i++) {
@@ -112,6 +145,8 @@
     state.toasts = [];
     state.spawnTimer = 0.8;
     state.shake = 0;
+    state.novaT = 0;
+    state.novaSeq = 0;
     syncHud();
   }
 
@@ -189,6 +224,16 @@
   function catchItem(it) {
     it.dead = true;
     if (it.type === 'shard') {
+      if (novaActive()) {
+        // SUPER NOVA: shards get vaporized instead of hurting the net
+        state.score += 3;
+        state.combo += 1;
+        burst(it.x, it.y, '#c084fc', 18);
+        addToast('nova zap! +3', '#c084fc');
+        beep(980, 0.08, 'sawtooth', 0.04);
+        syncHud();
+        return;
+      }
       state.lives -= 1;
       state.combo = 0;
       state.shake = 0.5;
@@ -221,6 +266,7 @@
 
   window.addEventListener('keydown', function (e) {
     if (isTypingTarget(e)) return;
+    handleNovaLetter(e);
     const k = (e.key || '').toLowerCase();
     if (k === 'arrowleft' || k === 'a') state.keys.left = true;
     if (k === 'arrowright' || k === 'd') state.keys.right = true;
@@ -259,6 +305,7 @@
   // ---- update ----
   function update(dt) {
     state.elapsed += dt;
+    if (state.novaT > 0) state.novaT = Math.max(0, state.novaT - dt);
 
     // net steering
     const dir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
@@ -401,10 +448,18 @@
 
     // net
     const grad = ctx.createLinearGradient(state.netX - NET_W / 2, 0, state.netX + NET_W / 2, 0);
-    grad.addColorStop(0, '#f59e0b');
-    grad.addColorStop(1, '#fcd34d');
-    ctx.shadowColor = '#fcd34d';
-    ctx.shadowBlur = 16;
+    if (novaActive()) {
+      const pulse = 0.6 + 0.4 * Math.sin(state.elapsed * 10);
+      grad.addColorStop(0, '#a855f7');
+      grad.addColorStop(1, '#e879f9');
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 18 + pulse * 14;
+    } else {
+      grad.addColorStop(0, '#f59e0b');
+      grad.addColorStop(1, '#fcd34d');
+      ctx.shadowColor = '#fcd34d';
+      ctx.shadowBlur = 16;
+    }
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.roundRect(state.netX - NET_W / 2, NET_Y, NET_W, NET_H, 6);
@@ -472,10 +527,14 @@
         netX: state.netX,
         items: state.items.map(function (it) { return { type: it.type, x: it.x, y: it.y }; }),
         keys: { left: state.keys.left, right: state.keys.right },
+        novaT: state.novaT,
       };
     },
     start: start,
     reset: reset,
+    nova: activateNova,
+    novaActive: novaActive,
+    resetNova: function () { state.novaT = 0; state.novaSeq = 0; },
     setElapsed: function (t) { state.elapsed = t; },
     setNetX: function (x) { state.netX = x; state.pointerX = null; },
     setSpawnTimer: function (t) { state.spawnTimer = t; },
