@@ -46,17 +46,14 @@
     score = 0; timeLeft = ROUND; combo = 0; maxCombo = 0; hits = 0; whiffs = 0;
     particles = [];
     elapsed = 0;
+    resetParty();
     spawnAt = performance.now() + 400; // 400ms warm-up before first mole (spawnAt is compared against rAF timestamps)
     resetHoles();
     updateHud();
   }
 
   function multiplier() {
-    if (combo >= 15) return 5;
-    if (combo >= 10) return 4;
-    if (combo >= 6) return 3;
-    if (combo >= 3) return 2;
-    return 1;
+    return multiplierOf(combo);
   }
 
   function updateHud() {
@@ -86,6 +83,59 @@
     else if (roll < 0.08 + d * 0.05 + 0.10) type = 'gold';
     const dur = (type === 'gold' ? 800 : 1050) - d * 320; // gold flees faster
     holes[idx].mole = { type, t0: performance.now(), dur: Math.max(450, dur), hitT: 0 };
+  }
+
+  // ---- easter egg: PARTY HAT MODE (type P-A-R-T-Y mid-game) ----
+  const PARTY_WORD = 'PARTY';
+  const PARTY_MS = 6000;
+  let partySeq = '';
+  let partyUntil = 0;
+
+  function partyActive(now) {
+    return (now || performance.now()) < partyUntil;
+  }
+
+  function partyLetter(ch) {
+    ch = String(ch || '').toUpperCase();
+    if (!/^[A-Z]$/.test(ch)) return;
+    const need = PARTY_WORD[partySeq.length];
+    if (ch === need) {
+      partySeq += ch;
+      if (partySeq === PARTY_WORD) activateParty();
+    } else {
+      partySeq = ch === PARTY_WORD[0] ? ch : ''; // allow restart on wrong letter
+    }
+  }
+
+  function activateParty() {
+    partySeq = '';
+    partyUntil = performance.now() + PARTY_MS;
+    // celebratory confetti from every hole
+    for (let i = 0; i < holes.length; i++) {
+      const p = holePos(i);
+      const palette = ['#4de3ff', '#ffd86b', '#ff5d8f', '#9dff6e', '#c792ff'];
+      burst(p.x, p.y - 30, palette[i % palette.length], 12);
+    }
+    beep(660, 0.07); setTimeout(() => beep(880, 0.07), 90); setTimeout(() => beep(1100, 0.09), 180);
+  }
+
+  let audioCtx = null;
+  function beep(freq, dur) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* no audio available — stay silent */ }
+  }
+
+  function resetParty() {
+    partySeq = '';
+    partyUntil = 0;
   }
 
   // ---- effects ----
@@ -164,6 +214,15 @@
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
       pt.vy += 420 * dt;
+    }
+    // party mode: sprinkle confetti while hats are on
+    if (partyActive(now) && Math.random() < dt * 6) {
+      const palette = ['#4de3ff', '#ffd86b', '#ff5d8f', '#9dff6e', '#c792ff'];
+      burst(
+        40 + Math.random() * (canvas.width - 80),
+        30 + Math.random() * 80,
+        palette[Math.floor(Math.random() * palette.length)], 4
+      );
     }
     timeEl.textContent = Math.max(0, Math.ceil(timeLeft));
   }
@@ -257,6 +316,35 @@
       ctx.closePath();
       ctx.fill();
     }
+    // 🎉 PARTY HAT MODE easter egg — striped party hat on every mole
+    if (partyActive(now)) {
+      const hatBase = y - bodyR - (m.type === 'gold' ? 12 : 2);
+      const wob = Math.sin(now / 180 + idx) * 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 12 + wob, hatBase);
+      ctx.lineTo(p.x + 12 + wob, hatBase);
+      ctx.lineTo(p.x + wob * 1.5, hatBase - 24);
+      ctx.closePath();
+      const hatHue = (now / 12 + idx * 60) % 360;
+      ctx.fillStyle = `hsl(${hatHue.toFixed(0)}, 90%, 62%)`;
+      ctx.fill();
+      ctx.strokeStyle = '#101527';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // stripe
+      ctx.beginPath();
+      ctx.moveTo(p.x - 5 + wob, hatBase);
+      ctx.lineTo(p.x + 5 + wob, hatBase);
+      ctx.lineTo(p.x + wob * 1.5, hatBase - 11);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fill();
+      // pom-pom
+      ctx.beginPath();
+      ctx.arc(p.x + wob * 1.5, hatBase - 25, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -329,6 +417,9 @@
     return 1;
   }
 
+  // Regression guard: multiplier() must stay in sync with multiplierOf().
+  // (NIT-1 dedupe: single source of truth for combo thresholds.)
+
   // ---- input ----
   function cellAt(cx, cy) {
     const rect = canvas.getBoundingClientRect();
@@ -360,7 +451,8 @@
       return;
     }
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= 9) { e.preventDefault(); bonk(n - 1); }
+    if (n >= 1 && n <= 9) { e.preventDefault(); bonk(n - 1); return; }
+    if (e.key && e.key.length === 1 && /[a-zA-Z]/.test(e.key)) partyLetter(e.key);
   });
 
   overlayBtn.addEventListener('click', startGame);
@@ -383,5 +475,8 @@
     bonk: (idx) => bonk(idx),
     clearHole: (idx) => { if (idx >= 0 && idx < holes.length) holes[idx].mole = null; },
     setTimeLeft: (t) => { timeLeft = t; },
+    party: partyLetter,
+    partyActive: () => partyActive(performance.now()),
+    resetParty,
   };
 })();

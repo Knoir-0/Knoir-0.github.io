@@ -34,6 +34,9 @@
   const ASTRO_EVERY = 2.6;     // seconds between asteroid spawns
   const MAX_ASTROS = 14;
   const SPAWN_SHIELD = 2.0;    // seconds of invulnerability at run start
+  const SFX_KEY = 'orbitDodgeMuted_v1';
+  const GRAZE_COMBO_WINDOW = 3.0; // seconds to keep a graze combo alive
+  const GRAZE_FLASH = 0.35;    // seconds of graze ring flash / trail tint
 
   const canvas = document.getElementById('board');
   const ctx = canvas.getContext('2d');
@@ -47,6 +50,9 @@
 
   function loadBest() {
     try { return Number(localStorage.getItem(SAVE_KEY)) || 0; } catch { return 0; }
+  }
+  function loadMuted() {
+    try { return localStorage.getItem(SFX_KEY) === '1'; } catch { return false; }
   }
 
   const state = {
@@ -63,7 +69,85 @@
     astroTimer: 0,
     wellCount: 0,              // wells spawned this run (for kind selection)
     input: { up: false, down: false, left: false, right: false, pointer: false, px: 0, py: 0 },
+    paused: false,
+    grazeFlash: 0,             // seconds left of graze ring flash / trail tint
+    grazeCombo: 0,             // consecutive grazes (drives chime pitch)
+    grazeComboT: 0,            // seconds left before the combo resets
+    floaters: [],              // {x, y, life, maxLife, text} score popups
   };
+
+  // ---- audio (tiny WebAudio synth, lazily created, mute-persisted) -------
+
+  let audioCtx = null;
+  let muted = loadMuted();
+  let sfxCount = 0;            // total sounds played this session (test hook)
+  let hum = null;              // thruster hum {osc, gain}
+
+  function ensureAudio() {
+    if (audioCtx || muted) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch { audioCtx = null; }
+  }
+
+  function tone(freq, dur = 0.12, type = 'sine', vol = 0.07, slideTo = null) {
+    if (muted || !audioCtx) return;
+    try {
+      const t0 = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+      sfxCount++;
+    } catch {}
+  }
+
+  function humOn() {
+    if (muted || !audioCtx) return;
+    try {
+      if (!hum) {
+        const osc = audioCtx.createOscillator();
+        const filt = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.value = 55;
+        filt.type = 'lowpass'; filt.frequency.value = 240;
+        g.gain.value = 0;
+        osc.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+        osc.start();
+        hum = { osc, gain: g };
+      }
+      hum.gain.gain.setTargetAtTime(0.05, audioCtx.currentTime, 0.05);
+    } catch {}
+  }
+
+  function humOff() {
+    if (hum) { try { hum.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04); } catch {} }
+  }
+
+  function sfxGraze(combo) {
+    const semis = Math.min(combo - 1, 12); // pitch climbs an octave max
+    tone(440 * Math.pow(2, semis / 12), 0.14, 'triangle', 0.09);
+  }
+  function sfxWellSpawn(kind) {
+    tone(kind === 'pull' ? 300 : 520, 0.18, 'sine', 0.05, kind === 'pull' ? 540 : 280);
+  }
+  function sfxWellExpire() { tone(420, 0.2, 'sine', 0.04, 200); }
+  function sfxDeath() { tone(190, 0.5, 'sawtooth', 0.1, 40); }
+
+  function toggleMute(force) {
+    muted = force !== undefined ? !!force : !muted;
+    try { localStorage.setItem(SFX_KEY, muted ? '1' : '0'); } catch {}
+    if (muted) humOff();
+    syncMuteBtn();
+    return muted;
+  }
 
   // ---- helpers ----------------------------------------------------------
 
@@ -104,6 +188,7 @@
     const kind = state.wellCount >= 2 && Math.random() < 0.35 ? 'push' : 'pull';
     state.wellCount++;
     state.wells.push({ x: p.x, y: p.y, kind, r: kind === 'pull' ? 24 : 20, life: WELL_LIFE, maxLife: WELL_LIFE });
+    sfxWellSpawn(kind);
   }
 
   function spawnAstro() {
@@ -141,6 +226,12 @@
     state.astroTimer = 0;
     state.wellCount = 0;
     state.input.pointer = false;
+    state.paused = false;
+    state.grazeFlash = 0;
+    state.grazeCombo = 0;
+    state.grazeComboT = 0;
+    state.floaters = [];
+    humOff();
     // one starter well + two asteroids so the field is alive at t=0
     spawnWell();
     spawnAstro();
@@ -150,6 +241,7 @@
 
   function start() {
     reset();
+    ensureAudio();
     state.phase = 'playing';
     overlay.classList.add('hidden');
     syncHud();
@@ -164,6 +256,8 @@
       try { localStorage.setItem(SAVE_KEY, String(finalScore)); } catch {}
     }
     burst(state.ship.x, state.ship.y, '#ff5d8f', 26);
+    humOff();
+    sfxDeath();
     overlayTitle.textContent = 'Orbit Dodge';
     overlayText.textContent =
       `Wobbled right into an asteroid. Score ${finalScore} in ${state.time.toFixed(1)}s` +
@@ -171,6 +265,22 @@
     overlayBtn.textContent = 'Drift again';
     overlay.classList.remove('hidden');
     syncHud();
+  }
+
+  function setPaused(v) {
+    const want = v === undefined ? !state.paused : !!v;
+    if (state.phase !== 'playing') return state.paused;
+    state.paused = want;
+    if (state.paused) {
+      humOff();
+      overlayTitle.textContent = 'Paused';
+      overlayText.textContent = `Score ${Math.floor(state.score)} at ${state.time.toFixed(1)}s — press P to resume`;
+      overlayBtn.textContent = 'Resume';
+      overlay.classList.remove('hidden');
+    } else {
+      overlay.classList.add('hidden');
+    }
+    return state.paused;
   }
 
   function syncHud() {
@@ -204,11 +314,13 @@
       if (d > 6) { ax += dx / d; ay += dy / d; }
     }
     const alen = Math.hypot(ax, ay);
+    if (alen === 0) humOff();
     if (alen > 0) {
       ax /= alen; ay /= alen;
       state.ship.vx += ax * THRUST * dt;
       state.ship.vy += ay * THRUST * dt;
       state.ship.angle = Math.atan2(ay, ax);
+      humOn();
       // thruster particles
       if (Math.random() < 0.7) {
         state.particles.push({
@@ -240,6 +352,8 @@
         }
       }
     }
+    const expiring = state.wells.some((w) => w.life <= 0);
+    if (expiring) sfxWellExpire();
     state.wells = state.wells.filter((w) => w.life > 0);
 
     // --- soft speed cap ---
@@ -254,6 +368,15 @@
     state.ship.x += state.ship.vx * dt;
     state.ship.y += state.ship.vy * dt;
     wrapBody(state.ship);
+
+    // --- graze feedback timers ---
+    state.grazeFlash = Math.max(0, state.grazeFlash - dt);
+    if (state.grazeComboT > 0) {
+      state.grazeComboT -= dt;
+      if (state.grazeComboT <= 0) state.grazeCombo = 0;
+    }
+    for (const f of state.floaters) { f.life -= dt; f.y -= 34 * dt; }
+    state.floaters = state.floaters.filter((f) => f.life > 0);
 
     // --- asteroids ---
     state.astroTimer -= dt;
@@ -285,15 +408,21 @@
       if (d < a.r + SHIP_R) {
         if (state.shield <= 0) { gameOver(); return; }
       } else if (d < a.r + GRAZE_DIST) {
-        if (!a.grazed) {
+        if (!a.grazed && (a.grazeCd || 0) <= 0) {
           a.grazed = true;
           a.grazeCd = GRAZE_CD;
           state.score += GRAZE_BONUS;
+          state.grazeCombo++;
+          state.grazeComboT = GRAZE_COMBO_WINDOW;
+          state.grazeFlash = GRAZE_FLASH;
+          state.floaters.push({ x: state.ship.x, y: state.ship.y - SHIP_R - 8, life: 0.8, maxLife: 0.8, text: `+${GRAZE_BONUS}` });
           burst(state.ship.x, state.ship.y, '#ffd86b', 5);
+          sfxGraze(state.grazeCombo);
         }
       } else if (d > a.r + GRAZE_DIST + 14) {
         a.grazed = false;
       }
+      if (a.grazeCd > 0) a.grazeCd -= dt;
     }
 
     syncHud();
@@ -414,12 +543,37 @@
   function drawParticles() {
     for (const p of state.particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = (state.grazeFlash > 0 && p.color === '#7dd3fc') ? '#ffd86b' : p.color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  function drawGrazeFeedback() {
+    if (state.grazeFlash > 0) {
+      const k = state.grazeFlash / GRAZE_FLASH;
+      ctx.globalAlpha = 0.55 * k;
+      ctx.strokeStyle = '#ffd86b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(state.ship.x, state.ship.y, SHIP_R + 8 + (1 - k) * 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const f of state.floaters) {
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = '#ffd86b';
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    if (state.grazeCombo > 1) {
+      ctx.fillStyle = '#ffd86b';
+      ctx.fillText(`graze x${state.grazeCombo}`, state.ship.x, state.ship.y + SHIP_R + 16);
+    }
   }
 
   function render() {
@@ -428,6 +582,11 @@
     for (const a of state.astros) drawAstro(a);
     drawParticles();
     if (state.phase === 'playing') drawShip();
+    drawGrazeFeedback();
+    if (state.paused && state.phase === 'playing') {
+      ctx.fillStyle = 'rgba(11, 13, 24, 0.45)';
+      ctx.fillRect(0, 0, W, H);
+    }
   }
 
   // ---- main loop --------------------------------------------------------
@@ -436,7 +595,7 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    stepOnce(dt);
+    if (!state.paused) stepOnce(dt);
     render();
     requestAnimationFrame(frame);
   }
@@ -452,8 +611,11 @@
   window.addEventListener('keydown', (e) => {
     const k = KEYMAP[e.code];
     if (k) { state.input[k] = true; e.preventDefault(); }
-    if (e.code === 'Space' && state.phase !== 'playing') { start(); e.preventDefault(); }
+    if (e.code === 'Space' && state.phase !== 'playing' && !state.paused) { start(); e.preventDefault(); }
+    if (e.code === 'KeyP' && state.phase === 'playing') { setPaused(); e.preventDefault(); }
+    if (e.code === 'KeyM') { toggleMute(); e.preventDefault(); }
   });
+  window.addEventListener('blur', () => { if (state.phase === 'playing' && !state.paused) setPaused(true); });
   window.addEventListener('keyup', (e) => {
     const k = KEYMAP[e.code];
     if (k) state.input[k] = false;
@@ -475,7 +637,11 @@
   canvas.addEventListener('pointerup', () => { state.input.pointer = false; });
   canvas.addEventListener('pointercancel', () => { state.input.pointer = false; });
 
-  overlayBtn.addEventListener('click', () => start());
+  overlayBtn.addEventListener('click', () => { if (state.paused) setPaused(false); else start(); });
+  const muteBtn = document.getElementById('mute-btn');
+  function syncMuteBtn() { if (muteBtn) muteBtn.textContent = muted ? '🔇' : '🔊'; }
+  muteBtn.addEventListener('click', () => toggleMute());
+  syncMuteBtn();
 
   // ---- boot -------------------------------------------------------------
 
@@ -514,5 +680,10 @@
     setInput(o) { Object.assign(state.input, o); },
     score() { return Math.floor(state.score); },
     loadBest,
+    setPaused,
+    toggleMute,
+    isMuted() { return muted; },
+    sfxCount() { return sfxCount; },
+    humActive() { return !!hum && !muted; },
   };
 })();

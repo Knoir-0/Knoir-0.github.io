@@ -185,7 +185,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`document.getElementById('overlay-button').click()`);
     await sleep(100);
 
+    // 6c. Easter egg: PARTY HAT MODE (type P-A-R-T-Y mid-game)
+    await evalJs(`window.__glowMoles.reset(); document.getElementById('overlay-button').click();`);
+    await sleep(100);
+    const typeWord = (word) => evalJs(`(() => {
+      for (const ch of ${JSON.stringify(word)}) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));
+      }
+      return window.__glowMoles.partyActive(); })()`);
+    check('party inactive before typing word', await evalJs(`window.__glowMoles.partyActive() === false`));
+    check('typing P-A activates party mode', (await typeWord('PAR')) === false && (await typeWord('TY')) === true);
+    check('party re-activates after reset', (await typeWord('PARTY')) === true);
+    check('wrong letter resets party sequence', (await evalJs(`(() => {
+      window.__glowMoles.resetParty(); // clear active window
+      for (const ch of 'XY') document.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));
+      for (const ch of 'TY') document.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));
+      return window.__glowMoles.partyActive() === false; })()`)));
+    check('round reset clears party mode', await evalJs(
+      `(() => { window.__glowMoles.reset(); return window.__glowMoles.partyActive() === false; })()`));
+
     // 7. End of round (fast-forward the clock via the test hook)
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(100);
     const scoreBeforeEnd = await evalJs(`window.__glowMoles.state().score`);
     await evalJs(`window.__glowMoles.setTimeLeft(0.05)`);
     await sleep(400);
