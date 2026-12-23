@@ -296,7 +296,6 @@
     score = 0;
     streak = 0;
     bestStreak = 0;
-    bestAtStart = highScore;
     comboRemainingMs = 0;
     bonusFood = null;
     stepMs = SPEEDS[speedKey].start;
@@ -304,8 +303,9 @@
     particles = [];
     popups = [];
     shakeTime = 0;
-    food = findEmptyCell(null) || { x: mid + 4, y: mid };
     loadHighScore();
+    bestAtStart = highScore;
+    food = findEmptyCell(null) || { x: mid + 4, y: mid };
     updateHud();
   }
 

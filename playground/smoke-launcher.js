@@ -249,6 +249,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       `!document.querySelector('.rocket-rider')`));
     check('no errors from sudo egg', errors.length === 0, errors.join(' | '));
 
+    // 8d3. 🐈 cat easter egg — type "cat" and a cat strolls across the page
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'cat'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "cat" summons the cat', await evalJs(
+      `!!document.querySelector('.cat-rider')`));
+    check('cat hook reports the cat', await evalJs(
+      `window.__launcher.cat() === true`));
+    check('cat clears the search box', await evalJs(
+      `document.getElementById('game-search').value === ''`));
+    await evalJs(`(() => {
+      document.querySelectorAll('.card-knocked').forEach(c => c.classList.remove('card-knocked'));
+      document.querySelector('.cat-rider').click(); })()`);
+    check('clicking the cat says meow', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('Meow'))`));
+    check('clicking the cat knocks a card over', await evalJs(
+      `!!document.querySelector('.game-card.card-knocked')`));
+    await evalJs(`(() => { const c = document.querySelector('.cat-rider'); if (c) c.remove(); })()`);
+    check('no errors from cat egg', errors.length === 0, errors.join(' | '));
+
     // 8e. 🕳️ xyzzy easter egg — the legendary cave word
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = 'xyzzy'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);

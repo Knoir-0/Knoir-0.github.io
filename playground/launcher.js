@@ -150,6 +150,62 @@
     window.__launcher.launchRocket = launchRocket;
   }
 
+  // ===== Secret #10: cat — let the cat in 🐈 =====
+  // Type "cat" into the search box and a cat strolls across the page. It
+  // knocks one game card over along the way (they were asking for it).
+  // Click the cat for a status report. The card rights itself eventually.
+  function maybeCat() {
+    if (!search || search.value.trim().toLowerCase() !== 'cat') return;
+    if (document.querySelector('.cat-rider')) return; // one cat at a time
+    search.value = ''; // the cat does not read search results
+    applyFilter();
+    catWalk();
+  }
+
+  function catWalk() {
+    var cat = document.createElement('div');
+    cat.className = 'cat-rider';
+    cat.setAttribute('role', 'button');
+    cat.setAttribute('aria-label', 'cat');
+    cat.textContent = '\uD83D\uDC08';
+    var dur = 5.2 + Math.random() * 1.6;
+    cat.style.setProperty('--dur', dur.toFixed(2) + 's');
+
+    cat.addEventListener('click', function () {
+      lightsOutToast('\uD83D\uDC3E Meow.');
+      knockCardOver();
+    });
+
+    // Mid-stroll, the cat swipes at a card. Cats must cause chaos.
+    setTimeout(function () {
+      if (document.contains(cat)) knockCardOver();
+    }, Math.round(dur * 450));
+
+    cat.addEventListener('animationend', function () { cat.remove(); });
+    // Safety net: if reduced-motion kills the animation (no animationend),
+    // the cat still leaves the page.
+    setTimeout(function () { cat.remove(); }, Math.round(dur * 1000) + 600);
+    document.body.appendChild(cat);
+  }
+
+  function knockCardOver() {
+    var visible = cards.filter(function (c) { return !c.hidden; });
+    var target = pickRandom(visible);
+    if (!target) return;
+    target.classList.remove('card-knocked');
+    void target.offsetWidth; // restart the animation
+    target.classList.add('card-knocked');
+    setTimeout(function () { target.classList.remove('card-knocked'); }, 1400);
+    lightsOutToast('\uD83D\uDC3E The card was asking for it.');
+  }
+
+  if (search) {
+    search.addEventListener('input', maybeCat);
+    // Test hooks (harmless in normal use).
+    window.__launcher.cat = function () { return !!document.querySelector('.cat-rider'); };
+    window.__launcher.catWalk = catWalk;
+  }
+
   // ===== Secret #5: xyzzy =====
   // The legendary cave word from Colossal Cave Adventure. Type it into the
   // search box (it matches nothing) and the "no games match" line answers

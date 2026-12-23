@@ -843,6 +843,8 @@ body.gravity-mode .game-card-icon {
   body.title-rainbow .arcade-title,
   .duck-rider,
   .rocket-rider,
+  .cat-rider,
+  .game-card.card-knocked,
   .party-toast,
   .grid-empty.xyzzy-voice,
   .tank-fish,
@@ -899,6 +901,46 @@ body.gravity-mode .game-card-icon {
   8%   { transform: translate(-3px, 4px) rotate(-44deg) scale(1.02); }
   16%  { transform: translate(3px, -2px) rotate(-46deg) scale(1.04); }
   100% { transform: translate(24vw, -120vh) rotate(-45deg) scale(0.7); opacity: 0.9; }
+}
+
+/* 🐈 Secret #10: cat — a cat strolls across the page (search "cat") */
+.cat-rider {
+  position: fixed;
+  bottom: 3vh;
+  left: 0;
+  z-index: 72;
+  font-size: 2.8rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 0 12px rgba(180, 139, 255, 0.5));
+  animation: catWalk var(--dur, 6s) ease-in-out forwards;
+}
+
+@keyframes catWalk {
+  0%   { transform: translateX(-10vw) scaleX(-1) translateY(0) rotate(2deg); }
+  15%  { transform: translateX(12vw)  scaleX(-1) translateY(-8px) rotate(-3deg); }
+  30%  { transform: translateX(32vw)  scaleX(-1) translateY(4px)  rotate(2deg); }
+  45%  { transform: translateX(52vw)  scaleX(-1) translateY(-8px) rotate(-2deg); }
+  60%  { transform: translateX(72vw)  scaleX(-1) translateY(4px)  rotate(3deg); }
+  80%  { transform: translateX(94vw)  scaleX(-1) translateY(-8px) rotate(-2deg); }
+  100% { transform: translateX(112vw) scaleX(-1) translateY(0)    rotate(2deg); }
+}
+
+/* The cat's paw-jab: a card tips over, then rights itself. */
+.game-card.card-knocked {
+  animation: cardKnock 1.4s ease-in-out 1;
+}
+
+@keyframes cardKnock {
+  0%   { transform: rotate(0deg) translateY(0); }
+  15%  { transform: rotate(-7deg) translateY(2px); }
+  30%  { transform: rotate(6deg) translateY(0); }
+  45%  { transform: rotate(-5deg) translateY(1px); }
+  60%  { transform: rotate(4deg) translateY(0); }
+  75%  { transform: rotate(-2deg); }
+  100% { transform: rotate(0deg); }
 }
 
 /* 🌈 Title Tap easter egg — click the title 5x */
