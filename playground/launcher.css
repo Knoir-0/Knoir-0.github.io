@@ -844,6 +844,9 @@ body.gravity-mode .game-card-icon {
   .duck-rider,
   .rocket-rider,
   .cat-rider,
+  .cookie-rider,
+  .cookie-crumb,
+  .confetti-piece,
   .game-card.card-knocked,
   .party-toast,
   .grid-empty.xyzzy-voice,
@@ -941,6 +944,82 @@ body.gravity-mode .game-card-icon {
   60%  { transform: rotate(4deg) translateY(0); }
   75%  { transform: rotate(-2deg); }
   100% { transform: rotate(0deg); }
+}
+
+/* 🍪 Secret #11: cookie — take a bite (search "cookie") */
+.cookie-rider {
+  position: fixed;
+  bottom: 3vh;
+  left: 50%;
+  z-index: 73;
+  font-size: 3rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 14px rgba(255, 190, 90, 0.55));
+  animation: cookiePop 0.35s var(--ease-out-back, cubic-bezier(0.34, 1.56, 0.64, 1));
+  transition: transform 0.15s ease;
+}
+
+@keyframes cookiePop {
+  0%   { transform: translateX(-50%) scale(0); }
+  100% { transform: translateX(-50%) scale(1); }
+}
+
+.cookie-rider.cookie-crumbled {
+  animation: cookieCrumble 0.6s ease-in forwards;
+}
+
+@keyframes cookieCrumble {
+  0%   { transform: translateX(-50%) scale(0.34); opacity: 1; }
+  60%  { transform: translateX(-50%) scale(0.2) rotate(18deg); opacity: 0.7; }
+  100% { transform: translateX(-50%) scale(0.05) rotate(40deg); opacity: 0; }
+}
+
+.cookie-crumb {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b5824a;
+  pointer-events: none;
+  animation: crumbFly 0.7s ease-out forwards;
+}
+
+@keyframes crumbFly {
+  0%   { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), var(--dy, -30px)); opacity: 0; }
+}
+
+/* 🪄 Secret #12: magic — a confetti storm rains from the sky (search "magic") */
+.magic-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 74;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -5vh;
+  left: var(--left, 50vw);
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--color, #ffe066);
+  opacity: 0.95;
+  animation: confettiFall var(--dur, 2.4s) ease-in var(--delay, 0s) forwards;
+}
+
+@keyframes confettiFall {
+  0%   { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
+  90%  { opacity: 0.9; }
+  100% { transform: translate(var(--drift, 0px), 112vh) rotate(var(--rot, 540deg)); opacity: 0; }
 }
 
 /* 🌈 Title Tap easter egg — click the title 5x */

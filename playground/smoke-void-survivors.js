@@ -120,6 +120,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     s = await evalJs(`window.__voidSurvivors.state()`);
     check('Space triggers dash (cooldown running)', s.dashCd > 0, `dashCd=${s.dashCd}`);
 
+    // 4b. Blur clears latched keys (regression: held key + alt-tab drift).
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }))`);
+    await evalJs(`window.dispatchEvent(new Event('blur'))`);
+    await sleep(80);
+    s = await evalJs(`window.__voidSurvivors.state()`);
+    check('blur pauses the game', s.mode === 'paused', JSON.stringify({ mode: s.mode }));
+    check('blur clears latched keys', (await evalJs(`window.__voidSurvivors.keysPressed()`)).length === 0,
+      JSON.stringify(await evalJs(`window.__voidSurvivors.keysPressed()`)));
+    await evalJs(`window.__voidSurvivors.resume()`);
+    await sleep(80);
+    s = await evalJs(`window.__voidSurvivors.state()`);
+    check('resume returns to playing', s.mode === 'playing', JSON.stringify({ mode: s.mode }));
+
     // 5. Level up flow: grant XP, pick an upgrade.
     const before = await evalJs(`window.__voidSurvivors.state()`);
     await evalJs(`window.__voidSurvivors.addXp(${before.xpNeed})`);

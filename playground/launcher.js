@@ -206,6 +206,115 @@
     window.__launcher.catWalk = catWalk;
   }
 
+  // ===== Secret #11: cookie — take a bite 🍪 =====
+  // Type "cookie" into the search box and a fresh cookie appears. Click it
+  // to take a bite (crumbs fly). Three bites and it crumbles to dust.
+  var COOKIE_NIBBLES = [
+    '\uD83C\uDF6A Crunch.',
+    '\uD83C\uDF6A Nom nom.',
+    '\uD83C\uDF6A Almost gone...',
+  ];
+
+  function maybeCookie() {
+    if (!search || search.value.trim().toLowerCase() !== 'cookie') return;
+    if (document.querySelector('.cookie-rider')) return; // one cookie at a time
+    search.value = ''; // the cookie is not a search query
+    applyFilter();
+    cookieSpawn();
+  }
+
+  function cookieSpawn() {
+    var cookie = document.createElement('div');
+    cookie.className = 'cookie-rider';
+    cookie.setAttribute('role', 'button');
+    cookie.setAttribute('aria-label', 'cookie');
+    cookie.textContent = '\uD83C\uDF6A';
+    var bites = 0;
+
+    function scatterCrumbs() {
+      for (var i = 0; i < 4; i++) {
+        var crumb = document.createElement('span');
+        crumb.className = 'cookie-crumb';
+        crumb.style.setProperty('--dx', (Math.random() * 80 - 40).toFixed(0) + 'px');
+        crumb.style.setProperty('--dy', (-(Math.random() * 50 + 10)).toFixed(0) + 'px');
+        cookie.appendChild(crumb);
+        (function (el) { setTimeout(function () { el.remove(); }, 750); })(crumb);
+      }
+    }
+
+    function crumble() {
+      cookie.classList.add('cookie-crumbled');
+      lightsOutToast('\uD83C\uDF6A It was delicious.');
+      setTimeout(function () { cookie.remove(); }, 600);
+    }
+
+    cookie.addEventListener('click', function () {
+      if (bites >= 3) return;
+      bites++;
+      scatterCrumbs();
+      cookie.style.transform = 'translateX(-50%) scale(' + (1 - bites * 0.22).toFixed(2) + ')';
+      if (bites >= 3) { crumble(); return; }
+      lightsOutToast(COOKIE_NIBBLES[bites - 1]);
+    });
+
+    // Safety net: the cookie only stays fresh for so long.
+    setTimeout(function () { if (document.contains(cookie)) cookie.remove(); }, 12000);
+
+    document.body.appendChild(cookie);
+  }
+
+  if (search) {
+    search.addEventListener('input', maybeCookie);
+    // Test hooks (harmless in normal use).
+    window.__launcher.cookie = function () { return !!document.querySelector('.cookie-rider'); };
+    window.__launcher.cookieSpawn = cookieSpawn;
+  }
+
+  // ===== Secret #12: magic — make it rain confetti 🪄 =====
+  // Type "magic" into the search box and a storm of confetti falls from the
+  // top of the page. The wand does not filter games; it just celebrates.
+  var CONFETTI_COLORS = ['#ff6bcb', '#4de3ff', '#ffe066', '#7af25c', '#b48bff', '#ff9f5f'];
+
+  function confettiStorm() {
+    // Respect reduced motion: a quiet sparkle instead of a storm.
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      lightsOutToast('\u2728 Poof. (The confetti sat this one out.)');
+      return;
+    }
+    var layer = document.createElement('div');
+    layer.className = 'magic-confetti';
+    layer.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < 26; i++) {
+      var piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.setProperty('--left', (Math.random() * 100).toFixed(1) + 'vw');
+      piece.style.setProperty('--dur', (1.8 + Math.random() * 1.4).toFixed(2) + 's');
+      piece.style.setProperty('--delay', (Math.random() * 0.6).toFixed(2) + 's');
+      piece.style.setProperty('--drift', (Math.random() * 240 - 120).toFixed(0) + 'px');
+      piece.style.setProperty('--rot', (360 + Math.random() * 540).toFixed(0) + 'deg');
+      piece.style.setProperty('--color', CONFETTI_COLORS[i % CONFETTI_COLORS.length]);
+      layer.appendChild(piece);
+    }
+    document.body.appendChild(layer);
+    lightsOutToast('\uD83E\uDE84 Make a wish.');
+    // Safety net: the layer cleans itself up once the storm has passed.
+    setTimeout(function () { layer.remove(); }, 4200);
+  }
+
+  function maybeMagic() {
+    if (!search || search.value.trim().toLowerCase() !== 'magic') return;
+    search.value = ''; // the wand does not filter games
+    applyFilter();
+    confettiStorm();
+  }
+
+  if (search) {
+    search.addEventListener('input', maybeMagic);
+    // Test hooks (harmless in normal use).
+    window.__launcher.magic = function () { return !!document.querySelector('.magic-confetti'); };
+    window.__launcher.confettiStorm = confettiStorm;
+  }
+
   // ===== Secret #5: xyzzy =====
   // The legendary cave word from Colossal Cave Adventure. Type it into the
   // search box (it matches nothing) and the "no games match" line answers

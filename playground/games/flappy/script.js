@@ -358,6 +358,17 @@
     die: die,
     rocket: activateRocket,
     rocketActive: function () { return rocketT > 0; },
+    // FR4 hook surface for smoke testing.
+    state: function () { return state; },
+    flap: flap,
+    gates: function () { return gates; },
+    bird: function () { return bird; },
+    start: startGame,
+    reset: reset,
+    setSpeedForTest: function (v) { speed = v; },
+    setGatesForTest: function (arr) { gates = arr.slice(); },
+    getSpeed: function () { return speed; },
+    getScore: function () { return score; },
   };
 
   best = loadBest();

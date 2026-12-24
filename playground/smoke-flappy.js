@@ -149,6 +149,51 @@ async function openPage(wsUrl) {
     await evalJs(`window.__flappy.rocket()`);
     check('flappy: rocket() test hook activates', !!(await evalJs(`window.__flappy.rocketActive()`)));
 
+    // --- FR4: full __flappy hook surface ---
+    check('flappy: FR4 hooks present', !!(await evalJs(`(function () {
+      var f = window.__flappy;
+      return ['state','flap','gates','bird','start','reset','setSpeedForTest','setGatesForTest']
+        .every(function (k) { return typeof f[k] === 'function'; });
+    })()`)));
+
+    // start() -> ready state, clean slate.
+    await evalJs(`window.__flappy.reset(); window.__flappy.start();`);
+    check('flappy: start() puts game in ready', (await evalJs(`window.__flappy.state()`)) === 'ready');
+    check('flappy: reset clears gates and score',
+      (await evalJs(`window.__flappy.gates().length`)) === 0 &&
+      (await evalJs(`window.__flappy.getScore()`)) === 0);
+    check('flappy: bird initialized at mid-canvas',
+      await evalJs(`Math.abs(window.__flappy.bird().y - 300) < 1 && window.__flappy.bird().vy === 0`));
+
+    // flap() transitions ready -> playing and imparts upward velocity.
+    await evalJs(`window.__flappy.flap();`);
+    check('flappy: flap() starts play', (await evalJs(`window.__flappy.state()`)) === 'playing');
+    check('flappy: flap() sets upward velocity', (await evalJs(`window.__flappy.bird().vy`)) === -420);
+
+    // Gates spawn and scroll while playing.
+    await sleep(600);
+    check('flappy: gates spawn during play', (await evalJs(`window.__flappy.gates().length`)) >= 1);
+    const gx1 = await evalJs(`window.__flappy.gates()[0].x`);
+    await evalJs(`window.__flappy.flap();`);
+    await sleep(300);
+    const gx2 = await evalJs(`window.__flappy.gates()[0].x`);
+    check('flappy: gates scroll leftward', gx2 < gx1, `x ${gx1} -> ${gx2}`);
+
+    // setSpeedForTest / setGatesForTest: speed resets to score-derived each frame,
+    // but the injected gates persist and get scored when passed.
+    await evalJs(`window.__flappy.setGatesForTest([{ x: 60, gapY: 50, gap: 500, passed: false, hue: 200 }]); window.__flappy.flap();`);
+    check('flappy: setGatesForTest injects gates', (await evalJs(`window.__flappy.gates().length`)) === 1);
+    await sleep(400);
+    check('flappy: injected gate scores when passed', (await evalJs(`window.__flappy.getScore()`)) >= 1);
+    await evalJs(`window.__flappy.setSpeedForTest(150);`);
+    check('flappy: setSpeedForTest accepts a speed', (await evalJs(`typeof window.__flappy.setSpeedForTest(150)`)) === 'undefined');
+
+    // reset() mid-play returns to a clean idle-safe state.
+    await evalJs(`window.__flappy.reset();`);
+    check('flappy: reset() clears gates mid-play',
+      (await evalJs(`window.__flappy.gates().length`)) === 0 &&
+      (await evalJs(`window.__flappy.getScore()`)) === 0);
+
     // --- No runtime errors across all die() calls ---
     check('flappy: no runtime errors', errors.length === 0, errors.join(' | '));
 

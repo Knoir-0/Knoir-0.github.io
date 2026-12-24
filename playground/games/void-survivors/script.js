@@ -234,6 +234,10 @@
   function togglePause() {
     if (mode === 'playing') {
       mode = 'paused';
+      // Drop any latched keys: blur/visibilitychange pause without delivering
+      // keyup, so a key held while alt-tabbing away would otherwise keep
+      // drifting the ship after resume.
+      keys = {};
       blip(300, 0.1, 'sine', 0.04, -80);
     } else if (mode === 'paused') {
       mode = 'playing';
@@ -985,6 +989,7 @@
     spawn: function (type) { spawnEnemy(type || 'chaser'); },
     hurt: function (n) { damagePlayer(n || 1, true); },
     addXp: function (n) { gainXp(n || 1); },
+    keysPressed: function () { return Object.keys(keys); },
     chooseUpgrade: chooseUpgrade
   };
 })();

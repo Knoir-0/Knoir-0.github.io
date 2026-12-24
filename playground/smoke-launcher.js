@@ -269,6 +269,58 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await evalJs(`(() => { const c = document.querySelector('.cat-rider'); if (c) c.remove(); })()`);
     check('no errors from cat egg', errors.length === 0, errors.join(' | '));
 
+    // 8d4. 🍪 cookie easter egg — type "cookie" and a cookie appears;
+    //      three bites and it crumbles to crumbs.
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'cookie'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "cookie" spawns the cookie', await evalJs(
+      `!!document.querySelector('.cookie-rider')`));
+    check('cookie hook reports the cookie', await evalJs(
+      `window.__launcher.cookie() === true`));
+    check('cookie clears the search box', await evalJs(
+      `document.getElementById('game-search').value === ''`));
+    await evalJs(`document.querySelector('.cookie-rider').click()`);
+    check('first bite says crunch', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('Crunch'))`));
+    check('first bite scatters crumbs', await evalJs(
+      `document.querySelectorAll('.cookie-crumb').length > 0`));
+    await evalJs(`document.querySelector('.cookie-rider').click()`);
+    await evalJs(`document.querySelector('.cookie-rider').click()`);
+    check('third bite crumbles the cookie', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('delicious'))`));
+    check('crumbled cookie is on its way out', await evalJs(
+      `document.querySelector('.cookie-rider').classList.contains('cookie-crumbled')`));
+    await sleep(700);
+    check('cookie removed after crumbling', await evalJs(
+      `!document.querySelector('.cookie-rider')`));
+    check('no errors from cookie egg', errors.length === 0, errors.join(' | '));
+
+    // 8d5. 🪄 magic easter egg — type "magic" and a confetti storm rains down
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'magic'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "magic" spawns a confetti storm', await evalJs(
+      `!!document.querySelector('.magic-confetti')`));
+    check('magic hook reports the storm', await evalJs(
+      `window.__launcher.magic() === true`));
+    check('storm rains 26 pieces', await evalJs(
+      `document.querySelectorAll('.magic-confetti .confetti-piece').length === 26`));
+    check('each piece carries random-ish CSS vars', await evalJs(
+      `[...document.querySelectorAll('.confetti-piece')].every(p =>
+         p.style.getPropertyValue('--left') && p.style.getPropertyValue('--dur') &&
+         p.style.getPropertyValue('--color'))`));
+    check('magic toast appears', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('wish'))`));
+    check('magic clears the search box', await evalJs(
+      `document.getElementById('game-search').value === ''`));
+    check('magic does not hide any cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].every(c => !c.hidden)`));
+    await evalJs(`document.querySelector('.magic-confetti').remove()`);
+    check('storm layer cleans up', await evalJs(
+      `!document.querySelector('.magic-confetti')`));
+    check('no errors from magic egg', errors.length === 0, errors.join(' | '));
+
     // 8e. 🕳️ xyzzy easter egg — the legendary cave word
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = 'xyzzy'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
