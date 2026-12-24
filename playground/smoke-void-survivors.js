@@ -133,6 +133,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     s = await evalJs(`window.__voidSurvivors.state()`);
     check('resume returns to playing', s.mode === 'playing', JSON.stringify({ mode: s.mode }));
 
+    // 4c. Repeat keydowns while paused must not re-latch keys (drift on resume).
+    await evalJs(`window.__voidSurvivors.pause()`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }))`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true, repeat: true }))`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))`);
+    check('repeat keydown while paused does not re-latch keys', (await evalJs(`window.__voidSurvivors.keysPressed()`)).length === 0,
+      JSON.stringify(await evalJs(`window.__voidSurvivors.keysPressed()`)));
+    await evalJs(`window.__voidSurvivors.resume()`);
+    await sleep(80);
+
+    // 4d. BUG-VOID-1: OS key-repeat must not re-toggle pause (holding P flickered pause on/off ~30/s).
+    await evalJs(`window.__voidSurvivors.pause()`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }))`);
+    await sleep(50);
+    s = await evalJs(`window.__voidSurvivors.state()`);
+    check('fresh KeyP unpauses (BUG-VOID-1)', s.mode === 'playing', JSON.stringify({ mode: s.mode }));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }))`);
+    await sleep(50);
+    s = await evalJs(`window.__voidSurvivors.state()`);
+    check('fresh KeyP pauses again', s.mode === 'paused', JSON.stringify({ mode: s.mode }));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true, repeat: true }))`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true, repeat: true }))`);
+    await sleep(50);
+    s = await evalJs(`window.__voidSurvivors.state()`);
+    check('repeat KeyP does NOT unpause while paused (BUG-VOID-1)', s.mode === 'paused', JSON.stringify({ mode: s.mode }));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'escape', bubbles: true, repeat: true }))`);
+    await sleep(50);
+    s = await evalJs(`window.__voidSurvivors.state()`);
+    check('repeat Escape does NOT unpause while paused (BUG-VOID-1)', s.mode === 'paused', JSON.stringify({ mode: s.mode }));
+    await evalJs(`window.__voidSurvivors.resume()`);
+    await sleep(80);
+
     // 5. Level up flow: grant XP, pick an upgrade.
     const before = await evalJs(`window.__voidSurvivors.state()`);
     await evalJs(`window.__voidSurvivors.addXp(${before.xpNeed})`);

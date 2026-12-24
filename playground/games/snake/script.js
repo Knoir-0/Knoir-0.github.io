@@ -23,6 +23,14 @@
   var konamiProgress = 0;
   var glowMode = false;
 
+  // Easter egg: typing H-O-O-V-E-R toggles GHOST MODE — the snake turns
+  // translucent and phases through walls (wraps the edge) even in classic
+  // mode. Persists via localStorage key 'snake-ghost'.
+  var HOVER_WORD = ['h', 'o', 'o', 'v', 'e', 'r'];
+  var GHOST_MODE_KEY = 'snake-ghost';
+  var hoverProgress = 0;
+  var ghostMode = false;
+
   var SPEEDS = {
     chill:  { start: 165, min: 85, step: 2 },
     normal: { start: 135, min: 62, step: 3 },
@@ -162,6 +170,41 @@
 
   function applyGlow() {
     document.body.classList.toggle('glow-mode', glowMode);
+  }
+
+  function loadGhost() {
+    try { ghostMode = localStorage.getItem(GHOST_MODE_KEY) === '1'; } catch (e) { ghostMode = false; }
+  }
+
+  function setGhost(on) {
+    ghostMode = !!on;
+    try { localStorage.setItem(GHOST_MODE_KEY, ghostMode ? '1' : '0'); } catch (e) { /* ignore */ }
+  }
+
+  function sfxGhost() {
+    [392, 523.25, 659.25].forEach(function (f, idx) {
+      setTimeout(function () { playTone(f, 0.16, 'sine', 0.1); }, idx * 90);
+    });
+  }
+
+  function handleHoverKey(key) {
+    if (typeof key !== 'string' || key.length !== 1) return;
+    var k = key.toLowerCase();
+    var expected = HOVER_WORD[hoverProgress];
+    if (k === expected) {
+      hoverProgress++;
+      if (hoverProgress >= HOVER_WORD.length) {
+        hoverProgress = 0;
+        setGhost(!ghostMode);
+        sfxGhost();
+        if (state === 'running') {
+          spawnPopup(snake[0].x, snake[0].y, ghostMode ? '\u{1F47B} GHOST MODE!' : 'ghost off', '#9be7ff');
+          spawnParticles(snake[0].x, snake[0].y, '#9be7ff', 18);
+        }
+      }
+    } else {
+      hoverProgress = (k === HOVER_WORD[0]) ? 1 : 0;
+    }
   }
 
   function sfxKonami() {
@@ -394,6 +437,10 @@
     var next = { x: head.x + dir.x, y: head.y + dir.y };
 
     if (mode === 'portal') {
+      next.x = (next.x + GRID) % GRID;
+      next.y = (next.y + GRID) % GRID;
+    } else if (ghostMode) {
+      // GHOST MODE easter egg: walls phase — classic mode wraps like portal.
       next.x = (next.x + GRID) % GRID;
       next.y = (next.y + GRID) % GRID;
     } else if (next.x < 0 || next.x >= GRID || next.y < 0 || next.y >= GRID) {
@@ -696,6 +743,7 @@
     }
 
     // Snake (interpolated tail -> head)
+    if (ghostMode) ctx.globalAlpha = 0.55;
     for (var i = snake.length - 1; i >= 0; i--) {
       var p = lerpSegment(prevSnake[i], snake[i], alpha);
       var isHead = i === 0;
@@ -780,6 +828,7 @@
     }
 
     // Particles
+    ctx.globalAlpha = 1;
     for (var pi = 0; pi < particles.length; pi++) {
       var pt = particles[pi];
       var pAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -872,6 +921,7 @@
     }
 
     handleKonamiKey(key);
+    handleHoverKey(key);
 
     if (key === 'p' || key === 'P' || key === 'Escape') {
       if (state === 'running' || state === 'paused') togglePause();
@@ -975,6 +1025,7 @@
         bonusFood: bonusFood,
         muted: muted,
         glowMode: glowMode,
+        ghostMode: ghostMode,
       };
     },
     start: startGame,
@@ -991,6 +1042,8 @@
       applyGlow();
     },
     resetKonami: function () { konamiProgress = 0; },
+    setGhost: setGhost,
+    resetHover: function () { hoverProgress = 0; },
     spawnBonusAt: function (x, y) {
       bonusFood = { x: x, y: y, remainingMs: BONUS_DURATION_MS, durationMs: BONUS_DURATION_MS };
     },
@@ -999,6 +1052,7 @@
   // Boot
   loadMute();
   loadGlow();
+  loadGhost();
   initGame();
   requestAnimationFrame(frame);
 })();

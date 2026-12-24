@@ -793,14 +793,24 @@ function updateShop() {
 /** Lightweight affordability refresh (called on click/tick without full rebuild). */
 function updateShopAffordability() {
   const items = els.shop.querySelectorAll('.upgrade-card');
+  let newlyUnlocked = false;
   items.forEach((btn) => {
     const def = UPGRADE_DEFS.find((d) => d.id === btn.dataset.upgrade);
-    if (!def || state.lifetimeStardust < def.unlockAt) return;
+    if (!def) return;
+    // BUG-CLICKER-1: an item that crosses its unlock threshold during passive
+    // income must become visible here, not wait for a purchase/reload.
+    const unlocked = state.lifetimeStardust >= def.unlockAt;
+    if (unlocked && btn.style.display === 'none') {
+      newlyUnlocked = true;
+      return;
+    }
+    if (!unlocked) return;
     const affordable = state.stardust >= getUpgradeCost(def);
     btn.disabled = !affordable;
     btn.classList.toggle('disabled', !affordable);
     btn.classList.toggle('purchased', getUpgradeCount(def.id) > 0 && !affordable);
   });
+  if (newlyUnlocked) updateShop(); // full refresh: unhide + render newly-unlocked cards
 }
 
 /** Purchase one unit of an upgrade if affordable. */

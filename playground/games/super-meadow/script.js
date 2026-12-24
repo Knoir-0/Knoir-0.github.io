@@ -30,6 +30,13 @@ const START_HEARTS = 2;        // damage buffer before a hit is lethal
 const MAX_HEARTS = 4;
 const DOUBLE_JUMP_VEL = 680;   // slightly weaker second jump
 
+// 🌙 LUNA MODE easter egg: type L-U-N-A to walk on the moon.
+const LUNA_WORD = 'LUNA';
+const LUNA_KEY = 'super-meadow-luna';
+const LUNA_GRAVITY_MUL = 0.42;    // floaty, but still snappy
+const LUNA_MAX_FALL_MUL = 0.5;    // gentle terminal velocity
+let lunaMode = false;
+
 const COIN_SCORE = 50;
 const COINS_PER_LIFE = 50;     // every 50 coins awards a 1-UP extra life
 const STOMP_SCORE = 100;
@@ -284,6 +291,7 @@ const game = {
   comboTimer: 0,
   bestLevel: loadBestLevel(),
   muted: loadMuted(),
+  lunaSeq: 0,          // 🌙 LUNA MODE egg typing progress
   checkpoint: null,   // { x, y } respawn point set by touching a checkpoint flag
   banner: null,       // { text, life, max } brief level-intro banner
 };
@@ -328,6 +336,29 @@ function saveBestLevel() {
 function loadMuted() {
   try { return localStorage.getItem('super-meadow-muted') === '1'; }
   catch { return false; }
+}
+
+// 🌙 LUNA MODE persistence (like other eggs, survives reloads)
+function loadLuna() {
+  try { return localStorage.getItem(LUNA_KEY) === '1'; }
+  catch { return false; }
+}
+
+function saveLuna() {
+  try { localStorage.setItem(LUNA_KEY, lunaMode ? '1' : '0'); }
+  catch { /* ignore */ }
+}
+
+function lunaActive() {
+  return lunaMode;
+}
+
+function gravNow() {
+  return lunaMode ? GRAVITY * LUNA_GRAVITY_MUL : GRAVITY;
+}
+
+function fallCap() {
+  return lunaMode ? MAX_FALL * LUNA_MAX_FALL_MUL : MAX_FALL;
 }
 
 function saveMuted() {
@@ -427,6 +458,7 @@ const KEY_MAP = {
 };
 
 window.addEventListener('keydown', (e) => {
+  handleLunaKey(e.code);
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (game.state === STATE.PLAYING) pauseGame();
     else if (game.state === STATE.PAUSED) resumeGame();
@@ -481,6 +513,42 @@ function handleOverlayAction() {
   else if (game.state === STATE.LEVEL_CLEAR) nextLevel();
   else if (game.state === STATE.DEAD) respawn();
   else if (game.state === STATE.GAME_OVER || game.state === STATE.VICTORY) startNewGame();
+}
+
+// 🌙 LUNA MODE egg: type L-U-N-A anywhere to toggle moon gravity.
+function handleLunaKey(code) {
+  var letter = null;
+  if (code === 'KeyL') letter = 'L';
+  else if (code === 'KeyU') letter = 'U';
+  else if (code === 'KeyN') letter = 'N';
+  else if (code === 'KeyA') letter = 'A';
+  if (!letter) { game.lunaSeq = 0; return; }
+  if (letter === LUNA_WORD[game.lunaSeq]) {
+    game.lunaSeq++;
+    if (game.lunaSeq >= LUNA_WORD.length) {
+      game.lunaSeq = 0;
+      toggleLuna();
+    }
+  } else if (letter === LUNA_WORD[0]) {
+    game.lunaSeq = 1; // allow starting over with L
+  } else {
+    game.lunaSeq = 0;
+  }
+}
+
+function toggleLuna() {
+  lunaMode = !lunaMode;
+  saveLuna();
+  if (player && !player.dead) {
+    player.vy = Math.min(player.vy, lunaMode ? -300 : player.vy); // little celebratory hop
+  }
+  ensureAudio();
+  sfx.powerup();
+  game.banner = {
+    text: lunaMode ? '🌙 LUNA MODE — low gravity!' : '🌙 Luna mode off',
+    life: 2.2,
+    max: 2.2,
+  };
 }
 
 overlayButton.addEventListener('click', () => {
@@ -817,7 +885,7 @@ function updatePlayer(dt) {
   // Gravity
   const prevVy = p.vy;
   const wasOnGround = p.onGround;
-  p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL);
+  p.vy = Math.min(p.vy + gravNow() * dt, fallCap());
 
   moveEntity(p, dt);
   platformCollide(p, dt);
@@ -958,7 +1026,7 @@ function updateEnemies(dt) {
     // Only activate near the camera to save cycles
     if (e.x < game.cameraX - 200 || e.x > game.cameraX + VIEW_W + 300) continue;
 
-    e.vy = Math.min(e.vy + GRAVITY * dt, MAX_FALL);
+    e.vy = Math.min(e.vy + gravNow() * dt, fallCap());
     e.hitWall = 0;
     moveEntity(e, dt);
     if (e.hitWall) e.vx = -e.hitWall * e.speed; // turn around at walls (resolveHorizontal zeroes vx, so flip by wall side)
@@ -1991,7 +2059,7 @@ function frame(now) {
     updatePlatforms(dt);
     if (player && player.dead) {
       // Death hop: the dying player arcs off-screen while the world waits
-      player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL);
+      player.vy = Math.min(player.vy + gravNow() * dt, fallCap());
       player.y += player.vy * dt;
     } else {
       updatePlayer(dt);
@@ -2008,7 +2076,7 @@ function frame(now) {
     }
   } else if (game.state === STATE.DEAD && player && player.dead) {
     // Death hop animation
-    player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL);
+    player.vy = Math.min(player.vy + gravNow() * dt, fallCap());
     player.y += player.vy * dt;
   }
 
@@ -2039,6 +2107,7 @@ function frame(now) {
 /* --------------------------------------------------------------------------
    Boot
    -------------------------------------------------------------------------- */
+lunaMode = loadLuna();
 loadLevel(0);          // show level 1 behind the start overlay
 renderHud();
 renderLives();
@@ -2046,3 +2115,27 @@ renderTimer();
 renderMuteBtn();
 renderLevelSelect();
 requestAnimationFrame(frame);
+
+/* --------------------------------------------------------------------------
+   Test hooks
+   -------------------------------------------------------------------------- */
+window.__meadow = {
+  state: function () {
+    return {
+      state: game.state, levelIndex: game.levelIndex, score: game.score,
+      lives: game.lives, hearts: game.hearts, coins: game.coins,
+      luna: lunaMode, banner: game.banner ? game.banner.text : null,
+    };
+  },
+  start: startNewGame,
+  loadLevel: startLevel,
+  luna: lunaActive,
+  setLuna: function (on) {
+    if (lunaMode !== !!on) toggleLuna();
+    return lunaMode;
+  },
+  grav: gravNow,
+  player: function () {
+    return player ? { x: player.x, y: player.y, vy: player.vy, onGround: player.onGround, dead: player.dead } : null;
+  },
+};

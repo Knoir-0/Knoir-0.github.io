@@ -570,6 +570,9 @@
   // Input
   // ------------------------------------------------------------------
   document.addEventListener('keydown', (ev) => {
+    // BUG-INV-1: OS key auto-repeat must not re-trigger pause — holding P
+    // would otherwise flicker playing↔paused ~30×/s.
+    if (ev.repeat) return;
     switch (ev.code) {
       case 'ArrowLeft': case 'KeyA':
         keys.left = true; ev.preventDefault(); break;

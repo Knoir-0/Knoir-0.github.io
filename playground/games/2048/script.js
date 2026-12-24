@@ -632,8 +632,16 @@
 
   // Events
   document.addEventListener('keydown', function (e) {
-    handleRainbowLetter(e.code);
-    handleChickenLetter(e.code);
+    // Consume letter keys while a secret word is partially typed so they
+    // don't also trigger movement / restart fall-through (BUG-2048-1).
+    if (/^Key[A-Z]$/.test(e.code) && (rainbowSeq > 0 || chickenSeq > 0)) {
+      var consumedRainbow = handleRainbowLetter(e.code);
+      var consumedChicken = handleChickenLetter(e.code);
+      if (consumedRainbow || consumedChicken) return;
+    } else {
+      handleRainbowLetter(e.code);
+      handleChickenLetter(e.code);
+    }
     var key = e.key;
     if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
       e.preventDefault();

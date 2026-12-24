@@ -8,6 +8,8 @@
   const H = canvas.height;
 
   const SAVE_KEY = 'pegPanicBest_v1';
+  const GOLDEN_KEY = 'pegPanicGolden_v1';
+  const GOLDEN_WORD = 'golden'; // easter egg: type G-O-L-D to enable golden mode
 
   // ---------- physics tuning ----------
   const GRAVITY = 700;          // px/s^2
@@ -40,6 +42,8 @@
     ballAge: 0,
     lastFreeHit: 0,
     roundReason: '',
+    golden: loadGolden(),        // easter egg: golden pegs, double points
+    goldenSeq: 0,                // easter egg: progress through GOLDEN_WORD
   };
 
   // ---------- dom ----------
@@ -74,6 +78,54 @@
     } catch (_) { /* ignore */ }
   }
 
+  // ---------- easter egg: golden mode ----------
+  function loadGolden() {
+    try {
+      return localStorage.getItem(GOLDEN_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function saveGolden() {
+    try {
+      localStorage.setItem(GOLDEN_KEY, state.golden ? '1' : '0');
+    } catch (_) { /* ignore */ }
+  }
+
+  function setGolden(on, announce) {
+    state.golden = !!on;
+    state.goldenSeq = 0;
+    for (const peg of state.pegs) {
+      peg.hue = state.golden ? 48 : peg.hue0;
+    }
+    saveGolden();
+    if (announce) {
+      state.floats.push({
+        x: W / 2, y: 90,
+        text: state.golden ? '✨ GOLDEN MODE! 2x points' : 'golden off',
+        life: 1.6,
+        color: state.golden ? '#ffd45e' : '#8fa0e8',
+      });
+      spawnParticles(W / 2, 80, '#ffd45e', state.golden ? 24 : 8);
+      beep(state.golden ? 880 : 440, 0.15, 'triangle', 0.05);
+      if (state.golden) beep(1175, 0.2, 'triangle', 0.04);
+    }
+  }
+
+  // Advance the egg sequence with a single letter. Wrong letters reset progress
+  // (a 'g' restarts the sequence instead of clearing it entirely).
+  function feedEggLetter(ch) {
+    const c = ch.toLowerCase();
+    if (c === GOLDEN_WORD[state.goldenSeq]) {
+      state.goldenSeq++;
+      if (state.goldenSeq >= GOLDEN_WORD.length) setGolden(!state.golden, true);
+      return true; // consumed
+    }
+    state.goldenSeq = c === GOLDEN_WORD[0] ? 1 : 0;
+    return false;
+  }
+
   // ---------- audio ----------
   let audioCtx = null;
   function beep(freq, dur = 0.06, type = 'square', gain = 0.04) {
@@ -104,7 +156,7 @@
       for (let i = 0; i < row.count; i++) {
         const x = W / 2 - row.spread / 2 + (row.spread / (row.count - 1)) * i;
         const y = row.y + (ri % 2 === 1 ? 12 : 0);
-        pegs.push({ x, y, r: PEG_R, kind: 'normal', hue: 300 + ri * 25, hit: false, glow: 0 });
+        pegs.push({ x, y, r: PEG_R, kind: 'normal', hue: state.golden ? 48 : 300 + ri * 25, hue0: 300 + ri * 25, hit: false, glow: 0 });
       }
     });
     // bonus pegs (gold, worth more)
@@ -113,9 +165,9 @@
       { x: W / 2, y: 210 },
       { x: W / 2 + 120, y: 290 },
     ];
-    bonus.forEach(b => pegs.push({ x: b.x, y: b.y, r: PEG_R + 1, kind: 'bonus', hue: 48, hit: false, glow: 0 }));
+    bonus.forEach(b => pegs.push({ x: b.x, y: b.y, r: PEG_R + 1, kind: 'bonus', hue: 48, hue0: 48, hit: false, glow: 0 }));
     // free ball peg (blue) — hitting it grants an extra ball mid-flight
-    pegs.push({ x: W / 2, y: 380, r: PEG_R + 2, kind: 'free', hue: 190, hit: false, glow: 0 });
+    pegs.push({ x: W / 2, y: 380, r: PEG_R + 2, kind: 'free', hue: 190, hue0: 190, hit: false, glow: 0 });
     return pegs;
   }
 
@@ -201,7 +253,7 @@
     peg.hit = true;
     peg.glow = 1;
     state.combo++;
-    const base = peg.kind === 'bonus' ? 25 : 10;
+    const base = (peg.kind === 'bonus' ? 25 : 10) * (state.golden ? 2 : 1);
     const mult = 1 + Math.floor((state.combo - 1) / 3);
     const gained = base * mult;
     state.score += gained;
@@ -414,6 +466,10 @@
       e.preventDefault();
       if (state.phase === 'aiming') fire();
     }
+    // Easter egg: typing G-O-L-D (any time) toggles golden mode.
+    if (/^[a-z]$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (feedEggLetter(e.key)) e.preventDefault();
+    }
   });
 
   overlayButton.addEventListener('click', () => {
@@ -593,5 +649,9 @@
     targetsLeft,
     loadBest,
     SAVE_KEY,
+    GOLDEN_KEY,
+    golden() { return state.golden; },
+    setGolden(on) { setGolden(!!on, true); },
+    resetEggSeq() { state.goldenSeq = 0; },
   };
 })();

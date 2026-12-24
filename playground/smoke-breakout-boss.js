@@ -191,7 +191,42 @@ async function main() {
     check('5. Boss decays after ~8s and paddle returns to base width',
       s5.active === false && s5.paddleW < 95, `active=${s5.active} paddleW=${Math.round(s5.paddleW)}`);
 
-    // 6. New game clears boss state entirely.
+    // 6. BUG-BOSS-1 regression: Wide power-up x BOSS-mode paddle width.
+    //    Catch Wide BEFORE launching the ball so the capsule lands cleanly
+    //    (no risk of ball fumbling / game over interrupting the sim).
+    //    Wide lasts 12s, BOSS 8s, so catching Wide right after BOSS starts
+    //    gives ~4s of overlapping Wide-while-boss window, then wide-only.
+    await evalJs(`window.__breakout.start(); true`);
+    await evalJs(`window.__breakout.spawnPowerup('W'); true`);
+    // Ball is stuck on the paddle (never launched), so step() only decays
+    // the buff; step the capsule into the paddle and catch it.
+    await evalJs(`(function(){ for (var i = 0; i < 60; i++) { window.__breakout.step(0.05); if (window.__breakout.state().buffs.wide > 0) break; } return window.__breakout.state().buffs.wide > 0; })()`);
+    const s6w = await evalJs(`({wide: window.__breakout.state().buffs.wide, phase: window.__breakout.state().phase})`);
+    check('6a. Wide capsule caught (ball stuck, no game-over risk)',
+      s6w.wide > 0 && s6w.phase === 'playing', `wide=${s6w.wide.toFixed(1)} phase=${s6w.phase}`);
+    // Now trigger BOSS while Wide is active; paddle must go to 200, NOT 136.
+    await evalJs(`window.__breakout.resetBoss(); window.__breakout.boss(); true`);
+    await evalJs(`(function(){ for (var i = 0; i < 120; i++) window.__breakout.step(0.016); return true; })()`);
+    const s6b = await evalJs(`({boss: window.__breakout.bossActive(), wide: window.__breakout.state().buffs.wide, paddleW: window.__breakout.state().paddleW})`);
+    check('6b. Wide pickup during BOSS does not shrink golden paddle (BUG-BOSS-1)',
+      s6b.boss === true && s6b.wide > 0 && s6b.paddleW > 150,
+      `boss=${s6b.boss} wide=${s6b.wide.toFixed(1)} paddleW=${Math.round(s6b.paddleW)}`);
+    // Ride out the boss window (8s). Wide (12s) outlives it; boss-end path
+    // (line 650) must set targetW = PADDLE_WIDE_W, and the paddle must then
+    // lerp to ~136 while wide is still active.
+    await evalJs(`(function(){ for (var i = 0; i < 400 && window.__breakout.bossActive(); i++) window.__breakout.step(0.05); for (var j = 0; j < 40; j++) window.__breakout.step(0.016); return true; })()`);
+    const s6c = await evalJs(`({boss: window.__breakout.bossActive(), wide: window.__breakout.state().buffs.wide, paddleW: window.__breakout.state().paddleW})`);
+    check('6c. After BOSS ends with Wide still active, paddle widens to 136',
+      s6c.boss === false && s6c.wide > 0 && Math.abs(s6c.paddleW - 136) < 3,
+      `boss=${s6c.boss} wide=${s6c.wide.toFixed(1)} paddleW=${Math.round(s6c.paddleW)}`);
+    // Finally let the wide buff expire; paddle must return to base 92.
+    await evalJs(`(function(){ for (var i = 0; i < 400 && window.__breakout.state().buffs.wide > 0; i++) window.__breakout.step(0.05); for (var j = 0; j < 200; j++) window.__breakout.step(0.016); return true; })()`);
+    const s6d = await evalJs(`({wide: window.__breakout.state().buffs.wide, paddleW: window.__breakout.state().paddleW})`);
+    check('6d. After Wide expiry (boss inactive), paddle returns to base 92',
+      s6d.wide === 0 && s6d.paddleW < 95, `wide=${s6d.wide.toFixed(1)} paddleW=${Math.round(s6d.paddleW)}`);
+    await evalJs(`window.__breakout.resetBoss(); true`);
+
+    // 7. New game clears boss state entirely.
     await evalJs('window.__breakout.boss(); window.__breakout.start(); true');
     const s6 = await evalJs('({active: window.__breakout.bossActive(), paddleW: window.__breakout.state().paddleW})');
     check('6. startNewGame resets boss state', s6.active === false && s6.paddleW < 95, `paddleW=${Math.round(s6.paddleW)}`);

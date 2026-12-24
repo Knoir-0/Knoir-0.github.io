@@ -372,10 +372,8 @@
       // Dropped fruit costs a life (bombs are fine to let fall).
       if (f.y - f.r > H + 10 && f.vy > 0) {
         state.fruits.splice(i, 1);
-        state.drops++;
         if (f.kind === 'fruit') {
-          if (!f.golden) loseLife('drop', f.x, undefined);
-          else state.drops--; // a missed golden star is no crime
+          if (!f.golden) { state.drops++; loseLife('drop', f.x, undefined); }
           if (!state.running) return;
         }
       }

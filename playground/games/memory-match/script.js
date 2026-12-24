@@ -70,6 +70,12 @@
   var muted = false;
   var cardElements = [];
 
+  // --- Easter egg: 🫣 PEEKABOO ---
+  // Type "peekaboo" anytime and the whole board does a surprise Peek,
+  // free of charge (no +2 moves cost). Pure delight for keyboard explorers.
+  var PEEKABOO_WORD = 'peekaboo';
+  var typeBuf = '';
+
   // Web Audio
   var audioCtx = null;
   function ensureAudio() {
@@ -191,6 +197,14 @@
     streakToastEl.style.animation = '';
   }
 
+  function showPeekabooToast() {
+    streakToastEl.textContent = '\u{1F92A} Peekaboo! Free peek!';
+    streakToastEl.classList.remove('hidden');
+    streakToastEl.style.animation = 'none';
+    void streakToastEl.offsetWidth;
+    streakToastEl.style.animation = '';
+  }
+
   function startTimer() {
     if (timerId !== null) return;
     timerId = setInterval(function () {
@@ -300,8 +314,9 @@
     }
   }
 
-  function triggerPeek() {
+  function triggerPeek(free) {
     if (peekUsed || isPeeking || won) return;
+    var isFree = free === true;
     clearPendingMismatch();
     // Flip back any single uncompleted open card cleanly
     flipped.forEach(function (c) {
@@ -310,13 +325,16 @@
     });
     flipped = [];
 
-    peekUsed = true;
     isPeeking = true;
-    peekBtn.disabled = true;
-    moves += 2;
-    movesEl.textContent = String(moves);
+    peekUsed = true; // the peekaboo peek consumes the one-per-game peek, but costs no moves
+    if (!isFree) {
+      moves += 2;
+      movesEl.textContent = String(moves);
+    }
+    peekBtn.disabled = true; // stays disabled while peeking (and forever if used)
     startTimer();
     sfxFlip();
+    if (isFree) showPeekabooToast();
 
     cardElements.forEach(function (c) {
       if (!c.classList.contains('matched')) c.classList.add('peeking');
@@ -395,6 +413,7 @@
     bestStreak = 0;
     seconds = 0;
     won = false;
+    typeBuf = '';
 
     movesEl.textContent = '0';
     timerEl.textContent = '0:00';
@@ -427,6 +446,18 @@
     if (e.key === 'r' || e.key === 'R') {
       init();
       return;
+    }
+
+    // --- Easter egg: 🫣 PEEKABOO (word tracking) ---
+    // Letter keys only, and only while the game is still going.
+    if (!won && typeof e.key === 'string' && e.key.length === 1 && /[a-z]/i.test(e.key)) {
+      var letter = e.key.toLowerCase();
+      typeBuf += letter;
+      if (typeBuf.length > PEEKABOO_WORD.length) typeBuf = typeBuf.slice(-PEEKABOO_WORD.length);
+      if (typeBuf === PEEKABOO_WORD) {
+        typeBuf = '';
+        triggerPeek(true);
+      }
     }
 
     // Arrow navigation across cards

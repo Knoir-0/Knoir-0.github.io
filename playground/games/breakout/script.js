@@ -430,7 +430,7 @@
 
     if (p.type === 'W') {
       buffs.wide = spec.duration;
-      paddle.targetW = PADDLE_WIDE_W;
+      paddle.targetW = bossActive() ? PADDLE_BOSS_W : PADDLE_WIDE_W;
     } else if (p.type === 'F') {
       buffs.fire = spec.duration;
     } else if (p.type === 'S') {
@@ -642,7 +642,7 @@
     var prevSlow = buffs.slow > 0;
     if (buffs.wide > 0) {
       buffs.wide = Math.max(0, buffs.wide - dt);
-      if (buffs.wide === 0 && !bossActive()) paddle.targetW = PADDLE_BASE_W;
+      if (buffs.wide === 0) paddle.targetW = bossActive() ? PADDLE_BOSS_W : PADDLE_BASE_W;
     }
     if (bossT > 0) {
       bossT = Math.max(0, bossT - dt);

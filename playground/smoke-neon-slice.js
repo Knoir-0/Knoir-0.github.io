@@ -180,6 +180,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     })()`);
     check('missed golden star costs nothing (drops unchanged)', s6.lives === 1 && s6.drops === 1, JSON.stringify(s6));
 
+    // 8b. BUG-SLICE-1: unsliced bombs falling off-screen must not inflate the dropped stat
+    const s6b = await evalJs(`(() => {
+      const h = window.__neonSlice;
+      h.clearFruits();
+      h.spawnBombNow(240, 200);
+      h.dropAll();
+      h.updateOnce(0.016);
+      const s = h.state();
+      return { drops: s.drops, lives: s.lives, fruits: s.fruits.length };
+    })()`);
+    check('unsliced bomb does not count as dropped, costs no life',
+      s6b.drops === 1 && s6b.lives === 1 && s6b.fruits === 0, JSON.stringify(s6b));
+
     // 9. End of round via clock
     await evalJs(`window.__neonSlice.setTimeLeft(0.01)`);
     await sleep(400);

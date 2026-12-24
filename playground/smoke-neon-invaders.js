@@ -10,6 +10,8 @@
 // Also regression-checks NI3: touch controls must release held keys on
 // touchcancel (browsers fire it when a system gesture steals the touch;
 // without a handler, fireHeld / move keys stuck on).
+// Also regression-checks BUG-INV-1: pause toggle (P/Escape) must ignore OS
+// key auto-repeat — holding P used to flicker playing<->paused ~30x/s.
 //
 // Launches a local static server on PORT (or random if busy) plus a dedicated
 // Chrome on CDP_PORT with --remote-debugging-pipe, drives the game via the
@@ -225,6 +227,36 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       checks.push(['NI3: CDP touchStart reaches FIRE button', heldBeforeCancel === true]);
       checks.push(['NI3 regression: CDP touchCancel clears fireHeld', heldAfterCdpCancel === false]);
     }
+
+    // --- BUG-INV-1: pause toggle must ignore OS key auto-repeat ---
+    // Holding P fires keydown repeatedly with repeat:true; without an
+    // e.repeat guard, each repeat flips playing<->paused (~30/s flicker).
+    // Synthetic KeyboardEvent dispatch exercises the real keydown handler.
+    const pauseRepeat = await evalJs(`(() => {
+      const N = window.__neonInvaders;
+      N.start();
+      const key = (code, repeat) => document.dispatchEvent(
+        new KeyboardEvent('keydown', { code, repeat, bubbles: true, cancelable: true }));
+      key('KeyP', false);                 // pause
+      const afterFirst = N.state().state;
+      const overlayAfterFirst = N.getOverlay().hidden;
+      key('KeyP', true);                  // auto-repeat while paused: must be ignored
+      key('KeyP', true);
+      const afterRepeats = N.state().state;
+      key('KeyP', false);                 // real keypress resumes
+      const afterResume = N.state().state;
+      const overlayAfterResume = N.getOverlay().hidden;
+      // Escape must behave the same (also guarded)
+      key('Escape', true);                // repeat while playing: ignored
+      const escapeRepeat = N.state().state;
+      return { afterFirst, overlayAfterFirst, afterRepeats, afterResume, overlayAfterResume, escapeRepeat };
+    })()`);
+    checks.push(['BUG-INV-1: KeyP pauses from playing', pauseRepeat.afterFirst === 'paused']);
+    checks.push(['BUG-INV-1: pause shows overlay', pauseRepeat.overlayAfterFirst === false]);
+    checks.push(['BUG-INV-1 regression: key repeat does NOT unpause', pauseRepeat.afterRepeats === 'paused']);
+    checks.push(['BUG-INV-1: fresh KeyP press resumes', pauseRepeat.afterResume === 'playing']);
+    checks.push(['BUG-INV-1: resume hides overlay', pauseRepeat.overlayAfterResume === true]);
+    checks.push(['BUG-INV-1: Escape key repeat ignored too', pauseRepeat.escapeRepeat === 'playing']);
 
     // --- NI1: "New high score!" banner on tie / beat / under ---
     const reloadAndRun = async (storedBest, finalScore) => {

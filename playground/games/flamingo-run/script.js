@@ -21,6 +21,31 @@
   const SAVE_KEY = 'flamingoRunBest_v1';
   const MUTE_KEY = 'flamingoRunMuted_v1';
 
+  // 🦩 SECRET EGG: type the word "SUNSCREEN" (anywhere, any time) to unlock
+  // SUNSCREEN MODE — the flamingo sports neon sunglasses and an SPF glow, and
+  // for the rest of the session every seagull is politely on strike (no gull
+  // obstacles spawn). Persists via localStorage; re-type to toggle off.
+  const SUNSCREEN_WORD = 'sunscreens';
+  const SUNSCREEN_KEY = 'flamingoRunSunscreens_v1';
+  let sunscreenTyped = '';
+  let sunscreen = false;
+  try { sunscreen = window.localStorage.getItem(SUNSCREEN_KEY) === '1'; } catch { /* ignore */ }
+
+  function handleSunscreenLetter(ch) {
+    if (!ch || ch.length !== 1 || !/[a-z]/i.test(ch)) return;
+    sunscreenTyped = (ch.toLowerCase() === SUNSCREEN_WORD[sunscreenTyped.length])
+      ? sunscreenTyped + ch.toLowerCase()
+      : '';
+    if (sunscreenTyped.length === SUNSCREEN_WORD.length) {
+      sunscreenTyped = '';
+      sunscreen = !sunscreen;
+      try { window.localStorage.setItem(SUNSCREEN_KEY, sunscreen ? '1' : '0'); } catch { /* ignore */ }
+      if (!sunscreen) state.obstacles = state.obstacles.filter((o) => o.kind !== 'gull');
+      ensureAudio();
+      sfx.ding();
+    }
+  }
+
   // Obstacle catalog. w/h are hitbox sizes; y is offset above ground.
   const OBSTACLES = {
     palmSmall:  { w: 26, h: 48, y: 0, kind: 'palm' },
@@ -244,6 +269,11 @@
     const pool = ['palmSmall'];
     if (state.bigsUnlocked) pool.push('palmBig', 'palmCluster', 'palmSmall');
     if (state.gullsUnlocked) pool.push('gullLow', 'gullHigh');
+    if (sunscreen) {
+      // Seagulls are on strike — palms only.
+      const palms = pool.filter((t) => t.indexOf('palm') === 0);
+      return palms[Math.floor(rand() * palms.length)];
+    }
     return pool[Math.floor(rand() * pool.length)];
   }
 
@@ -572,6 +602,12 @@
     const pink = '#ff7fa8';
     const pinkDark = '#e8537f';
 
+    if (sunscreen) {
+      ctx.save();
+      ctx.shadowColor = '#ffd75e';
+      ctx.shadowBlur = 18;
+    }
+
     ctx.lineCap = 'round';
 
     // Legs
@@ -672,6 +708,27 @@
     ctx.beginPath(); ctx.arc(hx + 2.5, hy - 2.5, 2.2, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#222';
     ctx.beginPath(); ctx.arc(hx + 3, hy - 2.5, 1.2, 0, Math.PI * 2); ctx.fill();
+
+    // 😎 Secret: sunscreen mode gives the flamingo neon sunglasses
+    if (sunscreen) {
+      ctx.fillStyle = '#141428';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(hx - 2, hy - 5.5, 11, 6, 2);
+      else ctx.rect(hx - 2, hy - 5.5, 11, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#141428';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(hx - 2, hy - 4.5); ctx.lineTo(hx - 6, hy - 6); // arm back
+      ctx.stroke();
+      // lens glint
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(hx + 0.5, hy - 1.5); ctx.lineTo(hx + 3, hy - 4.5);
+      ctx.stroke();
+    }
+    if (sunscreen) ctx.restore();
   }
 
   function draw(nf) {
@@ -730,6 +787,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.repeat) return;
+    if (e.key && e.key.length === 1 && /[a-z]/i.test(e.key)) handleSunscreenLetter(e.key);
     if (isJumpKey(e)) {
       e.preventDefault();
       ensureAudio();
@@ -838,6 +896,12 @@
     togglePause,
     isMuted: () => muted,
     toggleMute,
+    isSunscreen: () => sunscreen,
+    setSunscreen: (on) => {
+      sunscreen = !!on;
+      try { window.localStorage.setItem(SUNSCREEN_KEY, sunscreen ? '1' : '0'); } catch { /* ignore */ }
+      if (!sunscreen) state.obstacles = state.obstacles.filter((o) => o.kind !== 'gull');
+    },
     addObstacle,
     clearObstacles: () => { state.obstacles.length = 0; },
     obstacleCount: () => state.obstacles.length,

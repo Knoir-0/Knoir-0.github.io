@@ -145,6 +145,14 @@
 
   document.addEventListener('keydown', function (e) {
     var k = e.key.toLowerCase();
+    // Pause toggle must work in both directions, even while paused.
+    // BUG-VOID-1: guard against OS key-repeat before toggling, else holding
+    // P auto-repeats ~30/s and flickers pause on/off.
+    if (!e.repeat && (k === 'p' || k === 'escape') && (mode === 'playing' || mode === 'paused')) { togglePause(); return; }
+    // While paused, no keys may be latched (prevents drift on resume).
+    if (mode === 'paused') return;
+    // OS key-repeat must not re-latch keys (drift on resume).
+    if (e.repeat) return;
     if (MOVE_KEYS[k] || k === ' ' || k === 'shift') {
       if (mode === 'playing' || mode === 'ready') e.preventDefault();
     }
@@ -152,7 +160,6 @@
     ensureAudio();
     if (mode === 'ready') { startGame(); return; }
     if (mode === 'over' && (k === ' ' || k === 'enter')) { resetAndHide(); return; }
-    if ((k === 'p' || k === 'escape') && (mode === 'playing' || mode === 'paused')) { togglePause(); return; }
     if (mode === 'playing' && (k === ' ' || k === 'shift')) tryDash();
   });
 

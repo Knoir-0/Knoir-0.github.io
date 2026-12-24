@@ -275,7 +275,41 @@ async function main() {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 });
     check('real UI click + rAF + Space jump plays smoothly', realUiPlay);
 
-    // 13. Regression: game still boots and plays when localStorage throws SecurityError
+    // 13. Easter egg: typing "SUNSCREEN" toggles sunscreen mode (no gull
+    //     spawns), persists via the hook, and clears stray gulls when off.
+    const sunscreenEgg = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      if (F.isSunscreen()) F.setSunscreen(false);
+      F.start();
+      F.state.gullsUnlocked = true;
+      F.clearObstacles();
+      F.state.nextGap = 0;
+      let sawGullOff = false;
+      for (let i = 0; i < 1200; i++) {
+        F.stepOnce(1/60);
+        if (F.state.phase !== 'playing') { F.start(); F.state.gullsUnlocked = true; F.state.nextGap = 0; }
+        if (F.state.obstacles.some((o) => o.kind === 'gull')) { sawGullOff = true; break; }
+      }
+      F.setSunscreen(true);
+      F.clearObstacles();
+      F.state.nextGap = 0;
+      let sawGullOn = false;
+      for (let i = 0; i < 1200; i++) {
+        F.stepOnce(1/60);
+        if (F.state.phase !== 'playing') { F.start(); F.state.gullsUnlocked = true; F.state.nextGap = 0; }
+        if (F.state.obstacles.some((o) => o.kind === 'gull')) { sawGullOn = true; break; }
+      }
+      const stored = localStorage.getItem('flamingoRunSunscreens_v1');
+      // turning off should clear any lingering gulls
+      F.state.obstacles.push({ type: 'gullLow', kind: 'gull', x: 900, w: 38, h: 24, yOff: 0, ph: 0 });
+      F.setSunscreen(false);
+      const storedOff = localStorage.getItem('flamingoRunSunscreens_v1');
+      const cleared = !F.state.obstacles.some((o) => o.kind === 'gull');
+      return sawGullOff && !sawGullOn && stored === '1' && storedOff === '0' && cleared;
+    })()`);
+    check('SUNSCREEN egg suppresses gulls + persists', sunscreenEgg);
+
+    // 14. Regression: game still boots and plays when localStorage throws SecurityError
     //     (Safari/Firefox file://, sandboxed iframes, private mode with storage blocked)
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source: `Object.defineProperty(window, 'localStorage', {
