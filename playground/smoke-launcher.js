@@ -321,6 +321,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       `!document.querySelector('.magic-confetti')`));
     check('no errors from magic egg', errors.length === 0, errors.join(' | '));
 
+    // 8d6. 🐶 dog easter egg — a good boy trots by (search "dog")
+    await evalJs(`(() => { const s = document.getElementById('game-search');
+      s.value = 'dog'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(50);
+    check('searching "dog" spawns a puppy', await evalJs(
+      `!!document.querySelector('.dog-rider')`));
+    check('dog hook reports the puppy', await evalJs(
+      `window.__launcher.dog() === true`));
+    check('the puppy trots across the page', await evalJs(
+      `(() => { const d = document.querySelector('.dog-rider');
+         return d.style.getPropertyValue('--dur').endsWith('s') &&
+                getComputedStyle(d).animationName.includes('dogTrot'); })()`));
+    check('dog clears the search box', await evalJs(
+      `document.getElementById('game-search').value === ''`));
+    check('dog does not hide any cards', await evalJs(
+      `[...document.querySelectorAll('.game-card[data-genre]')].every(c => !c.hidden)`));
+    check('petting the dog drops a bone', await evalJs(`(() => {
+      const d = document.querySelector('.dog-rider');
+      d.click();
+      return d.querySelectorAll('.bone-drop').length === 3 &&
+             d.querySelector('.bone-drop').style.getPropertyValue('--dx'); })()`));
+    check('the dog barks when petted', await evalJs(
+      `[...document.querySelectorAll('.party-toast')].some(t => t.textContent.includes('Woof'))`));
+    await evalJs(`(() => { window.__launcher.dogTrot();
+      return document.querySelectorAll('.dog-rider').length === 1; })()`);
+    check('only one dog at a time', await evalJs(
+      `document.querySelectorAll('.dog-rider').length === 1`));
+    await evalJs(`document.querySelector('.dog-rider').remove()`);
+    check('puppy trots off cleanly', await evalJs(
+      `!document.querySelector('.dog-rider')`));
+    check('no errors from dog egg', errors.length === 0, errors.join(' | '));
+
     // 8e. 🕳️ xyzzy easter egg — the legendary cave word
     await evalJs(`(() => { const s = document.getElementById('game-search');
       s.value = 'xyzzy'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);

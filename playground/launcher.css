@@ -847,6 +847,7 @@ body.gravity-mode .game-card-icon {
   .cookie-rider,
   .cookie-crumb,
   .confetti-piece,
+  .dog-rider,
   .game-card.card-knocked,
   .party-toast,
   .grid-empty.xyzzy-voice,
@@ -1020,6 +1021,47 @@ body.gravity-mode .game-card-icon {
   0%   { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
   90%  { opacity: 0.9; }
   100% { transform: translate(var(--drift, 0px), 112vh) rotate(var(--rot, 540deg)); opacity: 0; }
+}
+
+/* 🐶 Secret #13: dog — a good boy trots by (search "dog") */
+.dog-rider {
+  position: fixed;
+  bottom: 3vh;
+  left: 0;
+  z-index: 75;
+  font-size: 2.8rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 0 12px rgba(255, 190, 120, 0.5));
+  animation: dogTrot var(--dur, 6s) ease-in-out forwards;
+}
+
+@keyframes dogTrot {
+  0%   { transform: translateX(-10vw) translateY(0) rotate(0deg); }
+  10%  { transform: translateX(10vw)  translateY(-10px) rotate(-6deg); }
+  20%  { transform: translateX(28vw)  translateY(0)     rotate(0deg); }
+  30%  { transform: translateX(46vw)  translateY(-10px) rotate(-6deg); }
+  40%  { transform: translateX(62vw)  translateY(0)     rotate(0deg); }
+  50%  { transform: translateX(78vw)  translateY(-10px) rotate(-6deg); }
+  60%  { transform: translateX(92vw)  translateY(0)     rotate(0deg); }
+  100% { transform: translateX(112vw) translateY(-10px) rotate(-4deg); }
+}
+
+/* A bone or two drops when you pet the dog. */
+.bone-drop {
+  position: absolute;
+  left: 50%;
+  top: 70%;
+  font-size: 1.1rem;
+  pointer-events: none;
+  animation: boneDrop 1s ease-in var(--delay, 0s) forwards;
+}
+
+@keyframes boneDrop {
+  0%   { transform: translate(0, -10px) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), 26px) rotate(120deg); opacity: 0; }
 }
 
 /* 🌈 Title Tap easter egg — click the title 5x */

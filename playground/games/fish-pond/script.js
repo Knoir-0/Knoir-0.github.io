@@ -243,20 +243,6 @@
   const SHARK_WORD = 'SHARK';
   let sharkSeq = 0;
 
-  function spawnShark() {
-    const fromLeft = Math.random() < 0.5;
-    state.shark = {
-      x: fromLeft ? -70 : W + 70,
-      y: 110 + Math.random() * (H - 190),
-      vx: (fromLeft ? 1 : -1) * 85,
-      size: 34,
-      wiggle: Math.random() * Math.PI * 2,
-      wakeTimer: 0,
-    };
-    state.shake = Math.min(state.shake + 4, 8);
-    floatText(W / 2, 60, '\u{1F988} SHARK!', '#9fd8ff');
-  }
-
   function handleSharkLetter(code) {
     if (code.length !== 1 || !/^[A-Z]$/.test(code)) return;
     if (code === SHARK_WORD[sharkSeq]) {
@@ -273,76 +259,6 @@
   window.addEventListener('keydown', (e) => {
     if (e.key && e.key.length === 1 && /[a-zA-Z]/.test(e.key)) handleSharkLetter(e.key.toUpperCase());
   });
-
-  function drawShark(s) {
-    const dir = s.vx >= 0 ? 1 : -1;
-    const sc = 1 + Math.sin(state.time * 2 + s.wiggle) * 0.03;
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    ctx.scale(dir * sc, sc);
-    // soft shadow on the pond floor
-    ctx.save();
-    ctx.translate(0, 16);
-    ctx.fillStyle = 'rgba(3, 10, 20, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, s.size * 1.1, s.size * 0.28, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    // body
-    const bg = ctx.createLinearGradient(0, -s.size * 0.5, 0, s.size * 0.5);
-    bg.addColorStop(0, '#6b7d8f');
-    bg.addColorStop(1, '#39434e');
-    ctx.fillStyle = bg;
-    ctx.shadowColor = '#9fd8ff';
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, s.size, s.size * 0.38, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    // dorsal fin
-    ctx.beginPath();
-    ctx.moveTo(-s.size * 0.15, -s.size * 0.3);
-    ctx.lineTo(s.size * 0.05, -s.size * 0.75);
-    ctx.lineTo(s.size * 0.25, -s.size * 0.28);
-    ctx.closePath();
-    ctx.fill();
-    // pectoral fin
-    ctx.beginPath();
-    ctx.moveTo(s.size * 0.15, s.size * 0.15);
-    ctx.lineTo(-s.size * 0.05, s.size * 0.55);
-    ctx.lineTo(s.size * 0.35, s.size * 0.25);
-    ctx.closePath();
-    ctx.fill();
-    // tail (wiggles)
-    const tw = Math.sin(s.wiggle) * s.size * 0.12;
-    ctx.beginPath();
-    ctx.moveTo(-s.size * 0.85, 0);
-    ctx.lineTo(-s.size * 1.35, -s.size * 0.55 + tw);
-    ctx.lineTo(-s.size * 1.1, tw * 0.4);
-    ctx.lineTo(-s.size * 1.3, s.size * 0.4 + tw);
-    ctx.closePath();
-    ctx.fill();
-    // belly highlight
-    ctx.fillStyle = 'rgba(232, 247, 255, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(s.size * 0.1, s.size * 0.14, s.size * 0.6, s.size * 0.16, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // gill slits
-    ctx.strokeStyle = 'rgba(11, 14, 26, 0.5)';
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.moveTo(s.size * (0.42 - i * 0.1), -s.size * 0.12);
-      ctx.lineTo(s.size * (0.38 - i * 0.1), s.size * 0.1);
-      ctx.stroke();
-    }
-    // eye
-    ctx.fillStyle = '#0b0e1a';
-    ctx.beginPath();
-    ctx.arc(s.size * 0.68, -s.size * 0.1, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
 
   function tap(x, y) {
     if (!state.running) return;
@@ -741,6 +657,7 @@
       wiggle: 0,
       wakeTimer: 0,
     };
+    state.shake = Math.min(state.shake + 4, 8);
     state.ripples.push({ x: state.shark.x < 0 ? 8 : W - 8, y: state.shark.y, r: 2, max: 40, life: 1 });
     floatText(W / 2, 70, '🦈?!', '#9fd8ff');
   }

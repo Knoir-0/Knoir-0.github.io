@@ -315,6 +315,62 @@
     window.__launcher.confettiStorm = confettiStorm;
   }
 
+  // ===== Secret #13: dog — a good boy trots by 🐶 =====
+  // Type "dog" into the search box and a puppy trots across the page. Click
+  // him and he happily drops a bone. He only stops for treats and naps —
+  // he's gone in a few seconds either way.
+  var BARK_LINES = [
+    '\uD83D\uDC36 Woof!',
+    '\uD83D\uDC36 *happy tail wiggles*',
+    '\uD83D\uDC36 Boof. (He means it.)',
+  ];
+
+  function dogTrot() {
+    if (document.querySelector('.dog-rider')) return; // one dog at a time
+    var dog = document.createElement('div');
+    dog.className = 'dog-rider';
+    dog.setAttribute('role', 'button');
+    dog.setAttribute('aria-label', 'dog');
+    dog.textContent = '\uD83D\uDC36';
+    var dur = 5.4 + Math.random() * 1.4;
+    dog.style.setProperty('--dur', dur.toFixed(2) + 's');
+    var barks = 0;
+
+    dog.addEventListener('click', function () {
+      lightsOutToast(BARK_LINES[barks % BARK_LINES.length]);
+      barks++;
+      for (var i = 0; i < 3; i++) {
+        var bone = document.createElement('span');
+        bone.className = 'bone-drop';
+        bone.textContent = '\uD83E\uDDF4';
+        bone.style.setProperty('--dx', (Math.random() * 70 - 35).toFixed(0) + 'px');
+        bone.style.setProperty('--delay', (i * 0.08).toFixed(2) + 's');
+        dog.appendChild(bone);
+        (function (el) { setTimeout(function () { el.remove(); }, 1100); })(bone);
+      }
+    });
+
+    document.body.appendChild(dog);
+    // Safety net: the dog trots off (animation end) and never overstay.
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(function () { if (document.contains(dog)) dog.remove(); },
+      (reduced ? 4000 : (dur + 1) * 1000));
+  }
+
+  function maybeDog() {
+    if (!search || search.value.trim().toLowerCase() !== 'dog') return;
+    search.value = ''; // the dog does not fetch search results
+    applyFilter();
+    dogTrot();
+  }
+
+  if (search) {
+    search.addEventListener('input', maybeDog);
+    // Test hooks (harmless in normal use).
+    window.__launcher.dog = function () { return !!document.querySelector('.dog-rider'); };
+    window.__launcher.dogTrot = dogTrot;
+  }
+
   // ===== Secret #5: xyzzy =====
   // The legendary cave word from Colossal Cave Adventure. Type it into the
   // search box (it matches nothing) and the "no games match" line answers
