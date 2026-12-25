@@ -142,6 +142,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('after zen, mine click ends the game again', await evalJs(
       `window.__minesweeper.state().over === true`));
 
+    // 6b. REGRESSION (BUG-MINE-1): in zen mode, bloomed mines must not
+    // inflate revealedCount, or the exact-equality win check (71 safe cells)
+    // can never fire and the board deadlocks. Use a 10-mine board so
+    // "all safe cells revealed" == the win threshold.
+    await evalJs(`window.__minesweeper.reset();
+      try { localStorage.removeItem('minesweeper-best-time'); } catch (e) {}
+      window.__minesweeper.zen();
+      window.__minesweeper.placeKnownBoard([0,1,2,3,4,5,6,7,8,9]);
+      window.__minesweeper.reveal(0);`);
+    check('zen mine bloom does not count toward revealedCount', await evalJs(
+      `window.__minesweeper.state().revealedCount === 0 &&
+       window.__minesweeper.state().over === false`));
+    await evalJs(`(function () {
+      for (var i = 10; i < 81; i++) window.__minesweeper.reveal(i);
+    })()`);
+    check('win fires after bloomed mine + all safe cells revealed', await evalJs(
+      `window.__minesweeper.state().over === true &&
+       window.__minesweeper.state().revealedCount === 71 &&
+       window.__minesweeper.state().flags === 10`));
+    check('win overlay is shown', await evalJs(
+      `!document.getElementById('overlay').classList.contains('hidden') &&
+       document.getElementById('overlay-title').textContent === 'Field Cleared!'`));
+    check('best time saved on zen win', await evalJs(
+      `localStorage.getItem('minesweeper-best-time') !== null`));
+
+    // 6c. Non-zen path unchanged: mine click still ends the game.
+    await evalJs(`window.__minesweeper.reset();
+      window.__minesweeper.placeKnownBoard([0,1,2,3,4,5,6,7,8,9]);
+      window.__minesweeper.reveal(0);`);
+    check('non-zen mine click still explodes (regression guard)', await evalJs(
+      `window.__minesweeper.state().over === true &&
+       document.getElementById('overlay-title').textContent === 'Boom!'`));
+
     // 7. New game clears zen
     await evalJs(`window.__minesweeper.zen(); window.__minesweeper.reset();`);
     check('reset clears zen state', await evalJs(

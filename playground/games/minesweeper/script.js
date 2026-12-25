@@ -166,6 +166,13 @@
     if (cell.mine) {
       if (zenT > 0) {
         // ZEN MODE: the mine blooms into a flower instead of exploding.
+        // Undo the revealedCount bump above so the win check (which counts
+        // only safe cells) stays exact — otherwise every bloomed mine
+        // permanently inflates the count and the board can never be won.
+        // Undo the revealedCount bump above so the win check (which counts
+        // only safe cells) stays exact — otherwise every bloomed mine
+        // permanently inflates the count and the board can never be won.
+        revealedCount--;
         cell.revealed = true;
         cell.el.classList.add('revealed', 'zen-pop');
         cell.el.textContent = floweryEmblem();
