@@ -451,6 +451,49 @@ const TAP_AND_STEP = `(() => {
       bubbleAfterEnd.running === false && bubbleAfterEnd.timeLeft === 0
       && bubbleAfterEnd.bubblesLeft === 1]);
 
+    // --- regression (BUG-FISH-1): state.floats lifecycle. floatText() pushes
+    // score popups on every catch/toad/bubble/shark event; update() must decay
+    // them to zero, and startGame() must clear leftover entries. ---
+    const floats = await evalJs(`(() => {
+      const S = window.__fishPond;
+      const s = S.state;
+      s.running = true;
+      s.floats.length = 0;
+      s.fish.length = 0; s.toads.length = 0; s.waves.length = 0; s.bubbles.length = 0;
+      s.fishTimer = 999; s.toadTimer = 999; s.rippleTimer = 999; s.bubbleTimer = 999;
+      s.score = 0; s.combo = 0; s.comboTimer = 0; s.timeLeft = 45;
+      // 1) catching a fish pushes a float popup
+      S.spawnFish(false);
+      const f = s.fish[s.fish.length - 1];
+      f.x = 200; f.y = 150; f.vx = 0; f.vy = 0; f.wiggle = 0;
+      S.tap(200, 150);
+      S.step(0.001);
+      const afterCatch = s.floats.length;
+      // 2) floats rise + decay: gone after ~1.2s of steps
+      const y0 = s.floats[0] ? s.floats[0].y : null;
+      for (let i = 0; i < 30; i++) S.step(0.05);   // 1.5s > 0.9s life
+      const decayed = s.floats.length;
+      const yAfter = y0; // (float removed; rise checked via pre-decay sample below)
+      // 3) float actually rises while alive
+      s.floats.length = 0;
+      S.floatText(200, 150, 'x');
+      const fy0 = s.floats[s.floats.length - 1].y;
+      S.step(0.2);
+      const rose = s.floats.length > 0 && s.floats[s.floats.length - 1].y < fy0;
+      for (let i = 0; i < 10; i++) S.step(0.2);
+      // 4) startGame clears leftover floats
+      s.floats.length = 0;
+      S.floatText(100, 100, 'leftover');
+      const dirty = s.floats.length;
+      S.start();
+      const afterStart = s.floats.length;
+      return { afterCatch, decayed, rose, dirty, afterStart, yAfter };
+    })()`);
+    checks.push(['catching a fish pushes a float popup', floats.afterCatch >= 1]);
+    checks.push(['floats decay to zero after their lifetime', floats.decayed === 0]);
+    checks.push(['floats rise while alive', floats.rose === true]);
+    checks.push(['startGame clears leftover floats', floats.dirty >= 1 && floats.afterStart === 0]);
+
     // --- high-score banner logic: beat / tie / under / zero ---
     const reloadAndRun = async (storedBest, finalScore) => {
       await evalJs(`localStorage.setItem('fish-pond-high-score', '${storedBest}'); true;`);

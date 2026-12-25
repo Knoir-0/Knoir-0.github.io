@@ -313,6 +313,13 @@
       if (state.comboTimer <= 0) state.combo = 0;
     }
 
+    // score popups rise, then fade away
+    for (const f of state.floats) {
+      f.y -= 30 * dt;
+      f.life -= dt;
+    }
+    state.floats = state.floats.filter(f => f.life > 0);
+
     // spawn fish
     state.fishTimer -= dt;
     if (state.fishTimer <= 0 && state.fish.length < 9) {
@@ -830,6 +837,18 @@
     if (state.shark) drawShark(state.shark);
     drawWaves();
     drawDroplets();
+    // score popups
+    if (state.floats.length) {
+      ctx.save();
+      ctx.font = 'bold 16px system-ui';
+      ctx.textAlign = 'center';
+      for (const f of state.floats) {
+        ctx.globalAlpha = Math.max(0, f.life / 0.9);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x, f.y);
+      }
+      ctx.restore();
+    }
     // drifting light motes
     ctx.save();
     for (const m of state.decor.motes) {
@@ -867,6 +886,7 @@
     state.fish = [];
     state.toads = [];
     state.bubbles = [];
+    state.floats = [];
     state.waves = [];
     state.droplets = [];
     state.fishTimer = 0;
@@ -947,6 +967,7 @@
     popBubble,
     step: (dt) => update(dt),
     setTimeLeft: (v) => { state.timeLeft = v; },
+    floatText,
     setScore: (v) => { state.score = v; },
     setBest: (v) => { state.best = v; },
     setTime: (v) => { state.timeLeft = v; },
