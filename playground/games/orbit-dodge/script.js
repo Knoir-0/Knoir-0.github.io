@@ -145,6 +145,7 @@
     muted = force !== undefined ? !!force : !muted;
     try { localStorage.setItem(SFX_KEY, muted ? '1' : '0'); } catch {}
     if (muted) humOff();
+    else { ensureAudio(); humOn(); } // create ctx when unmuting mid-run (BUG-ORBIT-3)
     syncMuteBtn();
     return muted;
   }
@@ -610,7 +611,9 @@
   };
   window.addEventListener('keydown', (e) => {
     const k = KEYMAP[e.code];
-    if (k) { state.input[k] = true; e.preventDefault(); }
+    if (k) e.preventDefault(); // prevent scroll even on OS auto-repeat (BUG-ORBIT-2)
+    if (e.repeat) return; // BUG-ORBIT-1: ignore OS key-repeat (pause/mute spam)
+    if (k) { state.input[k] = true; }
     if (e.code === 'Space' && state.phase !== 'playing' && !state.paused) { start(); e.preventDefault(); }
     if (e.code === 'KeyP' && state.phase === 'playing') { setPaused(); e.preventDefault(); }
     if (e.code === 'KeyM') { toggleMute(); e.preventDefault(); }

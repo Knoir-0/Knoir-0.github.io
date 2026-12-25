@@ -223,7 +223,8 @@
 
   function handleGhostLetter(code) {
     if (!/^Key[A-Z]$/.test(code)) return;
-    if (state !== 'playing' || ghostT > 0) { ghostSeq = []; return; }
+    if (state !== 'playing') return; // ignored, not consumed (FR14)
+    if (ghostT > 0) { ghostSeq = []; return; }
     var expect = GHOST_WORD[ghostSeq.length];
     if (code === expect) {
       ghostSeq.push(code);
@@ -411,16 +412,24 @@
     if (!act) return;
     e.preventDefault();
     if (act === 'pause') {
-      if (state === 'playing' || state === 'paused') togglePause();
+      // ignore OS key repeat (BUG-TETRIS-2): holding P/Escape must not flicker pause
+      if (!e.repeat && (state === 'playing' || state === 'paused')) togglePause();
       return;
     }
+    // FR14: while paused, gameplay keys are ignored (movement gated here);
+    // egg letters were already ignored-not-consumed while paused by
+    // handleGhostLetter's state check, so typing 'ghost' after resume still works.
     if (state !== 'playing') return;
     if (act === 'left') tryMove(-1, 0);
     else if (act === 'right') tryMove(1, 0);
     else if (act === 'down' && tryMove(0, 1)) { score += scoreMul(); updateHud(); }
     else if (act === 'rotate') tryRotate(1);
     else if (act === 'rotateBack') tryRotate(-1);
-    else if (act === 'drop') hardDrop();
+    else if (act === 'drop') {
+      // ignore OS key repeat (BUG-TETRIS-2): holding Space must not hard-drop ~30x/s
+      if (e.repeat) return;
+      hardDrop();
+    }
     else if (act === 'hold') hold();
   });
 
@@ -441,6 +450,15 @@
     })(touchBtns[b]);
   }
 
+  // ---------- Auto-pause on blur / tab hide (FR14) ----------
+
+  window.addEventListener('blur', function () {
+    if (state === 'playing') togglePause();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && state === 'playing') togglePause();
+  });
+
   overlayButton.addEventListener('click', function () {
     if (state === 'paused') togglePause();
     else startGame();
@@ -453,9 +471,12 @@
       return { state: state, score: score, lines: lines, ghostT: ghostT, ghostDone: ghostDone };
     },
     start: startGame,
+    piece: function () { return { x: piece.x, y: piece.y, rot: piece.rot, shape: piece.shape }; },
     ghost: activateGhost,
     ghostActive: function () { return ghostT > 0; },
-    resetGhost: function () { ghostT = 0; ghostSeq = []; ghostDone = false; }
+    resetGhost: function () { ghostT = 0; ghostSeq = []; ghostDone = false; },
+    eggSeq: function () { return ghostSeq.slice(); },
+    togglePause: togglePause
   };
 
   // ---------- Boot ----------

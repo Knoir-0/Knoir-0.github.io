@@ -202,7 +202,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('best score saved to localStorage on game over',
       s7.phase === 'over' && Math.abs(Number(s7.stored) - s7.mid) <= 2 && s7.mid > 0, JSON.stringify(s7));
 
-    // 10. Play again resets cleanly (checked right after click, before rAF drift)
+    // 10. Play again resets cleanly (checked right after click; rAF frames during the
+    // sleep can pull the ship a fraction of a px off-center via the starter well, so
+    // position is asserted with a small tolerance)
     await evalJs(`document.getElementById('overlay-button').click()`);
     await sleep(150);
     const s8 = await evalJs(`(() => {
@@ -215,7 +217,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     })()`);
     check('play again starts a fresh run',
       s8.phase === 'playing' && s8.score <= 2 && s8.shield &&
-      s8.shipX === 240 && s8.shipY === 270 &&
+      Math.abs(s8.shipX - 240) <= 3 && Math.abs(s8.shipY - 270) <= 3 &&
       s8.wells === 0 && s8.astros === 0, JSON.stringify(s8));
 
     // 11. Graze cooldown: re-grazing the SAME astro inside GRAZE_CD=1.0s must not
@@ -354,6 +356,128 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       s13.muted0 === false && s13.muted1 === true && s13.stored === '1' && s13.back === false, JSON.stringify(s13));
     check('muted game is silent (no sfx fire)', s13.silent === true, JSON.stringify(s13));
     check('mute button icon reflects state', s13.btnMuted === '🔇' && s13.btnUnmuted === '🔊', JSON.stringify(s13));
+
+    // 16. BUG-ORBIT-1 regression: P/M keys must ignore OS key-repeat (e.repeat),
+    //     and the blur auto-pause interlock must stay intact.
+    const s14 = await evalJs(`(() => {
+      const h = window.__orbitDodge;
+      h.reset(); h.start();
+      h.setShield(999); h.clearAstros(); h.clearWells();
+      const out = {};
+      // repeat KeyP mid-play must NOT toggle pause
+      const paused0 = h.state.paused;
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', repeat: true, bubbles: true }));
+      out.repeatPNoToggle = h.state.paused === paused0;
+      // fresh KeyP still pauses
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', repeat: false, bubbles: true }));
+      out.freshPPauses = h.state.paused === true;
+      // repeat KeyP while paused must NOT unpause
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', repeat: true, bubbles: true }));
+      out.repeatPNoUnpause = h.state.paused === true;
+      // fresh KeyP resumes
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', repeat: false, bubbles: true }));
+      out.freshPResumes = h.state.paused === false;
+      return out;
+    })()`);
+    check('BUG-ORBIT-1: repeat KeyP does not toggle pause; fresh KeyP pauses/resumes',
+      s14.repeatPNoToggle && s14.freshPPauses && s14.repeatPNoUnpause && s14.freshPResumes, JSON.stringify(s14));
+
+    const s14b = await evalJs(`(() => {
+      const h = window.__orbitDodge;
+      h.reset(); h.start();
+      const m0 = h.isMuted();
+      // repeat KeyM must NOT flip mute or re-persist
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', repeat: true, bubbles: true }));
+      const repeatNoFlip = h.isMuted() === m0;
+      const storedStable = localStorage.getItem('orbitDodgeMuted_v1') === (m0 ? '1' : '0');
+      // fresh KeyM still toggles + persists
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', repeat: false, bubbles: true }));
+      const freshFlips = h.isMuted() === !m0;
+      const storedUpdated = localStorage.getItem('orbitDodgeMuted_v1') === (!m0 ? '1' : '0');
+      // restore original state
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', repeat: false, bubbles: true }));
+      return { repeatNoFlip, storedStable, freshFlips, storedUpdated, restored: h.isMuted() === m0 };
+    })()`);
+    check('BUG-ORBIT-1: repeat KeyM does not flip mute/persist; fresh KeyM toggles + persists',
+      s14b.repeatNoFlip && s14b.storedStable && s14b.freshFlips && s14b.storedUpdated && s14b.restored, JSON.stringify(s14b));
+
+    const s14c = await evalJs(`(() => {
+      const h = window.__orbitDodge;
+      h.reset(); h.start();
+      h.setShield(999); h.clearAstros(); h.clearWells();
+      window.dispatchEvent(new Event('blur'));
+      const pausedOnBlur = h.state.paused === true;
+      const overlayShown = !document.getElementById('overlay').classList.contains('hidden');
+      // blur while already paused is inert (no double-toggle)
+      window.dispatchEvent(new Event('blur'));
+      const stillPaused = h.state.paused === true;
+      // resume restores playing with state intact
+      h.setPaused(false);
+      const resumed = h.state.paused === false && h.state.phase === 'playing';
+      // blur in 'ready' phase is inert
+      h.reset();
+      window.dispatchEvent(new Event('blur'));
+      const readyInert = h.state.phase === 'ready' && h.state.paused === false;
+      return { pausedOnBlur, overlayShown, stillPaused, resumed, readyInert };
+    })()`);
+    check('BUG-ORBIT-1: blur auto-pause interlock unchanged (pause+overlay, inert re-blur, resume, ready inert)',
+      s14c.pausedOnBlur && s14c.overlayShown && s14c.stillPaused && s14c.resumed && s14c.readyInert, JSON.stringify(s14c));
+
+    // 17. BUG-ORBIT-2 regression: held direction keys keep preventDefault() on
+    // OS key-repeat (first keydown prevented, repeats must be prevented too);
+    // non-mapped keys stay un-prevented even when repeating.
+    const s17 = await evalJs(`(() => {
+      const h = window.__orbitDodge;
+      h.reset(); h.start();
+      const mk = (code, repeat) => new KeyboardEvent('keydown', { code, key: code, repeat, cancelable: true });
+      const first = mk('ArrowRight', false);
+      window.dispatchEvent(first);
+      const rep = mk('ArrowRight', true);
+      window.dispatchEvent(rep);
+      const repW = mk('KeyW', true);
+      window.dispatchEvent(repW);
+      const other = mk('KeyJ', true);
+      window.dispatchEvent(other);
+      return { firstPrevented: first.defaultPrevented, repPrevented: rep.defaultPrevented,
+               repWPrevented: repW.defaultPrevented, otherNotPrevented: other.defaultPrevented === false };
+    })()`);
+    check('BUG-ORBIT-2: held direction key repeats are still preventDefault-ed',
+      s17.firstPrevented && s17.repPrevented && s17.repWPrevented && s17.otherNotPrevented, JSON.stringify(s17));
+
+    // 18. BUG-ORBIT-3 regression: starting muted then unmuting mid-run (fresh M
+    // keydown) must create the AudioContext so sfx/tone work for the rest of
+    // the run. (Headless Chrome has no audio device, but audioCtx creation and
+    // the tone() path must not throw and must be reachable.)
+    const s18 = await evalJs(`(() => {
+      localStorage.setItem('orbitDodgeMuted_v1', '1');
+      location.reload();
+      return true;
+    })()`);
+    // wait for reload to settle, then run the mid-run unmute check
+    await sleep(1200);
+    const s18b = await evalJs(`(() => {
+      const h = window.__orbitDodge;
+      h.reset(); h.start();
+      h.setShield(999); h.clearAstros(); h.clearWells();
+      const mutedAtStart = h.isMuted();
+      // simulate a run in progress while muted: thrust (humOn path, silent)
+      h.state.input.right = true;
+      h.stepOnce(0.016);
+      h.state.input.right = false;
+      // press M mid-run to unmute (fresh keydown, not repeat)
+      const mk = (code, repeat) => new KeyboardEvent('keydown', { code, key: 'm', repeat, cancelable: true });
+      window.dispatchEvent(mk('KeyM', false));
+      const unmuted = h.isMuted() === false;
+      // after unmuting, tone()-backed sfx must fire (graze) — proves audioCtx exists
+      const c0 = h.sfxCount();
+      h.setAstro(285, 270, 14, 0, 0);
+      for (let i = 0; i < 5; i++) h.stepOnce(0.016);
+      const sfxAfterUnmute = h.sfxCount() > c0;
+      localStorage.removeItem('orbitDodgeMuted_v1');
+      return { mutedAtStart, unmuted, sfxAfterUnmute };
+    })()`);
+    check('BUG-ORBIT-3: unmuting mid-run restores audio (sfx fire after fresh KeyM)',
+      s18b.mutedAtStart === true && s18b.unmuted && s18b.sfxAfterUnmute, JSON.stringify(s18b));
 
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 

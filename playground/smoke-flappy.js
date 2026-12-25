@@ -194,6 +194,44 @@ async function openPage(wsUrl) {
       (await evalJs(`window.__flappy.gates().length`)) === 0 &&
       (await evalJs(`window.__flappy.getScore()`)) === 0);
 
+    // --- BUG-FLAPPY-1 regression: flap must be guarded against OS key repeat ---
+    // Holding Space/ArrowUp fires repeated keydown events (~30/s); pre-fix each
+    // repeat reset bird.vy to FLAP_VY, giving "hold to hover" and bypassing
+    // tap-timing gameplay. Post-fix: repeats are ignored, fresh presses flap.
+    const repeatProbe = await evalJs(`(async function () {
+      var f = window.__flappy;
+      f.start();            // ready
+      f.flap();             // playing, vy = -420
+      await new Promise(function (r) { setTimeout(r, 250); }); // gravity drifts vy away from FLAP_VY
+      var vyBefore = f.bird().vy;
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', repeat: true, bubbles: true }));
+      var vyAfterRepeat = f.bird().vy;
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+      var vyAfterFresh = f.bird().vy;
+      var stateAfter = f.state();
+      return { vyBefore: vyBefore, vyAfterRepeat: vyAfterRepeat, vyAfterFresh: vyAfterFresh, stateAfter: stateAfter };
+    })()`);
+    check('flappy: repeat Space does not reset vy (BUG-FLAPPY-1)',
+      Math.abs(repeatProbe.vyAfterRepeat - (-420)) > 1,
+      JSON.stringify(repeatProbe));
+    check('flappy: fresh Space still flaps', repeatProbe.vyAfterFresh === -420);
+    check('flappy: repeat keydown keeps playing state', repeatProbe.stateAfter === 'playing');
+
+    const repeatProbeUp = await evalJs(`(async function () {
+      var f = window.__flappy;
+      await new Promise(function (r) { setTimeout(r, 250); });
+      var vyBefore = f.bird().vy;
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', repeat: true, bubbles: true }));
+      var vyAfterRepeat = f.bird().vy;
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', bubbles: true }));
+      var vyAfterFresh = f.bird().vy;
+      return { vyBefore: vyBefore, vyAfterRepeat: vyAfterRepeat, vyAfterFresh: vyAfterFresh, stateAfter: f.state() };
+    })()`);
+    check('flappy: repeat ArrowUp does not reset vy (BUG-FLAPPY-1)',
+      Math.abs(repeatProbeUp.vyAfterRepeat - (-420)) > 1,
+      JSON.stringify(repeatProbeUp));
+    check('flappy: fresh ArrowUp still flaps', repeatProbeUp.vyAfterFresh === -420);
+
     // --- No runtime errors across all die() calls ---
     check('flappy: no runtime errors', errors.length === 0, errors.join(' | '));
 

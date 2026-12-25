@@ -182,6 +182,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('mote outside HOOVER_R is not vacuumed (FR5)', Math.abs(farAfter - farBefore) < 25, `before=${farBefore.toFixed(1)} after=${farAfter.toFixed(1)}`);
     check('no runtime errors from vacuum logic', errors.length === 0, errors.join(' | '));
 
+    // 8. BUG-GW-1 regression: keydown handler must ignore OS key repeat.
+    //    Holding P/Escape flips pause ~30x/s; holding R wipes the run ~30x/s.
+    await evalJs(`window.__gravityWell.pressKey('r')`); // fresh restart into a clean run
+    await sleep(1300); // let the timer tick below 60 so a repeat-R reset is observable
+    check('timer below 60 before repeat checks', await evalJs(`parseInt(document.getElementById('gw-timer').textContent, 10) < 60`));
+    const tBeforeRep = await evalJs(`document.getElementById('gw-timer').textContent`);
+    const sBeforeRep = await evalJs(`document.getElementById('gw-score').textContent`);
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', repeat: true }))`);
+    check('repeat P does not pause (BUG-GW-1)', await evalJs(`window.__gravityWell.paused() === false`));
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat: true }))`);
+    check('repeat Escape does not pause (BUG-GW-1)', await evalJs(`window.__gravityWell.paused() === false`));
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', repeat: true }))`);
+    await sleep(150);
+    const tAfterRep = await evalJs(`document.getElementById('gw-timer').textContent`);
+    const sAfterRep = await evalJs(`document.getElementById('gw-score').textContent`);
+    check('repeat R does not reset timer (BUG-GW-1)', tAfterRep === tBeforeRep, `before=${tBeforeRep} after=${tAfterRep}`);
+    check('repeat R does not reset score (BUG-GW-1)', sAfterRep === sBeforeRep, `before=${sBeforeRep} after=${sAfterRep}`);
+    check('game still playing after repeat keys (BUG-GW-1)', await evalJs(`window.__gravityWell.state() === 'playing' && window.__gravityWell.paused() === false`));
+    // Fresh (non-repeat) keys must still work after the guard.
+    await evalJs(`window.__gravityWell.pressKey('p')`);
+    check('fresh P still pauses (BUG-GW-1)', await evalJs(`window.__gravityWell.paused() === true && window.__gravityWell.pausedBy() === 'key'`));
+    await evalJs(`window.__gravityWell.pressKey('Escape')`);
+    check('fresh Escape still resumes (BUG-GW-1)', await evalJs(`window.__gravityWell.paused() === false`));
+    await evalJs(`window.__gravityWell.pressKey('r')`);
+    await sleep(150); // let the HUD DOM sync after restart
+    check('fresh R still restarts (BUG-GW-1)', await evalJs(`parseInt(document.getElementById('gw-timer').textContent, 10) >= 59 && window.__gravityWell.state() === 'playing'`));
+
     let failed = 0;
     for (const r of results) {
       console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.extra ? '  [' + r.extra + ']' : ''}`);

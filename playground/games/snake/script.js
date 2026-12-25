@@ -915,6 +915,11 @@
       e.preventDefault();
     }
 
+    // BUG-SNAKE-1: ignore OS auto-repeat — holding M strobed mute (with a
+    // localStorage write per flip) and holding P/Escape strobed pause.
+    // Movement is edge-queued and deduped by queueDir, so nothing needs repeat.
+    if (e.repeat) return;
+
     if (key === 'm' || key === 'M') {
       toggleMute();
       return;
@@ -1006,6 +1011,14 @@
     if (state === 'running') queueDir(d);
   }, { passive: true });
 
+  // FR13: auto-pause on window blur / tab hide so a run can't die unseen.
+  window.addEventListener('blur', function () {
+    if (state === 'running') togglePause();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && state === 'running') togglePause();
+  });
+
   // Test hook for automated verification
   window.__snake = {
     state: function () {
@@ -1035,6 +1048,7 @@
     setSpeed: setSpeed,
     togglePause: togglePause,
     toggleMute: toggleMute,
+    headPos: function () { return { x: snake[0].x, y: snake[0].y }; },
     setFoodAt: function (x, y) { food = { x: x, y: y }; },
     setGlow: function (on) {
       glowMode = !!on;
@@ -1047,6 +1061,7 @@
     spawnBonusAt: function (x, y) {
       bonusFood = { x: x, y: y, remainingMs: BONUS_DURATION_MS, durationMs: BONUS_DURATION_MS };
     },
+    head: function () { return { x: snake[0].x, y: snake[0].y }; }, // FR13: head pos for sim-freeze checks
   };
 
   // Boot

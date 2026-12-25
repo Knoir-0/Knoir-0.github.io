@@ -458,6 +458,7 @@ const KEY_MAP = {
 };
 
 window.addEventListener('keydown', (e) => {
+  if (e.repeat) return; // ignore OS key repeat (BUG-MEADOW-1)
   handleLunaKey(e.code);
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (game.state === STATE.PLAYING) pauseGame();
@@ -486,6 +487,13 @@ window.addEventListener('keyup', (e) => {
   const act = KEY_MAP[e.code];
   if (!act) return;
   input[act] = false;
+});
+
+// BUG-MEADOW-1: window blur auto-pauses and clears held inputs so
+// switching windows never leaves the run active or keys latched.
+window.addEventListener('blur', () => {
+  input.left = input.right = input.jump = input.jumpPressed = false;
+  if (game.state === STATE.PLAYING) pauseGame();
 });
 
 // Touch controls
@@ -2137,5 +2145,8 @@ window.__meadow = {
   grav: gravNow,
   player: function () {
     return player ? { x: player.x, y: player.y, vy: player.vy, onGround: player.onGround, dead: player.dead } : null;
+  },
+  input: function () {
+    return { left: input.left, right: input.right, jump: input.jump, jumpPressed: input.jumpPressed };
   },
 };

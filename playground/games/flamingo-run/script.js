@@ -31,11 +31,16 @@
   let sunscreen = false;
   try { sunscreen = window.localStorage.getItem(SUNSCREEN_KEY) === '1'; } catch { /* ignore */ }
 
+  // Returns true when the letter was consumed by an in-progress secret-word
+  // sequence (a mid-word match). Those keys must NOT fall through to the game
+  // controls — 's' is both the duck key and the egg's 1st/4th letter, and an
+  // unintended duck under a gullLow is lethal (BUG-FLAM-2). A fresh letter
+  // starting a new sequence is NOT consumed, so a leading 's' still ducks.
   function handleSunscreenLetter(ch) {
-    if (!ch || ch.length !== 1 || !/[a-z]/i.test(ch)) return;
-    sunscreenTyped = (ch.toLowerCase() === SUNSCREEN_WORD[sunscreenTyped.length])
-      ? sunscreenTyped + ch.toLowerCase()
-      : '';
+    if (!ch || ch.length !== 1 || !/[a-z]/i.test(ch)) return false;
+    const inSequence = sunscreenTyped.length > 0;
+    const matched = ch.toLowerCase() === SUNSCREEN_WORD[sunscreenTyped.length];
+    sunscreenTyped = matched ? sunscreenTyped + ch.toLowerCase() : '';
     if (sunscreenTyped.length === SUNSCREEN_WORD.length) {
       sunscreenTyped = '';
       sunscreen = !sunscreen;
@@ -44,6 +49,7 @@
       ensureAudio();
       sfx.ding();
     }
+    return inSequence && matched;
   }
 
   // Obstacle catalog. w/h are hitbox sizes; y is offset above ground.
@@ -787,7 +793,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.key && e.key.length === 1 && /[a-z]/i.test(e.key)) handleSunscreenLetter(e.key);
+    if (e.key && e.key.length === 1 && /[a-z]/i.test(e.key) && handleSunscreenLetter(e.key)) return;
     if (isJumpKey(e)) {
       e.preventDefault();
       ensureAudio();
@@ -853,6 +859,7 @@
     touchY = null;
     setDuck(false);
     releaseJump();
+    if (state.phase === 'playing') togglePause(); // auto-pause on window blur (BUG-FLAM-1)
   });
 
   overlayButton.addEventListener('click', () => {

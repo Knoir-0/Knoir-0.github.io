@@ -217,6 +217,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       `(() => { const s = window.__neonSlice.state();
          return !s.running && s.score === 0 && document.getElementById('time').textContent === '60'; })()`));
 
+    // 11. BUG-SLICE-2: pause keys guarded against OS key repeat
+    await evalJs(`document.getElementById('overlay-button').click()`); // restart round
+    await sleep(150);
+    await evalJs(`window.__neonSlice.freezeSpawns()`);
+    await evalJs(`window.__neonSlice.clearFruits()`);
+    const pausedNow = () => evalJs(`window.__neonSlice.state().paused`);
+    const runningNow = () => evalJs(`window.__neonSlice.state().running`);
+    const keyEv = (code, key, repeat) => `document.body.dispatchEvent(new KeyboardEvent('keydown', {
+      code: ${JSON.stringify(code)}, key: ${JSON.stringify(key)}, repeat: ${!!repeat}, bubbles: true }))`;
+    // Round must be running or the keydown gate (state.running) no-ops.
+    const ensureRunning = async () => {
+      if (!(await runningNow())) {
+        await evalJs(`document.getElementById('overlay-button').click()`);
+        await sleep(150);
+        await evalJs(`window.__neonSlice.freezeSpawns()`);
+        await evalJs(`window.__neonSlice.clearFruits()`);
+      }
+    };
+    check('restart via overlay-button puts round back in play', await runningNow());
+    await evalJs(keyEv('KeyP', 'p', false));
+    check('fresh KeyP pauses mid-play', await pausedNow());
+    for (let i = 0; i < 9; i++) await evalJs(keyEv('KeyP', 'p', true)); // odd count: an even number would toggle pause back twice-even and mask the missing guard
+    check('repeat KeyP does not flip pause back (BUG-SLICE-2)', await pausedNow());
+    await evalJs(keyEv('Escape', 'Escape', false));
+    check('fresh Escape resumes', !(await pausedNow()));
+    await ensureRunning();
+    await evalJs(keyEv('KeyP', 'p', false));
+    check('fresh KeyP pauses again', await pausedNow());
+    for (let i = 0; i < 9; i++) await evalJs(keyEv('Escape', 'Escape', true)); // odd count on purpose
+    check('repeat Escape does not flip pause back (BUG-SLICE-2)', await pausedNow());
+    await evalJs(keyEv('KeyP', 'p', false));
+    check('fresh KeyP resumes', !(await pausedNow()));
+    // blur auto-pause still works and is independent of the repeat guard
+    await evalJs(`window.dispatchEvent(new Event('blur'))`);
+    check('blur still auto-pauses mid-play', await pausedNow());
+    await evalJs(`window.__neonSlice.resume()`);
+    await evalJs(`window.__neonSlice.reset()`);
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

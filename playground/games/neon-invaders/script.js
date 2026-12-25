@@ -598,6 +598,15 @@
     }
   });
 
+  // BUG-INV-2: on blur, un-latch held keys and auto-pause so a window switch
+  // can't leave the run playing (and auto-firing) until the player dies.
+  window.addEventListener('blur', () => {
+    keys.left = false;
+    keys.right = false;
+    fireHeld = false;
+    if (state === 'playing') togglePause();
+  });
+
   overlayButtonEl.addEventListener('click', () => {
     if (state === 'paused') togglePause();
     else startGame();
@@ -660,6 +669,7 @@
     },
     fireBulletAt: (x, y) => { bullets = [{ x, y }]; },
     isFiring: () => fireHeld,
+    keys: () => ({ left: keys.left, right: keys.right, fireHeld }),
     getOverlay: () => ({
       title: overlayTitleEl.textContent,
       text: overlayTextEl.innerHTML,

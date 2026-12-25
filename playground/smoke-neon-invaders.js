@@ -258,6 +258,47 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     checks.push(['BUG-INV-1: resume hides overlay', pauseRepeat.overlayAfterResume === true]);
     checks.push(['BUG-INV-1: Escape key repeat ignored too', pauseRepeat.escapeRepeat === 'playing']);
 
+    // --- BUG-INV-2: window blur must un-latch keys + auto-pause ---
+    // Holding arrows/Space while switching windows skips keyup, latching
+    // keys.left/right/fireHeld on (player slides into a wall, auto-fires
+    // forever). A blur listener must clear all keys and pause when playing.
+    const blurTest = await evalJs(`(() => {
+      const N = window.__neonInvaders;
+      N.start();
+      const key = (code) => document.dispatchEvent(
+        new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+      key('ArrowLeft'); key('Space');          // latch move + fire (no keyup)
+      const latched = N.keys();
+      window.dispatchEvent(new Event('blur')); // switch windows
+      const afterBlur = { keys: N.keys(), state: N.state().state };
+      const overlay = N.getOverlay();
+      // Resume via overlay button; score/wave/lives must be preserved.
+      N.setScore(777);
+      document.getElementById('overlay-button').click();
+      const afterResume = { keys: N.keys(), state: N.state().state, score: N.state().score };
+      // Blur in non-playing states must NOT change state.
+      const menuBefore = N.state().state;
+      // go to menu/gameover: gameOver sets 'gameover'
+      N.gameOver();
+      window.dispatchEvent(new Event('blur'));
+      const afterGameOverBlur = N.state().state;
+      // blur while paused must not unpause or double-toggle
+      N.start();
+      key('KeyP');                              // pause
+      window.dispatchEvent(new Event('blur'));  // blur while paused
+      const afterPausedBlur = N.state().state;
+      return { latched, afterBlur, overlayTitle: overlay.title,
+               overlayHidden: overlay.hidden, afterResume,
+               menuBefore, afterGameOverBlur, afterPausedBlur };
+    })()`);
+    checks.push(['BUG-INV-2 setup: keys latch without keyup', blurTest.latched.left === true && blurTest.latched.fireHeld === true]);
+    checks.push(['BUG-INV-2 regression: blur clears latched keys', blurTest.afterBlur.keys.left === false && blurTest.afterBlur.keys.right === false && blurTest.afterBlur.keys.fireHeld === false]);
+    checks.push(['BUG-INV-2 regression: blur auto-pauses while playing', blurTest.afterBlur.state === 'paused']);
+    checks.push(['BUG-INV-2: pause overlay shows Resume button', blurTest.overlayTitle === 'Paused' && blurTest.overlayHidden === false]);
+    checks.push(['BUG-INV-2: resume restores playing with score intact', blurTest.afterResume.state === 'playing' && blurTest.afterResume.score === 777]);
+    checks.push(['BUG-INV-2: blur in gameover does not change state', blurTest.afterGameOverBlur === 'gameover']);
+    checks.push(['BUG-INV-2: blur while paused stays paused', blurTest.afterPausedBlur === 'paused']);
+
     // --- NI1: "New high score!" banner on tie / beat / under ---
     const reloadAndRun = async (storedBest, finalScore) => {
       await evalJs(`localStorage.setItem('neon-invaders-high-score', '${storedBest}'); true;`);

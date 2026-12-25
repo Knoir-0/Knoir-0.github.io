@@ -1145,6 +1145,7 @@
   }, { passive: false });
 
   document.addEventListener('keydown', function (e) {
+    if (e.repeat) return; // ignore OS key repeat (BUG-BOSS-2)
     if (state === 'playing' && bossT <= 0) handleBossLetter(e.key.toLowerCase());
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
       keys.left = true;
@@ -1177,6 +1178,13 @@
     } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
       keys.right = false;
     }
+  });
+
+  // BUG-BOSS-2: un-latch held movement keys and auto-pause on window blur
+  window.addEventListener('blur', function () {
+    keys.left = false;
+    keys.right = false;
+    if (state === 'playing') togglePause();
   });
 
   pauseBtn.addEventListener('click', function () {
@@ -1243,6 +1251,7 @@
     dropBall: function () {
       balls.forEach(function (b) { b.x = W / 2; b.y = H + 200; });
     },
+    keys: function () { return { left: keys.left, right: keys.right }; },
     boss: activateBoss,
     bossActive: function () { return bossT > 0; },
     resetBoss: function () { bossT = 0; bossIdx = 0; },

@@ -365,6 +365,64 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('dash-jump still spends the air jump when armed (VR2 control)',
       s12.airAfterDashJump === 0, JSON.stringify(s12));
 
+    // ---- BUG-VOLT-1: key-repeat guards + blur auto-pause/un-latch ----
+    {
+      const h = 'window.__voltRunner';
+      const key = (type, k, code, repeat) => send('Input.dispatchKeyEvent', {
+        type, key: k, code,
+        windowsVirtualKeyCode: code === 'KeyP' ? 80 : code === 'Escape' ? 27 : code === 'KeyM' ? 77 : 32,
+        autoRepeat: !!repeat,
+      });
+      const startPlay = async () => {
+        await evalJs(`${h}.reset(42); ${h}.start(); ${h}.state.phase === 'playing'`);
+      };
+
+      await startPlay();
+      // fresh KeyP pauses
+      await key('keyDown', 'p', 'KeyP', false); await key('keyUp', 'p', 'KeyP', false);
+      const pausedFresh = await evalJs(`${h}.state.phase`);
+      check('fresh KeyP pauses', pausedFresh === 'paused', pausedFresh);
+      // repeat KeyP does NOT resume (no pause flicker)
+      for (let i = 0; i < 5; i++) await key('keyDown', 'p', 'KeyP', true);
+      const stillPaused = await evalJs(`${h}.state.phase`);
+      check('repeat KeyP does not unpause', stillPaused === 'paused', stillPaused);
+      // repeat Escape ignored
+      for (let i = 0; i < 3; i++) await key('keyDown', 'Escape', 'Escape', true);
+      const stillPaused2 = await evalJs(`${h}.state.phase`);
+      check('repeat Escape ignored', stillPaused2 === 'paused', stillPaused2);
+      // fresh Escape resumes
+      await key('keyDown', 'Escape', 'Escape', false); await key('keyUp', 'Escape', 'Escape', false);
+      const resumed = await evalJs(`${h}.state.phase`);
+      check('fresh Escape resumes', resumed === 'playing', resumed);
+      // blur while playing auto-pauses and clears held inputs
+      await evalJs(`${h}.setInput({ left: true, right: true });`);
+      await send('Runtime.evaluate', { expression: `window.dispatchEvent(new Event('blur'))` });
+      const blurRes = await evalJs(`JSON.stringify({ phase: ${h}.state.phase, input: ${h}.input() })`);
+      const blurObj = JSON.parse(blurRes);
+      check('blur auto-pauses while playing', blurObj.phase === 'paused', blurRes);
+      check('blur clears held inputs', !blurObj.input.left && !blurObj.input.right && !blurObj.input.jumpHeld, blurRes);
+      // blur while paused is a no-op (stays paused)
+      await send('Runtime.evaluate', { expression: `window.dispatchEvent(new Event('blur'))` });
+      check('blur while paused stays paused', (await evalJs(`${h}.state.phase`)) === 'paused');
+      // resume via pause button restores playing with score/distance intact
+      const distBefore = await evalJs(`${h}.distance()`);
+      await evalJs(`document.getElementById('overlay-button').click()`);
+      const resumeRes = await evalJs(`JSON.stringify({ phase: ${h}.state.phase, dist: ${h}.distance(), overlay: document.getElementById('overlay').classList.contains('hidden') })`);
+      const resumeObj = JSON.parse(resumeRes);
+      check('overlay button resumes to playing', resumeObj.phase === 'playing', resumeRes);
+      check('resume preserves distance', resumeObj.dist === distBefore, resumeRes);
+      check('resume hides overlay', resumeObj.overlay === true, resumeRes);
+      // held ArrowLeft repeat still moves (movement is level-triggered, not repeat-gated)
+      await evalJs(`${h}.clearHazards(); ${h}.clearSparks(); ${h}.setPlayer(90, 200, 0, 0);`);
+      await key('keyDown', 'ArrowRight', 'ArrowRight', false);
+      for (let i = 0; i < 3; i++) await key('keyDown', 'ArrowRight', 'ArrowRight', true);
+      await sleep(120);
+      await key('keyUp', 'ArrowRight', 'ArrowRight', false);
+      const moved = await evalJs(`window.__voltRunner.player.vx`);
+      check('held direction key still moves player', moved > 0, String(moved));
+      check('no runtime errors after BUG-VOLT-1 section', errors.length === 0, errors.join(' | '));
+    }
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

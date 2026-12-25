@@ -33,6 +33,7 @@
 
   const state = {
     running: false,
+    paused: false,
     gameOver: false,
     playerY: HEIGHT / 2 - PADDLE_H / 2,
     aiY: HEIGHT / 2 - PADDLE_H / 2,
@@ -108,8 +109,32 @@
     }
   }
 
+  // --- Pause (FR6) ---
+  // Pause is a flag layered on top of the running state: the simulation is
+  // frozen while paused, but scores, rally, serve countdown, paddle and ball
+  // positions are preserved exactly. Pausing is only allowed mid-game.
+  function pause() {
+    if (!state.running || state.paused) return;
+    state.paused = true;
+    pressedKeys.clear();
+    showOverlay('Paused', 'Take a breath. The neon waits for no one.', 'Resume');
+  }
+
+  function resume() {
+    if (!state.paused) return;
+    state.paused = false;
+    overlay.classList.add('hidden');
+  }
+
+  function togglePause() {
+    if (!state.running) return;
+    if (state.paused) resume();
+    else pause();
+  }
+
   function startGame() {
     state.running = true;
+    state.paused = false;
     state.gameOver = false;
     state.scorePlayer = 0;
     state.scoreAi = 0;
@@ -165,17 +190,17 @@
   }
 
   board.addEventListener('mousemove', function (e) {
-    if (state.running) movePaddleFromPointer(e.clientY);
+    if (state.running && !state.paused) movePaddleFromPointer(e.clientY);
   });
 
   board.addEventListener('touchmove', function (e) {
-    if (!state.running) return;
+    if (!state.running || state.paused) return;
     if (e.touches.length > 0) movePaddleFromPointer(e.touches[0].clientY);
     e.preventDefault();
   }, { passive: false });
 
   board.addEventListener('touchstart', function (e) {
-    if (!state.running) return;
+    if (!state.running || state.paused) return;
     if (e.touches.length > 0) movePaddleFromPointer(e.touches[0].clientY);
     e.preventDefault();
   }, { passive: false });
@@ -188,6 +213,23 @@
 
   window.addEventListener('keydown', function (e) {
     const key = normalizeKey(e);
+    // Pause toggle: P or Escape. The e.repeat guard stops an OS key-repeat
+    // from rapid-fire toggling pause on/off while the key is held.
+    if (key === 'p' || key === 'Escape') {
+      if (!e.repeat && state.running) {
+        togglePause();
+        e.preventDefault();
+      }
+      return;
+    }
+    if (state.paused) {
+      // Paused: swallow all gameplay input except Space, which resumes.
+      if (key === ' ' || key === 'Spacebar') {
+        resume();
+        e.preventDefault();
+      }
+      return;
+    }
     if (state.running && state.discoT <= 0) handleDiscoLetter(key);
     if (key === ' ' || key === 'Spacebar') {
       if (!overlay.classList.contains('hidden')) {
@@ -207,12 +249,19 @@
   });
 
   // Alt-tab / window switch while holding a key must not leave it stuck.
+  // Losing focus also auto-pauses the game (FR6) so the ball never drifts
+  // off while the player is away.
   window.addEventListener('blur', function () {
     pressedKeys.clear();
+    pause();
   });
 
   overlayButton.addEventListener('click', function () {
-    startGame();
+    if (state.paused) {
+      resume();
+    } else {
+      startGame();
+    }
   });
 
   function handleKeyboard(dt) {
@@ -448,7 +497,7 @@
     lastTime = timestamp;
     dt = clamp(dt, 0, DT_CLAMP);
 
-    if (state.running) {
+    if (state.running && !state.paused) {
       handleKeyboard(dt);
       updateBall(dt);
       updateAi(dt);
@@ -464,6 +513,9 @@
   window.__pong = {
     state: state,
     startGame: startGame,
+    pause: pause,
+    resume: resume,
+    isPaused: function () { return state.paused; },
     setPaddleY: function (y) { state.playerY = y; },
     setBall: function (x, y, vx, vy) {
       state.serveTimer = 0;

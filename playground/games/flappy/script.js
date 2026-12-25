@@ -29,6 +29,7 @@
   var bestEl = document.getElementById('best');
 
   var state = 'idle'; // idle | ready | playing | over
+  var paused = false; // FR10: pause flag (state untouched; only meaningful while 'playing')
   var bird, gates, score, best, speed, stars;
   var nextGateX = 0;
   var lastTime = 0;
@@ -71,7 +72,27 @@
     rocketT = 0;
     rocketSeq = [];
     trail = [];
+    paused = false;
     scoreEl.textContent = '0';
+  }
+
+  // ---------- FR10: pause ----------
+
+  function pause() {
+    if (state !== 'playing' || paused) return;
+    paused = true;
+    showOverlay('Paused', 'Take a breath. Press P or Escape to resume.', 'Resume');
+  }
+
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    hideOverlay();
+  }
+
+  function togglePause() {
+    if (paused) resume();
+    else pause();
   }
 
   function gapFor(scoreVal) {
@@ -89,6 +110,7 @@
   }
 
   function flap() {
+    if (paused) return; // FR10: flapping ignored while paused (resume is P/Escape/button)
     if (state === 'idle' || state === 'over') return;
     if (state === 'ready') {
       state = 'playing';
@@ -102,6 +124,7 @@
   }
 
   function handleLetter(code) {
+    if (paused) return; // FR10: egg letters ignored (not consumed) while paused
     if (!/^Key[A-Z]$/.test(code)) return;
     var letter = code.slice(3).toLowerCase();
     rocketSeq.push(letter);
@@ -113,6 +136,7 @@
   }
 
   function die() {
+    paused = false;
     state = 'over';
     flashT = 0.18;
     var isNewBest = score > best;
@@ -146,6 +170,7 @@
     }
 
     if (state !== 'playing') return;
+    if (paused) return; // FR10: freeze gravity/gates/rocket while paused
 
     bird.vy = Math.min(MAX_FALL, bird.vy + GRAVITY * dt);
     bird.y += bird.vy * dt;
@@ -330,6 +355,13 @@
   // ---------- Input ----------
 
   document.addEventListener('keydown', function (e) {
+    if (e.repeat) return; // ignore OS key repeat (BUG-FLAPPY-1: hold-to-hover)
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+      // FR10: pause toggle (gated on 'playing' inside pause()/resume()).
+      e.preventDefault();
+      togglePause();
+      return;
+    }
     if (e.code === 'Space' || e.code === 'ArrowUp') {
       e.preventDefault();
       flap();
@@ -342,8 +374,14 @@
   });
 
   overlayButton.addEventListener('click', function () {
+    if (paused) { resume(); return; } // FR10: Resume button
     if (state === 'idle' || state === 'over') startGame();
     else flap();
+  });
+
+  // FR10: auto-pause when the tab/window loses focus mid-game.
+  window.addEventListener('blur', function () {
+    if (state === 'playing' && !paused) pause();
   });
 
   // ---------- Boot ----------
@@ -369,6 +407,10 @@
     setGatesForTest: function (arr) { gates = arr.slice(); },
     getSpeed: function () { return speed; },
     getScore: function () { return score; },
+    // FR10 hooks for smoke testing.
+    pause: pause,
+    resume: resume,
+    isPaused: function () { return paused; },
   };
 
   best = loadBest();

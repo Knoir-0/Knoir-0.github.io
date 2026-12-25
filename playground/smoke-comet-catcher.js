@@ -189,6 +189,44 @@ const CATCH_JS = (type) => `(() => {
       `window.__cometCatcher.state().keys.left === false &&
        window.__cometCatcher.state().keys.right === false`));
 
+    // 10. BUG-CC-1 regression: OS key-repeat guard on keydown
+    await evalJs(`(() => {
+      window.__cometCatcher.reset();
+      window.__cometCatcher.start();
+      window.__cometCatcher.clearItems();
+      window.__cometCatcher.setSpawnTimer(999);
+    })()`);
+    await evalJs(CATCH_JS('mote')); // score 1 so resets would be observable
+    await sleep(350);
+    // Start a NOVA sequence: fresh n, o, v (all non-repeat)
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }))`);
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o' }))`);
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }))`);
+    // OS auto-repeat on 'a' must NOT complete the sequence
+    await evalJs(`(() => {
+      for (let i = 0; i < 5; i++)
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', repeat: true }));
+    })()`);
+    check('repeat keydown does not complete NOVA sequence (BUG-CC-1)', await evalJs(
+      `window.__cometCatcher.novaActive() === false`));
+    // A fresh 'a' still completes it
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))`);
+    check('fresh keydown still completes NOVA sequence', await evalJs(
+      `window.__cometCatcher.novaActive() === true`));
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keyup', { key: 'a' }))`);
+    // Held arrow: initial keydown latches, repeats ignored but do not clear
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))`);
+    await evalJs(`(() => {
+      for (let i = 0; i < 5; i++)
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', repeat: true }));
+    })()`);
+    check('held arrow keeps steering through repeats', await evalJs(
+      `window.__cometCatcher.state().keys.left === true`));
+    await evalJs(`window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' }))`);
+    check('repeat keydowns never reset score or lives', await evalJs(
+      `(() => { const s = window.__cometCatcher.state(); return s.running && s.score >= 1 && s.lives === 3; })()`));
+    await evalJs(`window.__cometCatcher.reset()`);
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

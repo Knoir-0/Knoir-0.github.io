@@ -44,6 +44,9 @@
   var muteBtn = document.getElementById('mute-btn');
   var modeBtns = document.querySelectorAll('[data-size]');
   var overlayEl = document.getElementById('victory-overlay');
+  var victoryTitleEl = document.getElementById('victory-title');
+  var victorySubtitleEl = document.getElementById('victory-subtitle');
+  var statsGridEl = document.querySelector('.modal-stats');
   var victoryStarsEl = document.getElementById('victory-stars');
   var finalMovesEl = document.getElementById('final-moves');
   var finalTimeEl = document.getElementById('final-time');
@@ -67,6 +70,8 @@
   var seconds = 0;
   var timerId = null;
   var won = false;
+  var paused = false;
+  var timerWasRunning = false;
   var muted = false;
   var cardElements = [];
 
@@ -256,7 +261,7 @@
   }
 
   function onCardClick(card) {
-    if (isPeeking || won) return;
+    if (isPeeking || won || paused) return;
     if (card.classList.contains('matched')) return;
 
     // Smart fast-flip: clicking a 3rd card closes an open mismatch immediately
@@ -315,7 +320,7 @@
   }
 
   function triggerPeek(free) {
-    if (peekUsed || isPeeking || won) return;
+    if (peekUsed || isPeeking || won || paused) return;
     var isFree = free === true;
     clearPendingMismatch();
     // Flip back any single uncompleted open card cleanly
@@ -353,8 +358,48 @@
     return 1;
   }
 
+  // --- Pause (FR8) ---
+  // Timer-based pause: stopTimer() freezes the clock entirely. The 700ms
+  // mismatchTimer / 1300ms peekTimer are wall-clock and intentionally NOT
+  // frozen — pausing is instant, and an in-flight reveal resolving behind
+  // the overlay is harmless. blur also clears any pending mismatch pair.
+  function pause() {
+    if (won || paused) return;
+    paused = true;
+    timerWasRunning = timerId !== null;
+    stopTimer();
+    clearPendingMismatch();
+    victoryTitleEl.textContent = 'Paused';
+    victorySubtitleEl.textContent = 'Take your time — the timer is frozen. Press Escape or P to resume.';
+    if (statsGridEl) statsGridEl.classList.add('hidden');
+    victoryStarsEl.classList.add('hidden');
+    newBestEl.classList.add('hidden');
+    playAgainBtn.textContent = 'Resume';
+    overlayEl.classList.remove('hidden');
+    playAgainBtn.focus();
+  }
+
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    victoryTitleEl.textContent = 'Constellation Complete!';
+    victorySubtitleEl.textContent = 'All pairs matched across the cosmos.';
+    if (statsGridEl) statsGridEl.classList.remove('hidden');
+    victoryStarsEl.classList.remove('hidden');
+    playAgainBtn.textContent = 'Play Again';
+    overlayEl.classList.add('hidden');
+    if (!won && timerWasRunning) startTimer();
+  }
+
+  function togglePause() {
+    if (won) return;
+    if (paused) resume();
+    else pause();
+  }
+
   function onVictory() {
     won = true;
+    paused = false;
     stopTimer();
     peekBtn.disabled = true;
     sfxWin();
@@ -413,6 +458,8 @@
     bestStreak = 0;
     seconds = 0;
     won = false;
+    paused = false;
+    timerWasRunning = false;
     typeBuf = '';
 
     movesEl.textContent = '0';
@@ -422,6 +469,11 @@
     peekBtn.disabled = false;
     streakToastEl.classList.add('hidden');
     overlayEl.classList.add('hidden');
+    victoryTitleEl.textContent = 'Constellation Complete!';
+    victorySubtitleEl.textContent = 'All pairs matched across the cosmos.';
+    if (statsGridEl) statsGridEl.classList.remove('hidden');
+    victoryStarsEl.classList.remove('hidden');
+    playAgainBtn.textContent = 'Play Again';
 
     var cfg = MODES[modeKey];
     boardEl.className = 'board board--' + modeKey;
@@ -439,6 +491,16 @@
 
   // Keyboard navigation + shortcuts
   document.addEventListener('keydown', function (e) {
+    if (e.repeat) return; // ignore OS key repeat (BUG-MEM-1)
+
+    // Pause toggle (FR8). Bare 'p' is reserved for the PEEKABOO egg word,
+    // so only uppercase P toggles pause; Escape always does. Checked before
+    // the letter buffer so it is never consumed by the egg path.
+    if (e.key === 'Escape' || e.key === 'P') {
+      togglePause();
+      return;
+    }
+
     if (e.key === 'm' || e.key === 'M') {
       toggleMute();
       return;
@@ -447,6 +509,10 @@
       init();
       return;
     }
+
+    // While paused, all other keys are inert — egg letters are ignored and
+    // NOT consumed (typing 'peekaboo' after resume still works).
+    if (paused) return;
 
     // --- Easter egg: 🫣 PEEKABOO (word tracking) ---
     // Letter keys only, and only while the game is still going.
@@ -501,7 +567,16 @@
     muteBtn.blur();
   });
 
-  playAgainBtn.addEventListener('click', init);
+  // Auto-pause when the window loses focus mid-round (FR8). No-op after win.
+  window.addEventListener('blur', function () {
+    if (!won && !paused) pause();
+  });
+
+  playAgainBtn.addEventListener('click', function () {
+    if (paused) resume();
+    else init();
+    playAgainBtn.blur();
+  });
 
   // Test hook
   window.__memoryMatch = {
@@ -514,6 +589,7 @@
         streak: streak,
         bestStreak: bestStreak,
         won: won,
+        paused: paused,
         peekUsed: peekUsed,
         muted: muted,
         best: loadBest(),
@@ -536,6 +612,11 @@
     setMode: setMode,
     peek: triggerPeek,
     restart: init,
+    pause: pause,
+    resume: resume,
+    togglePause: togglePause,
+    isPaused: function () { return paused; },
+    typeBuf: function () { return typeBuf; },
     toggleMute: toggleMute,
   };
 

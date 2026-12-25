@@ -154,6 +154,7 @@
   window.addEventListener('touchend', onUp);
 
   window.addEventListener('keydown', function (e) {
+    if (e.repeat) return; // ignore OS key repeat (BUG-GW-1)
     if ((e.key === 'r' || e.key === 'R') && state !== 'start') startGame();
     // GW-2: P / Escape toggles a manual pause (stays paused until pressed again,
     // unlike the auto blur/hidden pauses which resume on focus).

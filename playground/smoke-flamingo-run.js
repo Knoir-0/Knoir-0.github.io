@@ -309,6 +309,91 @@ async function main() {
     })()`);
     check('SUNSCREEN egg suppresses gulls + persists', sunscreenEgg);
 
+    // 13b. BUG-FLAM-2 regression: while typing the SUNSCREEN egg, an
+    //     in-sequence 's' must NOT also trigger the duck key (ducking under a
+    //     gullLow is lethal), while a fresh 's' outside any sequence still
+    //     ducks, and the full word still toggles + persists sunscreen mode.
+    const flam2 = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      F.setSunscreen(false);
+      F.start();
+      const down = (key, code) => document.dispatchEvent(new KeyboardEvent('keydown', { key, code, repeat: false }));
+      const up = (key, code) => document.dispatchEvent(new KeyboardEvent('keyup', { key, code }));
+      const out = {};
+      // fresh 's' with no sequence in progress still ducks
+      down('s', 'KeyS');
+      out.freshSduck = F.player.ducking === true;
+      up('s', 'KeyS');
+      out.freshSrelease = F.player.ducking === false;
+      // continue the sequence: s -> su -> sun, then mid-sequence 's'.
+      // Assert WHILE the key is held (before keyup) — keyup would mask the
+      // spurious duck either way.
+      down('u', 'KeyU'); up('u', 'KeyU');
+      down('n', 'KeyN'); up('n', 'KeyN');
+      down('s', 'KeyS');
+      out.midSSafe = F.player.ducking === false;
+      up('s', 'KeyS');
+      // finish the word: c r e e n s (final 's' is also mid-sequence)
+      for (const [k, c] of [['c','KeyC'],['r','KeyR'],['e','KeyE'],['e','KeyE'],['n','KeyN']]) {
+        down(k, c); up(k, c);
+      }
+      down('s', 'KeyS');
+      out.endSsafe = F.player.ducking === false;
+      up('s', 'KeyS');
+      out.wordToggled = F.isSunscreen() === true;
+      out.persisted = localStorage.getItem('flamingoRunSunscreens_v1') === '1';
+      out.endSafe = F.player.ducking === false;
+      F.setSunscreen(false);
+      return out;
+    })()`);
+    check('BUG-FLAM-2: mid-sequence "s" does not duck; fresh "s" still ducks',
+      flam2.freshSduck && flam2.freshSrelease && flam2.midSSafe
+      && flam2.endSsafe && flam2.wordToggled && flam2.persisted && flam2.endSafe,
+      JSON.stringify(flam2));
+
+    // 13c. BUG-FLAM-1 regression: window blur must auto-pause a run in progress.
+    //      Previously the blur listener only cleared input state and left
+    //      phase === 'playing', so the run kept going until death whenever the
+    //      window was windowed-over-but-visible (rAF kept simulating).
+    const flamBlur = await evaluate(`(() => {
+      const F = window.__flamingoRun;
+      F.setSunscreen(false);
+      F.reset();
+      F.start();
+      for (let i = 0; i < 10; i++) F.stepOnce(0.016);
+      const out = {};
+      out.playingBefore = F.state.phase === 'playing';
+      const distBefore = F.state.dist;
+      const scoreBefore = F.score();
+      window.dispatchEvent(new Event('blur'));
+      out.pausedAfterBlur = F.state.phase === 'paused';
+      out.overlayResume = !document.getElementById('overlay').classList.contains('hidden')
+        && document.getElementById('pause-btn').textContent === 'Resume';
+      for (let i = 0; i < 10; i++) F.stepOnce(0.016);
+      out.frozen = F.state.dist === distBefore;
+      window.dispatchEvent(new Event('blur'));
+      out.staysPaused = F.state.phase === 'paused';
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', repeat: false }));
+      out.resumed = F.state.phase === 'playing';
+      out.intact = F.state.dist === distBefore && F.score() === scoreBefore;
+      out.overlayHidden = document.getElementById('overlay').classList.contains('hidden');
+      F.reset();
+      window.dispatchEvent(new Event('blur'));
+      out.readyUntouched = F.state.phase === 'ready';
+      F.start();
+      for (let i = 0; i < 5; i++) F.stepOnce(0.016);
+      F.state.phase = 'over';
+      window.dispatchEvent(new Event('blur'));
+      out.overUntouched = F.state.phase === 'over';
+      F.reset();
+      return out;
+    })()`);
+    check('BUG-FLAM-1: blur auto-pauses run; resume keeps state; non-playing phases untouched',
+      flamBlur.playingBefore && flamBlur.pausedAfterBlur && flamBlur.overlayResume
+      && flamBlur.frozen && flamBlur.staysPaused && flamBlur.resumed
+      && flamBlur.intact && flamBlur.overlayHidden && flamBlur.readyUntouched
+      && flamBlur.overUntouched, JSON.stringify(flamBlur));
+
     // 14. Regression: game still boots and plays when localStorage throws SecurityError
     //     (Safari/Firefox file://, sandboxed iframes, private mode with storage blocked)
     await send('Page.addScriptToEvaluateOnNewDocument', {

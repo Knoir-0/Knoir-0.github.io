@@ -653,6 +653,7 @@
   }
 
   document.addEventListener('keydown', function (e) {
+    if (e.repeat) return; // ignore OS key repeat (BUG-SLICE-2)
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
       if (state.running) {
         e.preventDefault();

@@ -62,6 +62,7 @@
   // ---- state ----
   const state = {
     running: false,
+    paused: false,
     score: 0,
     lives: MAX_LIVES,
     combo: 0,
@@ -98,6 +99,7 @@
   }
 
   function handleNovaLetter(e) {
+    if (state.paused) return; // egg letters ignored (and not consumed) while paused (FR12)
     const k = (e.key || '').toLowerCase();
     if (k.length !== 1 || k < 'a' || k > 'z') return;
     if (k === NOVA_WORD[state.novaSeq]) {
@@ -134,6 +136,7 @@
 
   function reset() {
     state.running = false;
+    state.paused = false;
     state.score = 0;
     state.lives = MAX_LIVES;
     state.combo = 0;
@@ -148,6 +151,34 @@
     state.novaT = 0;
     state.novaSeq = 0;
     syncHud();
+  }
+
+  // ---- pause (FR12) ----
+  function pauseGame() {
+    if (!state.running || state.paused) return;
+    state.paused = true;
+    state.keys.left = false;
+    state.keys.right = false;
+    state.pointerX = null;
+    state.overlayAction = 'resume';
+    overlayTitle.textContent = 'Paused';
+    overlayText.textContent = 'Take your time — the sky will wait. Press P or Resume to keep catching.';
+    overlayButton.textContent = 'Resume';
+    overlay.classList.remove('hidden');
+  }
+
+  function resumeGame() {
+    if (!state.running || !state.paused) return;
+    state.paused = false;
+    overlay.classList.add('hidden');
+    lastTs = 0; // don't bill paused time to the simulation
+    requestAnimationFrame(frame);
+  }
+
+  function togglePause() {
+    if (!state.running) return;
+    if (state.paused) resumeGame();
+    else pauseGame();
   }
 
   function start() {
@@ -266,8 +297,15 @@
 
   window.addEventListener('keydown', function (e) {
     if (isTypingTarget(e)) return;
-    handleNovaLetter(e);
+    if (e.repeat) return; // ignore OS key repeat (BUG-CC-1)
     const k = (e.key || '').toLowerCase();
+    if (k === 'p' || e.key === 'Escape') {
+      e.preventDefault();
+      togglePause();
+      return; // no steering, no egg letters while toggling
+    }
+    handleNovaLetter(e);
+    if (state.paused) return; // paused: ignore steering
     if (k === 'arrowleft' || k === 'a') state.keys.left = true;
     if (k === 'arrowright' || k === 'd') state.keys.right = true;
   });
@@ -278,10 +316,12 @@
     if (k === 'arrowright' || k === 'd') state.keys.right = false;
   });
 
-  // Alt-tab / window switch: never leave a key latched down (BP-2)
+  // Alt-tab / window switch: never leave a key latched down (BP-2) and
+  // auto-pause so nothing moves while the player is away (FR12).
   window.addEventListener('blur', function () {
     state.keys.left = false;
     state.keys.right = false;
+    pauseGame();
   });
 
   function pointerXFromEvent(e) {
@@ -299,11 +339,13 @@
 
   overlayButton.addEventListener('click', function () {
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    start();
+    if (state.running && state.paused) resumeGame();
+    else start();
   });
 
   // ---- update ----
   function update(dt) {
+    if (state.paused) return; // simulation fully frozen (FR12)
     state.elapsed += dt;
     if (state.novaT > 0) state.novaT = Math.max(0, state.novaT - dt);
 
@@ -503,10 +545,10 @@
     let dt = (ts - lastTs) / 1000;
     lastTs = ts;
     if (dt > 0.05) dt = 0.05; // tab-switch guard
-    update(dt);
+    if (!state.paused) update(dt);
     if (state.running) {
       draw();
-      requestAnimationFrame(frame);
+      if (!state.paused) requestAnimationFrame(frame);
     }
   }
 
@@ -532,6 +574,17 @@
     },
     start: start,
     reset: reset,
+    togglePause: togglePause,
+    isRunning: function () { return state.running; },
+    isPaused: function () { return state.paused; },
+    setState: function (o) {
+      if (o && 'paused' in o) state.paused = !!o.paused;
+    },
+    comets: function () {
+      return state.items.map(function (it) { return { type: it.type, x: it.x, y: it.y }; });
+    },
+    eggBuf: function () { return NOVA_WORD.slice(0, state.novaSeq); },
+    resetEgg: function () { state.novaSeq = 0; },
     nova: activateNova,
     novaActive: novaActive,
     resetNova: function () { state.novaT = 0; state.novaSeq = 0; },

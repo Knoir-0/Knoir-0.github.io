@@ -383,13 +383,14 @@
   }
 
   window.addEventListener('keydown', (e) => {
+    if (e.repeat) return; // ignore OS key repeat (BUG-VOLT-1)
     const k = e.key;
     if (k === 'p' || k === 'P' || k === 'Escape') { togglePause(); e.preventDefault(); return; }
     if (k === 'm' || k === 'M') { toggleMute(); e.preventDefault(); return; }
     if (k === 'ArrowLeft' || k === 'a' || k === 'A') { input.left = true; e.preventDefault(); }
     if (k === 'ArrowRight' || k === 'd' || k === 'D') { input.right = true; e.preventDefault(); }
     if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') {
-      if (!e.repeat) pressJump();
+      pressJump();
       e.preventDefault();
     }
     if (k === 'Shift' || k === 'x' || k === 'X') { tryDash(); if (k !== 'Shift') e.preventDefault(); }
@@ -402,6 +403,14 @@
     if (k === 'ArrowLeft' || k === 'a' || k === 'A') input.left = false;
     if (k === 'ArrowRight' || k === 'd' || k === 'D') input.right = false;
     if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') input.jumpHeld = false;
+  });
+  // Auto-pause on window blur so a windowed-over run doesn't keep going, and
+  // clear held keys so nothing latches when no keyup arrives (BUG-VOLT-1).
+  window.addEventListener('blur', () => {
+    input.left = false;
+    input.right = false;
+    input.jumpHeld = false;
+    if (S.phase === 'playing') togglePause();
   });
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -881,6 +890,7 @@
       }
     },
     setInvuln(t) { P.invuln = t; },
+    input() { return { left: input.left, right: input.right, jumpHeld: input.jumpHeld }; },
     setTime(t) { S.time = t; },
     clearHazards() { hazards = []; },
     clearSparks() { sparksList = []; },

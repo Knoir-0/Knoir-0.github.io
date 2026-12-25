@@ -351,6 +351,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('10. cleanup: disco reset after leak checks', await evalJs(
       `window.__bubblePop.discoActive() === false`));
 
+    // ---------------------------------------------- BUG-BUBBLE-1: blur un-latches held aim keys
+    // Held ArrowLeft/ArrowRight on window switch skips keyup; a blur listener
+    // must clear the keys map so the aim stops spinning at its limit.
+    await evalJs(`(() => { const B = window.__bubblePop; B.start(); B.setAim(Math.PI / 2); })()`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))`);
+    await evalJs(`window.dispatchEvent(new Event('blur'))`);
+    // Wait a few frames; rAF frame() applies keys each tick, so the aim must stay put.
+    await sleep(200);
+    check('BUG-BUBBLE-1: blur un-latches held ArrowLeft (aim frozen)', await evalJs(
+      `Math.abs(window.__bubblePop.state.aim - Math.PI / 2) < 1e-9`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' }))`);
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))`);
+    await evalJs(`window.dispatchEvent(new Event('blur'))`);
+    await sleep(200);
+    check('BUG-BUBBLE-1: blur un-latches held ArrowRight (aim frozen)', await evalJs(
+      `Math.abs(window.__bubblePop.state.aim - Math.PI / 2) < 1e-9`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight' }))`);
+    // FR11: the blur above auto-paused the run — resume before the sanity check.
+    await evalJs(`window.__bubblePop.resume()`);
+    // Sanity: held keys still work when focus is retained.
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))`);
+    await sleep(200);
+    check('BUG-BUBBLE-1: held ArrowLeft still turns aim while focused', await evalJs(
+      `window.__bubblePop.state.aim > Math.PI / 2`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' }))`);
+
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
 
     let failed = 0;

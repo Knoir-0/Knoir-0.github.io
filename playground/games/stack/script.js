@@ -31,6 +31,7 @@
   const overlayTextEl = document.getElementById('overlay-text');
   const overlayBestEl = document.getElementById('overlay-best');
   const playAgainBtn = document.getElementById('play-again');
+  const overlayTitleEl = document.getElementById('overlay-title');
 
   // Handle high-DPI displays.
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -50,6 +51,7 @@
   let runStartBest = best;    // best at the start of this run (ST1 regression fix)
   let lastTime = 0;
   let overTimer = null;
+  let paused = false;       // FR7: pause flag (game keeps running, updates frozen)
 
   // Easter egg: type G-O-L-D mid-game for golden hour. ✨
   const GOLD_WORD = 'GOLD';
@@ -112,6 +114,9 @@
     floats = [];
     cam = 0;
     combo = 0;
+    paused = false;
+    overlayTitleEl.textContent = 'Tower Toppled';
+    playAgainBtn.textContent = 'Play Again';
     goldSeq = 0;
     goldUntil = 0;
     phase = 'ready';
@@ -144,6 +149,7 @@
   // ----- Core mechanic ----------------------------------------------------
   function drop() {
     if (phase === 'over') return;
+    if (paused) return; // FR7: no drops while paused.
     if (phase === 'ready') {
       phase = 'playing';
       hintEl.classList.add('hidden');
@@ -238,6 +244,30 @@
     }, 700);
   }
 
+  // ----- Pause (FR7) -------------------------------------------------------
+  function pause() {
+    if (paused || phase === 'over') return;
+    paused = true;
+    overlayTitleEl.textContent = 'Paused';
+    overlayTextEl.textContent = 'Your tower is holding steady. Press P, Escape, or Resume to continue.';
+    overlayBestEl.textContent = `Height: ${height()} · Best: ${best}`;
+    playAgainBtn.textContent = 'Resume';
+    overlayEl.classList.remove('hidden');
+  }
+
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    overlayTitleEl.textContent = 'Tower Toppled';
+    playAgainBtn.textContent = 'Play Again';
+    overlayEl.classList.add('hidden');
+  }
+
+  function togglePause() {
+    if (paused) resume();
+    else pause();
+  }
+
   // ----- Camera / geometry --------------------------------------------------
   function camTarget() {
     return Math.max(0, (blocks.length - VISIBLE_ROWS) * BLOCK_H);
@@ -249,6 +279,7 @@
 
   // ----- Update ------------------------------------------------------------
   function update(dt) {
+    if (paused) return; // FR7: freeze slide, debris, floats, and camera while paused.
     // Smooth camera toward its target.
     const target = camTarget();
     cam += (target - cam) * Math.min(1, dt * 6);
@@ -365,6 +396,7 @@
   // ----- Input -------------------------------------------------------------------
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (paused) return; // FR7: taps must not drop while paused.
     drop();
   });
 
@@ -372,6 +404,11 @@
     if (e.repeat) return;
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.code === 'KeyP' || e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+      togglePause(); // FR7: P / Escape toggle pause (no-op after game over).
+      return;
+    }
+    if (paused) return; // FR7: freeze gameplay keys while paused (letters not consumed).
     handleGoldLetter(e);
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
       if (!overlayEl.classList.contains('hidden')) return; // button handles it
@@ -380,8 +417,17 @@
     }
   });
 
+  // FR7: auto-pause when the window/tab loses focus mid-game.
+  window.addEventListener('blur', () => {
+    if (phase === 'playing' && !paused) pause();
+  });
+
   playAgainBtn.addEventListener('click', () => {
-    reset();
+    if (paused) {
+      resume(); // FR7: paused-aware button resumes instead of restarting.
+    } else {
+      reset();
+    }
     canvas.focus();
   });
 
@@ -399,6 +445,7 @@
         height: height(),
         combo,
         best,
+        paused,
         blocks: blocks.length,
         cur: current ? { x: current.x, w: current.w } : null,
         below: below ? { x: below.x, w: below.w } : null,
@@ -407,6 +454,10 @@
     },
     drop,
     reset,
+    pause, // FR7 test hooks
+    resume,
+    togglePause,
+    isPaused: () => paused,
     endGame: gameOver, // deterministic game-over for smoke tests (ST1 regression)
     gold: () => {
       goldUntil = Date.now() + 6000;

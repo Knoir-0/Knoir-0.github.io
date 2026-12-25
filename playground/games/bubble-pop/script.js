@@ -66,6 +66,7 @@
     seed: 1234567,
     particles: [],
     shakeT: 0,
+    paused: false, // FR11: P/Escape or window blur freezes the run mid-play
     discoT: 0 // > 0 while disco mode (secret) is active
   };
 
@@ -467,6 +468,7 @@
     state.seed = 1234567 + (state.levelAtDeath || 0) * 0; // deterministic per session
     state.grid = [];
     state.parity = 0;
+    state.paused = false;
     state.discoT = 0;
     discoIdx = 0;
     boardWrap.classList.remove('disco-mode');
@@ -501,7 +503,7 @@
   }
 
   function fire() {
-    if (state.phase !== 'playing' || state.shot) return;
+    if (state.phase !== 'playing' || state.paused || state.shot) return;
     var a = state.aim;
     state.shot = {
       x: LAUNCH_X,
@@ -516,6 +518,7 @@
   // ---------------------------------------------------------------- update
   function stepOnce(dt) {
     if (state.phase !== 'playing') return;
+    if (state.paused) return; // FR11: freeze shot flight, particles, discoT, shake
     if (state.discoT > 0) {
       state.discoT -= dt;
       if (state.discoT <= 0) { state.discoT = 0; boardWrap.classList.remove('disco-mode'); }
@@ -557,6 +560,32 @@
     }
 
     if (state.shakeT > 0) state.shakeT -= dt;
+  }
+
+  // ---------------------------------------------------------------- pause (FR11)
+  // Pause keeps phase === 'playing' and flips state.paused so every gate
+  // (stepOnce, fire, aim input, frame loop) can freeze the run while all
+  // score/best/level/combo/shotsSinceRow state is preserved exactly.
+  function pause() {
+    if (state.phase !== 'playing' || state.paused) return;
+    state.paused = true;
+    overlayTitle.textContent = 'Paused';
+    overlayText.textContent = 'The bubbles are holding their breath. Press P or Escape to resume.';
+    overlayButton.textContent = 'Resume';
+    overlay.classList.remove('hidden');
+    beep(330, 0.07, 'triangle', 0.04);
+  }
+
+  function resume() {
+    if (!state.paused) return;
+    state.paused = false;
+    overlay.classList.add('hidden');
+    beep(494, 0.07, 'triangle', 0.04);
+  }
+
+  function togglePause() {
+    if (state.paused) resume();
+    else pause();
   }
 
   // ---------------------------------------------------------------- render
@@ -668,9 +697,11 @@
   }
 
   canvas.addEventListener('pointermove', function (ev) {
+    if (state.paused) return; // FR11: aim frozen while paused
     aimAt(canvasPoint(ev));
   });
   canvas.addEventListener('pointerdown', function (ev) {
+    if (state.paused) return; // FR11: no aiming or firing while paused
     aimAt(canvasPoint(ev));
     fire();
   });
@@ -678,6 +709,16 @@
   var keys = {};
   document.addEventListener('keydown', function (e) {
     keys[e.key] = true;
+    // FR11: P / Escape toggle pause during play (e.repeat guard avoids flicker).
+    if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && state.phase === 'playing' && !e.repeat) {
+      e.preventDefault();
+      togglePause();
+      return;
+    }
+    // While paused every other key is ignored — including Space (no fire,
+    // no restart) and the DISCO egg letters (ignore, not consume: the letter
+    // buffer is not advanced, so typing 'disco' after resuming still works).
+    if (state.paused) return;
     if (e.key === ' ' || e.code === 'Space') {
       e.preventDefault();
       if (state.phase === 'playing') fire();
@@ -688,7 +729,19 @@
   });
   document.addEventListener('keyup', function (e) { keys[e.key] = false; });
 
-  overlayButton.addEventListener('click', function () { start(); });
+  // Un-latch held keys when the window loses focus (BUG-BUBBLE-1): no keyup
+  // arrives on window switch, so a held ArrowLeft/ArrowRight would otherwise
+  // spin state.aim to its limit indefinitely. FR11: the same handler also
+  // auto-pauses a run in progress so the page never plays out unfocused.
+  window.addEventListener('blur', function () {
+    for (var k in keys) keys[k] = false;
+    if (state.phase === 'playing' && !state.paused) pause();
+  });
+
+  overlayButton.addEventListener('click', function () {
+    if (state.paused) resume();
+    else start();
+  });
 
   // ---------------------------------------------------------------- loop
   var last = 0;
@@ -696,7 +749,7 @@
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
     last = ts;
 
-    if (state.phase === 'playing') {
+    if (state.phase === 'playing' && !state.paused) {
       if (keys['ArrowLeft']) state.aim = Math.min(Math.PI - MIN_AIM, state.aim + TURN_PARITY);
       if (keys['ArrowRight']) state.aim = Math.max(MIN_AIM, state.aim - TURN_PARITY);
     }
@@ -730,6 +783,9 @@
     DANGER_Y: DANGER_Y,
     start: start,
     reset: function () { state.levelAtDeath = 0; reset(); },
+    pause: pause,
+    resume: resume,
+    isPaused: function () { return state.paused; },
     fire: fire,
     setAim: function (rad) { state.aim = rad; },
     setShot: function (x, y, vx, vy, color) {
