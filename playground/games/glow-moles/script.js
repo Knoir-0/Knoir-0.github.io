@@ -444,6 +444,7 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.repeat) return; // ignore OS key repeat (BUG-GLOW-1)
     if (!running) {
       if ((e.key === ' ' || e.key === 'Enter') && !overlay.classList.contains('hidden')) {
         e.preventDefault();
