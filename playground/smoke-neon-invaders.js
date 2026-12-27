@@ -12,6 +12,9 @@
 // without a handler, fireHeld / move keys stuck on).
 // Also regression-checks BUG-INV-1: pause toggle (P/Escape) must ignore OS
 // key auto-repeat — holding P used to flicker playing<->paused ~30x/s.
+// Also regression-checks the MOTHERSHIP easter egg: mystery ship spawns only
+// while playing, the letter buffer expires on a typing pause, and shooting
+// it banks 100 pts through the combo multiplier.
 //
 // Launches a local static server on PORT (or random if busy) plus a dedicated
 // Chrome on CDP_PORT with --remote-debugging-pipe, drives the game via the
@@ -334,6 +337,59 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     const zero = await reloadAndRun(0, 0);
     checks.push(['NI1 regression: zero score never shows banner', zero.banner === false]);
+
+    // --- Easter egg: MOTHERSHIP mystery ship ---
+    // Typing MOTHERSHIP while playing summons a golden UFO across the top;
+    // shooting it banks 100 pts through the combo multiplier (100 * 1.5 = 150
+    // pending on a fresh combo of 1). Outside of 'playing' the word does
+    // nothing, and the letter buffer expires after a typing pause.
+    const egg = await evalJs(`(async () => {
+      const N = window.__neonInvaders;
+      const type = (word) => word.split('').forEach(ch => document.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'Key' + ch, bubbles: true, cancelable: true })));
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      // 1) Not while playing (gameover): the word must do nothing.
+      N.gameOver();
+      type('MOTHERSHIP');
+      const eggInMenu = N.ufo();
+      // 2) While playing: the word summons the UFO.
+      N.start();
+      type('MOTHERSHIP');
+      const spawned = N.ufo();
+      // 3) Buffer expiry: pause between MOTHER and SHIP must reset the buffer.
+      N.start();
+      type('MOTHER');
+      await sleep(1700);           // > EGG_GAP_MS (1500)
+      N.start();                   // ensure still 'playing' (idle player may have died)
+      type('SHIP');
+      const afterExpiry = N.ufo();
+      // 4) Full word again spawns; then shoot it down. Restart first: during
+      // the sleep above the live rAF loop kept running and the idle player
+      // may have been shot, flipping state to 'gameover' (which blocks spawns).
+      N.start();
+      type('MOTHERSHIP');
+      const before = N.ufo();
+      if (!before) return { eggInMenu, spawned, afterExpiry, killed: null, before: null };
+      const stateAfterType = N.state().state; // completing the word must NOT pause (trailing P)
+      const pendingBefore = N.state().pendingComboScore;
+      // Bullet from just below the saucer band; one small step moves it up
+      // 520*0.005 = 2.6px into the band while the UFO drifts < 0.4px.
+      N.fireBulletAt(before.x + before.w / 2, before.y + before.h + 3);
+      N.step(0.005);
+      const s = N.state();
+      return {
+        eggInMenu, spawned, afterExpiry, stateAfterType,
+        killed: { ufo: N.ufo(), pending: s.pendingComboScore, pendingBefore },
+        before,
+      };
+    })()`);
+    checks.push(['Easter egg: MOTHERSHIP does nothing outside playing', egg.eggInMenu === null]);
+    checks.push(['Easter egg: MOTHERSHIP while playing spawns the UFO', egg.spawned !== null]);
+    checks.push(['Easter egg: letter buffer expires after a typing pause', egg.afterExpiry === null]);
+    checks.push(['Easter egg: typing MOTHERSHIP does not pause the game (trailing P)', egg.stateAfterType === 'playing']);
+    checks.push(['Easter egg: UFO shootable (removed after hit)', egg.killed !== null && egg.killed.ufo === null]);
+    checks.push(['Easter egg: UFO kill banks 150 pending (100 x 1.5 combo)',
+      egg.killed !== null && egg.killed.pending === egg.killed.pendingBefore + 150]);
 
     console.log('--- smoke-neon-invaders results ---');
     let failed = 0;

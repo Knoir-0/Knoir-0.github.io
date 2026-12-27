@@ -75,6 +75,11 @@
   let lastTime = 0;
   let waveBanner = 0;      // seconds remaining to show "WAVE N" banner
 
+  // Easter egg: the Mystery Ship (type MOTHERSHIP while playing)
+  let ufo = null;          // the mystery ship entity (null when absent)
+  let eggBuf = '';         // letter buffer for the egg word
+  let eggLast = 0;         // performance.now() of last egg letter (buffer expiry)
+
   // ------------------------------------------------------------------
   // Persistence
   // ------------------------------------------------------------------
@@ -195,6 +200,31 @@
   }
 
   // ------------------------------------------------------------------
+  // Easter egg: the Mystery Ship
+  // Typing MOTHERSHIP while playing summons a golden UFO that cruises
+  // across the top of the screen. Shooting it banks a 100-point bonus
+  // through the combo multiplier (a nod to the classic Space Invaders
+  // mystery ship). It ignores walls and simply flies off-screen.
+  // ------------------------------------------------------------------
+  const EGG_WORD = 'MOTHERSHIP';
+  const EGG_GAP_MS = 1500;   // buffer expires if typing pauses this long
+
+  function spawnUfo() {
+    if (ufo || state !== 'playing') return;
+    const fromLeft = Math.random() < 0.5;
+    ufo = {
+      x: fromLeft ? -50 : W + 50,
+      y: 16,
+      w: 46,
+      h: 16,
+      vx: (fromLeft ? 1 : -1) * 72,
+      points: 100,
+      phase: 0,
+    };
+    addFloater(W / 2, 64, 'MYSTERY SHIP INBOUND', '#ffd86b');
+  }
+
+  // ------------------------------------------------------------------
   // Game flow
   // ------------------------------------------------------------------
   function startGame() {
@@ -205,6 +235,7 @@
     enemyBullets = [];
     particles = [];
     floaters = [];
+    ufo = null;
     combo = 1;
     comboTimer = 0;
     pendingComboScore = 0;
@@ -303,6 +334,13 @@
       return b.y < H + ENEMY_BULLET.h;
     });
 
+    // --- Easter egg: mystery ship cruises across the top ---
+    if (ufo) {
+      ufo.x += ufo.vx * dt;
+      ufo.phase += dt * 3;
+      if (ufo.x < -60 || ufo.x > W + 60) ufo = null;
+    }
+
     // --- Enemies: oscillating swarm with shared bounce and gradual descent ---
     const spd = enemySpeed();
     bounceCool = Math.max(0, bounceCool - dt);
@@ -364,6 +402,25 @@
           } else {
             burst(hitX, hitY, '#8a93c4', 4);
           }
+          break;
+        }
+      }
+    }
+    // --- Easter egg: player bullet vs mystery ship ---
+    // Runs before the dead-bullet filter so a hit bullet (b.y = -999) is
+    // removed this same frame. The UFO is not part of `enemies`, so killing
+    // it never interferes with the wave-clear check.
+    if (ufo) {
+      for (const b of bullets) {
+        if (b.y > -100 &&
+            b.x > ufo.x - 2 && b.x < ufo.x + ufo.w + 2 &&
+            b.y > ufo.y - 2 && b.y < ufo.y + ufo.h + 2) {
+          b.y = -999; // mark dead
+          addKill(ufo.points);
+          burst(ufo.x + ufo.w / 2, ufo.y + ufo.h / 2, '#ffd86b', 26);
+          addFloater(ufo.x + ufo.w / 2, ufo.y - 4, 'MYSTERY SHIP!', '#ffd86b');
+          shake = Math.min(shake + 4, 8);
+          ufo = null;
           break;
         }
       }
@@ -535,6 +592,23 @@
     }
     ctx.shadowBlur = 0;
 
+    // Mystery ship (easter egg): golden saucer with a pulsing dome
+    if (ufo) {
+      const pulse = 1 + Math.sin(ufo.phase * 2) * 0.08;
+      ctx.shadowColor = '#ffd86b';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#ffd86b';
+      ctx.beginPath();
+      ctx.ellipse(ufo.x + ufo.w / 2, ufo.y + ufo.h * 0.62,
+        (ufo.w / 2) * pulse, ufo.h * 0.4 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath();
+      ctx.arc(ufo.x + ufo.w / 2, ufo.y + ufo.h * 0.5, ufo.h * 0.36, Math.PI, 0);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
     // Player bullets
     ctx.shadowColor = '#4de3ff';
     ctx.shadowBlur = 8;
@@ -618,6 +692,22 @@
     // BUG-INV-1: OS key auto-repeat must not re-trigger pause — holding P
     // would otherwise flicker playing↔paused ~30×/s.
     if (ev.repeat) return;
+    // Easter egg: type MOTHERSHIP while playing to summon the mystery ship.
+    // Letters outside of playing are ignored (never consumed); the buffer
+    // expires if typing pauses for more than EGG_GAP_MS.
+    if (ev.code.startsWith('Key')) {
+      const now = performance.now();
+      if (now - eggLast > EGG_GAP_MS) eggBuf = '';
+      eggLast = now;
+      eggBuf = (eggBuf + ev.code.slice(3)).slice(-EGG_WORD.length);
+      if (eggBuf === EGG_WORD && state === 'playing') {
+        eggBuf = '';
+        spawnUfo();
+        // Consume the completing letter: the word ends in 'P', and the
+        // gameplay switch below would otherwise pause the game (KeyP).
+        return;
+      }
+    }
     switch (ev.code) {
       case 'ArrowLeft': case 'KeyA':
         keys.left = true; ev.preventDefault(); break;
@@ -717,6 +807,8 @@
     },
     fireBulletAt: (x, y) => { bullets = [{ x, y }]; },
     isFiring: () => fireHeld,
+    ufo: () => ufo ? { x: ufo.x, y: ufo.y, w: ufo.w, h: ufo.h, vx: ufo.vx } : null,
+    summonUfo: spawnUfo,
     keys: () => ({ left: keys.left, right: keys.right, fireHeld }),
     getOverlay: () => ({
       title: overlayTitleEl.textContent,
