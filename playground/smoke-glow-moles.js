@@ -241,10 +241,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // 7. End of round (fast-forward the clock via the test hook)
     await evalJs(`document.getElementById('overlay-button').click()`);
     await sleep(100);
-    // Score one bonk first so the round ends with a real best to persist
-    // (section 6c leaves a fresh reset; endGame saves only when score > best).
-    await evalJs(`(() => { window.__glowMoles.spawnNow(0, "mole"); window.__glowMoles.bonk(0); })()`);
+    // Score one bonk first so the round ends with a real best to persist (section 6c
+    // leaves a fresh reset, and endGame only saves when score > best).
+    await evalJs(`(() => { window.__glowMoles.spawnNow(0, 'mole'); window.__glowMoles.bonk(0); })()`);
     const scoreBeforeEnd = await evalJs(`window.__glowMoles.state().score`);
+    console.log('DEBUG scoreBeforeEnd=' + scoreBeforeEnd + ' running=' + await evalJs(`window.__glowMoles.state().running`) + ' pill=' + await evalJs(`document.getElementById('best').textContent`) + ' ls=' + await evalJs(`localStorage.getItem('glowMolesBest_v1')`));
     await evalJs(`window.__glowMoles.setTimeLeft(0.05)`);
     await sleep(400);
     check('round ends when clock hits zero', await evalJs(`window.__glowMoles.state().running === false`));
