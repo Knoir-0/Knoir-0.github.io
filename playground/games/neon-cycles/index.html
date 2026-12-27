@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Neon Cycles — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-page">
+    <nav class="top-bar">
+      <a class="back-link" href="../../index.html">&larr; Back to hub</a>
+      <div class="hud-row">
+        <span class="hud-pill"><span class="hud-label">Score</span> <span class="hud-value" id="score-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Best</span> <span class="hud-value" id="best-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Round</span> <span class="hud-value" id="round-value">1</span></span>
+        <span class="hud-pill hud-pill--lives"><span class="hud-label">Lives</span> <span class="hud-value" id="lives-value">3</span></span>
+        <span class="hud-pill hud-pill--boost" aria-label="Boost meter">
+          <span class="hud-label">Boost</span>
+          <span class="boost-track"><span class="boost-fill" id="boost-fill"></span></span>
+        </span>
+        <button class="hud-btn" id="pause-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">⏸</button>
+        <button class="hud-btn" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute (M)">🔊</button>
+      </div>
+    </nav>
+
+    <div class="board-stage">
+      <section class="board-wrap" id="board-wrap">
+        <canvas id="board" width="720" height="540" aria-label="Neon Cycles arena"></canvas>
+        <div class="banner-toast" id="banner-toast" aria-live="polite"></div>
+
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <h1 class="overlay-title" id="overlay-title">Neon Cycles</h1>
+            <p class="overlay-text" id="overlay-text">
+              Steer with <strong>Arrow Keys</strong> or <strong>WASD</strong>.
+              Hold <strong>Space</strong> / <strong>Shift</strong> to <strong>Turbo Boost</strong>,
+              and press <strong>E</strong> (or <strong>J</strong>) to <strong>Phase Jump</strong> over plasma trails.
+            </p>
+            <div class="overlay-meta" id="overlay-meta">
+              Skim beside trails for <strong>Spark Graze</strong> boost &middot; Grab <strong>EMP</strong> &amp; <strong>Shield</strong> orbs &middot; Box in every rival cycle to clear the round.
+            </div>
+            <button class="overlay-button" id="overlay-button" type="button">Enter the Grid</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="controls-bar" role="group" aria-label="Touch controls">
+      <div class="dpad" role="group" aria-label="Directional pad">
+        <button class="ctrl-btn dpad-up" id="btn-up" type="button" aria-label="Turn up">▲</button>
+        <button class="ctrl-btn dpad-left" id="btn-left" type="button" aria-label="Turn left">◀</button>
+        <button class="ctrl-btn dpad-down" id="btn-down" type="button" aria-label="Turn down">▼</button>
+        <button class="ctrl-btn dpad-right" id="btn-right" type="button" aria-label="Turn right">▶</button>
+      </div>
+      <div class="action-pad" role="group" aria-label="Action buttons">
+        <button class="ctrl-btn ctrl-btn--boost" id="btn-boost" type="button" aria-label="Hold to boost">BOOST</button>
+        <button class="ctrl-btn ctrl-btn--jump" id="btn-jump" type="button" aria-label="Phase jump">JUMP</button>
+      </div>
+    </div>
+
+    <p class="footer">
+      Steer: Arrows / WASD &middot; Boost: hold Space / Shift &middot; Phase Jump: E / J &middot; Pause: P / Esc &middot; Mute: M
+    </p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
