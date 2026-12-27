@@ -42,6 +42,7 @@
     ballAge: 0,
     lastFreeHit: 0,
     roundReason: '',
+    paused: false,               // FR9: blur auto-pause during flight
     golden: loadGolden(),        // easter egg: golden pegs, double points
     goldenSeq: 0,                // easter egg: progress through GOLDEN_WORD
   };
@@ -189,6 +190,7 @@
     state.floats = [];
     state.ballAge = 0;
     state.roundReason = '';
+    state.paused = false; // FR9: reset clears pause
     hideOverlay();
     syncHud();
   }
@@ -220,6 +222,7 @@
   }
 
   function fire() {
+    if (state.paused) return; // FR9: no firing while paused
     if (state.phase !== 'aiming' || state.ballsLeft <= 0) return;
     state.ballsLeft--;
     state.combo = 0;
@@ -286,7 +289,7 @@
       // end the fresh round.
       const round = roundId;
       setTimeout(() => {
-        if (round === roundId && state.phase === 'flying') endRound('cleared');
+        if (round === roundId && state.phase === 'flying' && !state.paused) endRound('cleared');
       }, 700);
     }
   }
@@ -420,6 +423,37 @@
     if (state.combo === 0) comboBadge.classList.remove('active');
   }
 
+  // ---------- FR9: pause (blur auto-pause during flight) ----------
+  function isPaused() {
+    return state.paused;
+  }
+
+  function pauseFlight() {
+    if (state.paused || state.phase !== 'flying') return;
+    state.paused = true;
+    showOverlay('Paused', 'The ball is frozen mid-flight. Resume when you are ready.', 'Resume', 'resume');
+  }
+
+  function resumeFlight() {
+    if (!state.paused) return;
+    state.paused = false;
+    hideOverlay();
+  }
+
+  function togglePause() {
+    if (state.paused) resumeFlight();
+    else pauseFlight();
+  }
+
+  window.addEventListener('blur', () => {
+    // FR9: freeze an in-flight ball when the page is windowed over but visible.
+    pauseFlight();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') pauseFlight();
+  });
+
   // ---------- input ----------
   function canvasPoint(evt) {
     const rect = canvas.getBoundingClientRect();
@@ -446,12 +480,22 @@
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (state.paused) return; // FR9: canvas taps inert while paused
     const { cx, cy } = canvasPoint(e);
     updateAim(cx, cy);
     fire();
   });
 
   window.addEventListener('keydown', (e) => {
+    // FR9: while paused, Space/Enter resumes; other keys are inert and egg
+    // letters are ignored (not consumed).
+    if (state.paused) {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        resumeFlight();
+      }
+      return;
+    }
     // Canvas y-axis points down: a smaller angle aims rightward, so
     // ArrowLeft must increase the angle and ArrowRight decrease it.
     if (e.key === 'ArrowLeft') {
@@ -473,7 +517,8 @@
   });
 
   overlayButton.addEventListener('click', () => {
-    if (overlayAction === 'start' || overlayAction === 'restart') start();
+    if (overlayAction === 'resume') resumeFlight();
+    else if (overlayAction === 'start' || overlayAction === 'restart') start();
   });
 
   // ---------- hud / overlay ----------
@@ -602,8 +647,8 @@
     const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
     lastTs = ts;
 
-    if (state.phase === 'flying') stepBall(dt);
-    updateEffects(dt);
+    if (state.phase === 'flying' && !state.paused) stepBall(dt);
+    updateEffects(state.paused ? 0 : dt);
     draw();
 
     requestAnimationFrame(frame);
@@ -637,8 +682,8 @@
     clearPegs() { state.pegs.forEach(p => { if (p.kind !== 'free') p.hit = true; }); syncHud(); },
     markPegHit(i) { const p = state.pegs[i]; if (p && !p.hit) awardHit(p); syncHud(); },
     stepOnce(dt) {
-      if (state.phase === 'flying') stepBall(dt);
-      updateEffects(dt);
+      if (state.phase === 'flying' && !state.paused) stepBall(dt);
+      updateEffects(state.paused ? 0 : dt);
       draw();
     },
     dropBall(x, y, vx, vy, free) {
@@ -653,5 +698,10 @@
     golden() { return state.golden; },
     setGolden(on) { setGolden(!!on, true); },
     resetEggSeq() { state.goldenSeq = 0; },
+    // FR9 test hooks
+    isPaused,
+    pause: pauseFlight,
+    resume: resumeFlight,
+    togglePause,
   };
 })();
