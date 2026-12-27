@@ -1,0 +1,21 @@
+Copyright (c) 2026 Jacob Banker. All rights reserved.
+
+Unless explicitly stated otherwise below, all files, source code, text,
+biographical and contact information, profile photographs, likeness, and other
+personal assets in this repository (including, without limitation, index.html
+and profile/) are the exclusive property of Jacob Banker.
+
+No permission is granted to copy, modify, publish, distribute, sublicense,
+sell, or otherwise reuse any part of this website or its personal content,
+information, or assets—in whole or in part—without prior written permission
+from the copyright holder. Public visibility of this repository does not grant
+any license or right of use.
+
+-------------------------------------------------------------------------------
+
+Exception — Playground Arcade (playground/):
+
+The browser games and launcher code located inside the playground/ directory
+are separately licensed under the MIT License. See playground/LICENSE for the
+full terms. This exception does not apply to any personal information, profile
+assets, or other files outside playground/.

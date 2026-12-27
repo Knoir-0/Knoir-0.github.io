@@ -142,4 +142,4 @@ Tested in Chrome, Firefox, Safari, and Edge.
 
 ## License
 
-MIT
+The Playground Arcade games and launcher in `playground/` are licensed under the [MIT License](LICENSE). The rest of the website and personal content in this repository are All Rights Reserved (see [../LICENSE](../LICENSE)).
