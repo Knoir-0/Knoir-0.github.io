@@ -492,6 +492,26 @@
     overlayEl.classList.add('hidden');
   }
 
+  // Resume play after the win overlay. If the winning merge also filled the
+  // board (BUG-2048-2), no move can succeed, so show Game Over instead of
+  // resuming into a soft-lock.
+  function resumeFromWin() {
+    if (state !== 'won') return;
+    if (!canMove()) {
+      state = 'over';
+      sfxOver();
+      showOverlay(
+        'Game Over',
+        'No more moves left.<br>Score: <strong>' + score + '</strong> &middot; Peak tile: <strong>' + getPeakTile() + '</strong>',
+        'Try Again',
+        undoStack.length > 0
+      );
+      return;
+    }
+    state = 'playing';
+    hideOverlay();
+  }
+
   // ---- Easter egg: 🌈 Rainbow Mode (type R-A-I-N-B-O-W mid-game) ----
   var RAINBOW_MS = 6000;
   var rainbowUntil = 0;
@@ -674,8 +694,7 @@
         startGame();
       } else if (state === 'won') {
         e.preventDefault();
-        state = 'playing';
-        hideOverlay();
+        resumeFromWin();
       }
       return;
     }
@@ -694,8 +713,7 @@
 
   overlayBtn.addEventListener('click', function () {
     if (state === 'won') {
-      state = 'playing';
-      hideOverlay();
+      resumeFromWin();
     } else {
       startGame();
     }
