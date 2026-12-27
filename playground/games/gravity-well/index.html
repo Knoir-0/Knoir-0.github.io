@@ -32,30 +32,32 @@
       </div>
     </section>
 
-    <div class="gw-stage" id="gw-stage">
-      <canvas id="gw-canvas" aria-label="Gravity Well game canvas"></canvas>
+    <div class="board-stage">
+      <div class="gw-stage" id="gw-stage">
+        <canvas id="gw-canvas" aria-label="Gravity Well game canvas"></canvas>
 
-      <div class="gw-overlay" id="gw-start-overlay">
-        <div class="gw-panel">
-          <h2 class="gw-panel-title">Gravity Well</h2>
-          <p class="gw-panel-text">
-            Hold mouse / touch to thrust toward your pointer — grab stardust
-            for 60 seconds and don't crash into a planet.
-          </p>
-          <button class="gw-btn" id="gw-start-btn" type="button">Launch</button>
+        <div class="gw-overlay" id="gw-start-overlay">
+          <div class="gw-panel">
+            <h2 class="gw-panel-title">Gravity Well</h2>
+            <p class="gw-panel-text">
+              Hold mouse / touch to thrust toward your pointer — grab stardust
+              for 60 seconds and don't crash into a planet.
+            </p>
+            <button class="gw-btn" id="gw-start-btn" type="button">Launch</button>
+          </div>
         </div>
-      </div>
 
-      <div class="gw-overlay gw-hidden" id="gw-over-overlay">
-        <div class="gw-panel">
-          <h2 class="gw-panel-title" id="gw-over-title">Game Over</h2>
-          <p class="gw-panel-text">
-            Stardust collected: <strong id="gw-final-score">0</strong><br>
-            Best: <strong id="gw-final-best">0</strong>
-          </p>
-          <p class="gw-panel-sub gw-hidden" id="gw-new-best">New personal best!</p>
-          <button class="gw-btn" id="gw-restart-btn" type="button">Fly Again</button>
-          <p class="gw-panel-hint">or press R</p>
+        <div class="gw-overlay gw-hidden" id="gw-over-overlay">
+          <div class="gw-panel">
+            <h2 class="gw-panel-title" id="gw-over-title">Game Over</h2>
+            <p class="gw-panel-text">
+              Stardust collected: <strong id="gw-final-score">0</strong><br>
+              Best: <strong id="gw-final-best">0</strong>
+            </p>
+            <p class="gw-panel-sub gw-hidden" id="gw-new-best">New personal best!</p>
+            <button class="gw-btn" id="gw-restart-btn" type="button">Fly Again</button>
+            <p class="gw-panel-hint">or press R</p>
+          </div>
         </div>
       </div>
     </div>

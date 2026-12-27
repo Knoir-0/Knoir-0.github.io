@@ -36,11 +36,18 @@
   padding: 0;
 }
 
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--color-text);
   background-color: var(--color-void);
-  min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -49,12 +56,19 @@ body {
    -------------------------------------------------------------------------- */
 .arcade {
   position: relative;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "nav header hud"
+    "board board board"
+    "footer footer footer";
   align-items: center;
-  gap: 1.5rem;
-  padding: 2rem 1.5rem;
+  gap: 8px 14px;
+  padding: 10px 16px;
   overflow: hidden;
 
   background:
@@ -88,6 +102,7 @@ body {
 .arcade-nav,
 .arcade-header,
 .hud,
+.board-stage,
 .board-wrap,
 .arcade-footer {
   position: relative;
@@ -98,8 +113,7 @@ body {
    Back link pill
    -------------------------------------------------------------------------- */
 .arcade-nav {
-  width: 100%;
-  max-width: 520px;
+  grid-area: nav;
   display: flex;
   justify-content: flex-start;
 }
@@ -131,13 +145,16 @@ body {
    Header
    -------------------------------------------------------------------------- */
 .arcade-header {
-  text-align: center;
+  grid-area: header;
+  text-align: left;
+  min-width: 0;
 }
 
 .arcade-title {
-  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-size: clamp(1.15rem, 2.4vw, 1.7rem);
   font-weight: 800;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .arcade-title-accent {
@@ -148,21 +165,19 @@ body {
 }
 
 .arcade-tagline {
-  margin-top: 0.4rem;
-  color: var(--color-text-dim);
-  letter-spacing: 0.06em;
-  font-size: 0.95rem;
+  display: none;
 }
 
 /* --------------------------------------------------------------------------
    HUD
    -------------------------------------------------------------------------- */
 .hud {
+  grid-area: hud;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.5rem;
 }
 
 .hud-stat {
@@ -225,16 +240,30 @@ body {
 /* --------------------------------------------------------------------------
    Board
    -------------------------------------------------------------------------- */
+.board-stage {
+  grid-area: board;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
 .board-wrap {
   position: relative;
-  width: 100%;
-  max-width: 520px;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
 }
 
 .board {
+  width: 100%;
+  height: 100%;
   display: grid;
   grid-template-columns: repeat(9, 1fr);
-  gap: 4px;
+  grid-template-rows: repeat(9, 1fr);
+  gap: 5px;
   padding: 10px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-panel-edge);
@@ -242,11 +271,12 @@ body {
 }
 
 .cell {
-  aspect-ratio: 1;
+  width: 100%;
+  height: 100%;
   display: grid;
   place-items: center;
   font: inherit;
-  font-size: clamp(0.85rem, 3.4vw, 1.15rem);
+  font-size: clamp(0.85rem, 3.2cqmin, 2rem);
   font-weight: 800;
   border-radius: 6px;
   border: 1px solid var(--color-panel-edge);
@@ -359,13 +389,14 @@ body {
    Footer
    -------------------------------------------------------------------------- */
 .arcade-footer {
-  margin-top: auto;
+  grid-area: footer;
+  margin-top: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.2rem;
   align-items: center;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-faint);
   text-align: center;
@@ -379,12 +410,25 @@ body {
 /* --------------------------------------------------------------------------
    Responsive
    -------------------------------------------------------------------------- */
-@media (max-width: 480px) {
+@media (max-width: 860px) {
   .arcade {
-    padding: 1.25rem 0.9rem;
-    gap: 1.1rem;
+    padding: 8px 10px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "nav header"
+      "hud hud"
+      "board board"
+      "footer footer";
+    gap: 6px 10px;
   }
 
+  .hud {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
   .board {
     gap: 3px;
     padding: 7px;

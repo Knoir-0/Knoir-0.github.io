@@ -30,19 +30,21 @@
       <button class="btn btn-primary" id="new-game" type="button">New Game</button>
     </section>
 
-    <section class="board-wrap">
-      <div class="board" id="board" role="grid" aria-label="Minesweeper board"></div>
+    <div class="board-stage">
+      <section class="board-wrap">
+        <div class="board" id="board" role="grid" aria-label="Minesweeper board"></div>
 
-      <div class="overlay hidden" id="overlay">
-        <div class="overlay-card">
-          <div class="overlay-emoji" id="overlay-emoji">&#128165;</div>
-          <h2 class="overlay-title" id="overlay-title">Boom!</h2>
-          <p class="overlay-text" id="overlay-text">You hit a mine.</p>
-          <p class="overlay-best" id="overlay-best"></p>
-          <button class="btn btn-primary" id="play-again" type="button">Play Again</button>
+        <div class="overlay hidden" id="overlay">
+          <div class="overlay-card">
+            <div class="overlay-emoji" id="overlay-emoji">&#128165;</div>
+            <h2 class="overlay-title" id="overlay-title">Boom!</h2>
+            <p class="overlay-text" id="overlay-text">You hit a mine.</p>
+            <p class="overlay-best" id="overlay-best"></p>
+            <button class="btn btn-primary" id="play-again" type="button">Play Again</button>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <footer class="arcade-footer">
       <p>Best time: <span class="best-time" id="best-time">&mdash;</span></p>

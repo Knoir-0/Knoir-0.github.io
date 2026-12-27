@@ -18,29 +18,36 @@
 * { box-sizing: border-box; }
 
 html, body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   background: linear-gradient(180deg, var(--sky-day-top), var(--sand));
   color: var(--ink);
   font-family: "Avenir Next", "Trebuchet MS", Verdana, system-ui, sans-serif;
-  min-height: 100%;
 }
 
 .game-page {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 18px 16px 40px;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  overflow: hidden;
 }
 
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .back-link {
@@ -83,8 +90,19 @@ html, body {
 }
 .hud-btn:hover { background: #fff; }
 
+.board-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
 .board-wrap {
   position: relative;
+  width: min(100cqw, calc(100cqh * 8 / 3));
+  height: min(100cqh, calc(100cqw * 3 / 8));
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(22, 104, 138, 0.25);
@@ -94,7 +112,7 @@ html, body {
 #board {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   touch-action: none;
 }
 
@@ -143,8 +161,10 @@ html, body {
 .overlay-button:hover { filter: brightness(1.07); }
 
 .footer {
-  font-size: 0.85rem;
-  line-height: 1.5;
+  font-size: 0.8rem;
+  line-height: 1.35;
   opacity: 0.8;
   margin: 0;
+  text-align: center;
+  flex-shrink: 0;
 }

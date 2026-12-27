@@ -34,10 +34,17 @@
   padding: 0;
 }
 
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--color-text);
-  min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   background:
     radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.14), transparent 60%),
@@ -49,12 +56,14 @@ body {
    Layout
    -------------------------------------------------------------------------- */
 .page {
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2.5rem;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 10px 16px;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 8px;
+  overflow: hidden;
 }
 
 .top-nav {
@@ -62,6 +71,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  flex-shrink: 0;
 }
 
 .back-link {
@@ -138,15 +148,19 @@ body {
 .hud {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 0.6rem;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 680px;
+  align-self: center;
+  flex-shrink: 0;
 }
 
 .stat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.15rem;
-  padding: 0.55rem 0.4rem;
+  gap: 0.1rem;
+  padding: 0.4rem 0.4rem;
   border-radius: var(--radius-md);
   background: var(--color-panel);
   border: 1px solid var(--color-panel-edge);
@@ -177,8 +191,19 @@ body {
 /* --------------------------------------------------------------------------
    Stage & Canvas
    -------------------------------------------------------------------------- */
+.board-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
 .stage {
   position: relative;
+  width: min(100cqw, calc(100cqh * 13 / 15));
+  height: min(100cqh, calc(100cqw * 15 / 13));
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--color-panel-edge);
@@ -190,8 +215,7 @@ body {
 #canvas {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 520 / 600;
+  height: 100%;
 }
 
 /* --------------------------------------------------------------------------
@@ -280,8 +304,9 @@ body {
    -------------------------------------------------------------------------- */
 .hint {
   text-align: center;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--color-text-faint);
+  flex-shrink: 0;
 }
 
 kbd {

@@ -21,16 +21,18 @@
       <div class="hud-pill"><span class="hud-label">Lines</span><span class="hud-value" id="lines">0</span></div>
       <div class="hud-pill"><span class="hud-label">Level</span><span class="hud-value" id="level">1</span></div>
     </section>
-    <div class="board-wrap">
-      <canvas id="board" width="300" height="600"></canvas>
-      <div class="overlay" id="overlay">
-        <div class="overlay-panel">
-          <h2 class="overlay-title" id="overlay-title">Neon Tetris</h2>
-          <p class="overlay-text" id="overlay-text">
-            Arrows move &middot; Up/X rotate &middot; Z rotate back &middot; Space hard drop &middot;
-            C hold &middot; P pause. Touch buttons below the board work too.
-          </p>
-          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+    <div class="board-stage">
+      <div class="board-wrap">
+        <canvas id="board" width="300" height="600"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <h2 class="overlay-title" id="overlay-title">Neon Tetris</h2>
+            <p class="overlay-text" id="overlay-text">
+              Arrows move &middot; Up/X rotate &middot; Z rotate back &middot; Space hard drop &middot;
+              C hold &middot; P pause. Touch buttons below the board work too.
+            </p>
+            <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+          </div>
         </div>
       </div>
     </div>

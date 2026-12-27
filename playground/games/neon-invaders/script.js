@@ -44,6 +44,7 @@
   const COMBO_MAX = 10;
   const START_LIVES = 3;
   const MAX_LIVES = 5;
+  const WALL_PAD = 10;            // horizontal wall margin for swarm bounce
 
   // ------------------------------------------------------------------
   // State
@@ -58,6 +59,9 @@
   let bullets = [];        // player bullets
   let enemyBullets = [];
   let enemies = [];
+  let swarmDir = 1;        // shared horizontal travel direction (1 = right, -1 = left)
+  let bounceCool = 0;      // cooldown preventing consecutive wall-bounce drops
+  let waveTotalEnemies = 1; // initial wave count for remaining-enemy speed-up
   let particles = [];
   let floaters = [];       // floating score text
 
@@ -89,6 +93,8 @@
   // ------------------------------------------------------------------
   function spawnWave(n) {
     enemies = [];
+    swarmDir = 1;
+    bounceCool = 0;
     const cols = Math.min(5 + Math.floor(n / 2), 8);
     const rows = Math.min(2 + Math.floor(n / 3), 5);
     const gapX = 12;
@@ -116,14 +122,22 @@
         });
       }
     }
+    waveTotalEnemies = Math.max(1, enemies.length);
   }
 
   function enemySpeed() {
-    // Horizontal drift + descent speed scale with wave.
+    // Gentle early pacing that scales gradually with wave, plus classic
+    // arcade speed-up as fewer invaders remain in the swarm.
+    const total = Math.max(1, waveTotalEnemies);
+    const cleared = Math.max(0, 1 - enemies.length / total);
+    const rush = 1 + cleared * cleared * 1.45;
+    const drift = Math.min((46 + (wave - 1) * 8) * rush, 240);
     return {
-      drift: 26 + wave * 6,
-      descend: 7 + wave * 2.2,
-      fire: Math.min(0.25 + wave * 0.08, 1.1), // shots per second across swarm
+      drift,
+      wobble: Math.min(drift * 0.42, 42),
+      descend: 5.5 + Math.min(wave - 1, 12) * 1.3,
+      drop: 13 + Math.min(wave - 1, 10) * 1.2,
+      fire: Math.min((0.28 + (wave - 1) * 0.08) * (1 + cleared * 0.3), 1.15),
     };
   }
 
@@ -202,8 +216,9 @@
     updateHud();
   }
 
-  function nextWave() {
-    bankCombo(true);
+  function nextWave(cleanClear = true) {
+    if (cleanClear) bankCombo(true);
+    else if (pendingComboScore > 0) bankCombo(false);
     wave++;
     enemyBullets = [];
     bullets = [];
@@ -288,19 +303,33 @@
       return b.y < H + ENEMY_BULLET.h;
     });
 
-    // --- Enemies: drift as a swarm, bounce off walls, descend ---
+    // --- Enemies: oscillating swarm with shared bounce and gradual descent ---
     const spd = enemySpeed();
-    let edgeHit = false;
+    bounceCool = Math.max(0, bounceCool - dt);
+    let minX = Infinity;
+    let maxRight = -Infinity;
     for (const e of enemies) {
-      e.phase += dt * 2;
-      e.x += Math.sin(e.phase) * spd.drift * dt + spd.drift * 0.4 * dt;
-      e.y += spd.descend * dt * 0.3;
-      if (e.x < 6 || e.x + e.w > W - 6) edgeHit = true;
+      e.phase += dt * 2.4;
+      const vx = swarmDir * spd.drift + Math.sin(e.phase) * spd.wobble;
+      e.x += vx * dt;
+      e.y += spd.descend * dt;
+      if (e.x < minX) minX = e.x;
+      if (e.x + e.w > maxRight) maxRight = e.x + e.w;
     }
-    if (edgeHit) {
+    const hitRight = swarmDir > 0 && maxRight >= W - WALL_PAD;
+    const hitLeft = swarmDir < 0 && minX <= WALL_PAD;
+    if ((hitRight || hitLeft) && bounceCool <= 0) {
+      const push = hitRight ? (W - WALL_PAD) - maxRight : WALL_PAD - minX;
+      swarmDir = hitRight ? -1 : 1;
+      bounceCool = 0.18;
       for (const e of enemies) {
-        e.x = Math.max(6, Math.min(W - e.w - 6, e.x));
-        e.y += 14;
+        e.x = Math.max(WALL_PAD, Math.min(W - e.w - WALL_PAD, e.x + push));
+        e.y += spd.drop;
+      }
+    } else {
+      for (const e of enemies) {
+        if (e.x < WALL_PAD) e.x = WALL_PAD;
+        else if (e.x + e.w > W - WALL_PAD) e.x = W - e.w - WALL_PAD;
       }
     }
 
@@ -347,15 +376,31 @@
       return;
     }
 
-    // --- Enemy reached the bottom? ---
-    // Only a real hit when vulnerable; while invincible the swarm passes
-    // through (otherwise a single breach drains every life in consecutive frames).
-    if (player.invincible <= 0) {
-      for (const e of enemies) {
-        if (e.y + e.h >= player.y - PLAYER.h / 2) {
-          hitPlayer();
-          return;
-        }
+    // --- Enemy reached the bottom danger line? ---
+    // Despawn any breaching invader so it cannot stay off-screen draining
+    // every remaining life. A breach costs 1 life when vulnerable (respecting
+    // invincibility frames so simultaneous breachers don't chain-kill).
+    const breachY = player.y - PLAYER.h / 2;
+    let breached = false;
+    const survivors = [];
+    for (const e of enemies) {
+      if (e.y + e.h >= breachY) {
+        breached = true;
+        burst(e.x + e.w / 2, breachY, '#ff5470', 10);
+      } else {
+        survivors.push(e);
+      }
+    }
+    if (breached) {
+      enemies = survivors;
+      if (player.invincible <= 0) {
+        addFloater(W / 2, breachY - 14, 'BREACH!', '#ff5470');
+        hitPlayer();
+        if (state !== 'playing') return;
+      }
+      if (enemies.length === 0) {
+        nextWave(false);
+        return;
       }
     }
 
@@ -660,6 +705,9 @@
     setHighScore: (v) => { highScore = v; },
     setLives: (v) => { lives = v; },
     placeEnemy: (x, y, hp) => {
+      swarmDir = 1;
+      bounceCool = 0;
+      waveTotalEnemies = 1;
       enemies = [{
         x, y, w: 26, h: 26, tier: 0,
         hp, maxHp: hp, points: 10,

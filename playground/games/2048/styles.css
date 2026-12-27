@@ -36,10 +36,17 @@
   padding: 0;
 }
 
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--color-text);
-  min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   background:
     radial-gradient(ellipse 80% 60% at 20% 10%, rgba(155, 107, 255, 0.14), transparent 60%),
@@ -51,12 +58,14 @@ body {
    Layout
    -------------------------------------------------------------------------- */
 .game-container {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2.5rem;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 10px 16px;
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 8px;
+  overflow: hidden;
 }
 
 .game-topbar {
@@ -64,6 +73,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-shrink: 0;
 }
 
 .back-link {
@@ -148,12 +158,14 @@ body {
    Action Bar
    -------------------------------------------------------------------------- */
 .action-bar {
-  width: min(440px, 92vw);
+  width: 100%;
+  max-width: 760px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .stat-pills {
@@ -225,16 +237,28 @@ body {
    Board
    -------------------------------------------------------------------------- */
 .main-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.9rem;
+  gap: 8px;
+}
+
+.board-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
 }
 
 .board-wrap {
   position: relative;
-  width: min(440px, 92vw);
-  aspect-ratio: 1;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-panel-edge);
   background: linear-gradient(135deg, rgba(28, 35, 76, 0.92), rgba(14, 18, 44, 0.95));
@@ -300,7 +324,7 @@ body {
   border-radius: var(--radius-md);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  font-size: clamp(1.4rem, 6.2vw, 2.2rem);
+  font-size: clamp(1.4rem, 9cqmin, 4.5rem);
   user-select: none;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: var(--color-nebula);
@@ -334,32 +358,32 @@ body {
 .tile--16 .tile-inner   { background: #1e6c8e; color: #e8fbff; box-shadow: 0 0 14px rgba(77, 227, 255, 0.3); }
 .tile--32 .tile-inner   { background: #4b3d96; color: #f0e8ff; box-shadow: 0 0 14px rgba(155, 107, 255, 0.35); }
 .tile--64 .tile-inner   { background: #733bb8; color: #ffffff; box-shadow: 0 0 18px rgba(155, 107, 255, 0.5); }
-.tile--128 .tile-inner  { background: #b53a8a; color: #ffffff; font-size: clamp(1.25rem, 5.2vw, 1.9rem); box-shadow: 0 0 18px rgba(255, 93, 158, 0.45); }
-.tile--256 .tile-inner  { background: #d9467e; color: #ffffff; font-size: clamp(1.25rem, 5.2vw, 1.9rem); box-shadow: 0 0 22px rgba(255, 93, 158, 0.6); }
-.tile--512 .tile-inner  { background: #e86b4a; color: #ffffff; font-size: clamp(1.25rem, 5.2vw, 1.9rem); box-shadow: 0 0 22px rgba(232, 107, 74, 0.6); }
-.tile--1024 .tile-inner { background: #f0a238; color: #05060f; font-size: clamp(1.05rem, 4.3vw, 1.55rem); box-shadow: 0 0 24px rgba(240, 162, 56, 0.65); }
+.tile--128 .tile-inner  { background: #b53a8a; color: #ffffff; font-size: clamp(1.2rem, 7.2cqmin, 3.6rem); box-shadow: 0 0 18px rgba(255, 93, 158, 0.45); }
+.tile--256 .tile-inner  { background: #d9467e; color: #ffffff; font-size: clamp(1.2rem, 7.2cqmin, 3.6rem); box-shadow: 0 0 22px rgba(255, 93, 158, 0.6); }
+.tile--512 .tile-inner  { background: #e86b4a; color: #ffffff; font-size: clamp(1.2rem, 7.2cqmin, 3.6rem); box-shadow: 0 0 22px rgba(232, 107, 74, 0.6); }
+.tile--1024 .tile-inner { background: #f0a238; color: #05060f; font-size: clamp(1rem, 5.8cqmin, 2.9rem); box-shadow: 0 0 24px rgba(240, 162, 56, 0.65); }
 .tile--2048 .tile-inner {
   background: linear-gradient(135deg, #ffe58f, #ffad33);
   color: #05060f;
-  font-size: clamp(1.05rem, 4.3vw, 1.55rem);
+  font-size: clamp(1rem, 5.8cqmin, 2.9rem);
   box-shadow: 0 0 28px rgba(255, 216, 107, 0.88);
 }
 .tile--4096 .tile-inner {
   background: linear-gradient(135deg, #4de3ff, #4dff88);
   color: #05060f;
-  font-size: clamp(1.05rem, 4.3vw, 1.55rem);
+  font-size: clamp(1rem, 5.8cqmin, 2.9rem);
   box-shadow: 0 0 28px rgba(77, 255, 136, 0.8);
 }
 .tile--8192 .tile-inner {
   background: linear-gradient(135deg, #ff5d9e, #9b6bff);
   color: #ffffff;
-  font-size: clamp(1.05rem, 4.3vw, 1.55rem);
+  font-size: clamp(1rem, 5.8cqmin, 2.9rem);
   box-shadow: 0 0 28px rgba(255, 93, 158, 0.85);
 }
 .tile--super .tile-inner {
   background: linear-gradient(135deg, #ffd86b, #ff5d9e, #4de3ff);
   color: #05060f;
-  font-size: clamp(0.9rem, 3.6vw, 1.3rem);
+  font-size: clamp(0.85rem, 4.8cqmin, 2.4rem);
   box-shadow: 0 0 32px rgba(255, 216, 107, 0.9);
 }
 
@@ -512,10 +536,11 @@ body.chicken-mode .board {
    Hints
    -------------------------------------------------------------------------- */
 .controls-hint {
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   color: var(--color-text-faint);
   letter-spacing: 0.04em;
   text-align: center;
+  flex-shrink: 0;
 }
 
 kbd {

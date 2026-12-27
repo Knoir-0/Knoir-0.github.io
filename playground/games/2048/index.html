@@ -37,26 +37,28 @@
         </div>
       </div>
 
-      <div class="board-wrap">
-        <div class="board" id="board" aria-label="2048 game board">
-          <div class="grid-bg" aria-hidden="true">
-            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
-            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
-            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
-            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+      <div class="board-stage">
+        <div class="board-wrap">
+          <div class="board" id="board" aria-label="2048 game board">
+            <div class="grid-bg" aria-hidden="true">
+              <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+              <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+              <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+              <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+            </div>
+            <div class="tiles" id="tiles"></div>
           </div>
-          <div class="tiles" id="tiles"></div>
-        </div>
 
-        <div class="overlay" id="overlay">
-          <h2 class="overlay-title" id="overlay-title">2048</h2>
-          <p class="overlay-text" id="overlay-text">
-            Use <strong>arrow keys</strong>, <strong>WASD</strong>, or <strong>swipe</strong> to slide tiles.<br>
-            Merge matching numbers to reach <strong>2048</strong>!
-          </p>
-          <div class="overlay-actions">
-            <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
-            <button class="overlay-button overlay-button--secondary hidden" id="overlay-undo-btn" type="button">Undo Last Move</button>
+          <div class="overlay" id="overlay">
+            <h2 class="overlay-title" id="overlay-title">2048</h2>
+            <p class="overlay-text" id="overlay-text">
+              Use <strong>arrow keys</strong>, <strong>WASD</strong>, or <strong>swipe</strong> to slide tiles.<br>
+              Merge matching numbers to reach <strong>2048</strong>!
+            </p>
+            <div class="overlay-actions">
+              <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+              <button class="overlay-button overlay-button--secondary hidden" id="overlay-undo-btn" type="button">Undo Last Move</button>
+            </div>
           </div>
         </div>
       </div>

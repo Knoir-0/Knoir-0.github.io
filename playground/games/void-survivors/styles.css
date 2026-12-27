@@ -37,11 +37,18 @@
   padding: 0;
 }
 
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--color-text);
   background-color: var(--color-void);
-  min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -50,12 +57,19 @@ body {
    -------------------------------------------------------------------------- */
 .arcade {
   position: relative;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "nav header hud"
+    "board board board"
+    "footer footer footer";
   align-items: center;
-  gap: 1.1rem;
-  padding: 2rem 1.5rem;
+  gap: 8px 14px;
+  padding: 10px 16px;
   overflow: hidden;
 
   background:
@@ -88,6 +102,7 @@ body {
 .arcade-nav,
 .arcade-header,
 .hud,
+.board-stage,
 .board-wrap,
 .arcade-footer {
   position: relative;
@@ -98,8 +113,7 @@ body {
    Back link pill
    -------------------------------------------------------------------------- */
 .arcade-nav {
-  width: 100%;
-  max-width: 780px;
+  grid-area: nav;
   display: flex;
   justify-content: flex-start;
 }
@@ -131,13 +145,16 @@ body {
    Header
    -------------------------------------------------------------------------- */
 .arcade-header {
-  text-align: center;
+  grid-area: header;
+  text-align: left;
+  min-width: 0;
 }
 
 .arcade-title {
-  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-size: clamp(1.1rem, 2.2vw, 1.65rem);
   font-weight: 800;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .arcade-title-accent {
@@ -148,23 +165,19 @@ body {
 }
 
 .arcade-tagline {
-  margin-top: 0.4rem;
-  color: var(--color-text-dim);
-  letter-spacing: 0.06em;
-  font-size: 0.95rem;
+  display: none;
 }
 
 /* --------------------------------------------------------------------------
    HUD pills + bars
    -------------------------------------------------------------------------- */
 .hud {
+  grid-area: hud;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.7rem;
-  width: 100%;
-  max-width: 780px;
+  justify-content: flex-end;
+  gap: 0.45rem;
 }
 
 .hud-pill {
@@ -250,24 +263,37 @@ body {
 /* --------------------------------------------------------------------------
    Board frame + canvas
    -------------------------------------------------------------------------- */
-.board-wrap {
+.board-stage {
+  grid-area: board;
   width: 100%;
-  max-width: 780px;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.board-wrap {
+  width: min(100cqw, calc(100cqh * 4 / 3));
+  height: min(100cqh, calc(100cqw * 3 / 4));
 }
 
 .board-frame {
   position: relative;
+  width: 100%;
+  height: 100%;
   border: 1px solid var(--color-panel-edge);
   border-radius: var(--radius-lg);
   background: var(--color-panel);
-  padding: 0.6rem;
+  padding: 0.5rem;
   box-shadow: inset 0 0 40px rgba(5, 6, 15, 0.6);
 }
 
 #game {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   border-radius: var(--radius-md);
   cursor: crosshair;
   touch-action: manipulation;
@@ -295,10 +321,29 @@ body {
 }
 
 .arcade-footer {
+  grid-area: footer;
   color: var(--color-text-faint);
-  font-size: 0.8rem;
-  letter-spacing: 0.06em;
+  font-size: 0.76rem;
+  letter-spacing: 0.05em;
   text-align: center;
+}
+
+@media (max-width: 1080px) {
+  .arcade {
+    padding: 8px 10px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "nav header"
+      "hud hud"
+      "board board"
+      "footer footer";
+    gap: 6px 10px;
+  }
+
+  .hud {
+    justify-content: center;
+  }
 }
 
 /* --------------------------------------------------------------------------

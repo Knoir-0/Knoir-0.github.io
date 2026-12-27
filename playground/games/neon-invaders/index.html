@@ -32,19 +32,21 @@
 
     <!-- ===== Main Play Area ===== -->
     <main class="main-area">
-      <div class="board-wrap">
-        <canvas id="board" width="480" height="600" aria-label="Neon Invaders game board" role="img"></canvas>
+      <div class="board-stage">
+        <div class="board-wrap">
+          <canvas id="board" width="480" height="600" aria-label="Neon Invaders game board" role="img"></canvas>
 
-        <!-- Overlay: start / pause / game over -->
-        <div class="overlay" id="overlay">
-          <h2 class="overlay-title" id="overlay-title">Neon Invaders</h2>
-          <p class="overlay-text" id="overlay-text">
-            The grid is under attack. Hold <strong>&larr;</strong> <strong>&rarr;</strong> to move,
-            <strong>Space</strong> to fire.<br>
-            Chain kills for combo multipliers &mdash; but don't get greedy:
-            press <strong>B</strong> to <em>bank</em> your combo before it decays.
-          </p>
-          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+          <!-- Overlay: start / pause / game over -->
+          <div class="overlay" id="overlay">
+            <h2 class="overlay-title" id="overlay-title">Neon Invaders</h2>
+            <p class="overlay-text" id="overlay-text">
+              The grid is under attack. Hold <strong>&larr;</strong> <strong>&rarr;</strong> to move,
+              <strong>Space</strong> to fire.<br>
+              Chain kills for combo multipliers &mdash; but don't get greedy:
+              press <strong>B</strong> to <em>bank</em> your combo before it decays.
+            </p>
+            <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+          </div>
         </div>
       </div>
 

@@ -36,20 +36,22 @@
 
     <!-- ===== Main Play Area ===== -->
     <main class="main-area">
-      <div class="board-wrap">
-        <canvas id="board" width="960" height="480" aria-label="Super Meadow game screen" role="img"></canvas>
+      <div class="board-stage">
+        <div class="board-wrap">
+          <canvas id="board" width="960" height="480" aria-label="Super Meadow game screen" role="img"></canvas>
 
-        <!-- Overlay: start / level intro / game over / victory -->
-        <div class="overlay" id="overlay">
-          <h2 class="overlay-title" id="overlay-title">Super Meadow</h2>
-          <p class="overlay-text" id="overlay-text">
-            Run and jump across <strong>9 levels</strong> of meadows, caverns, skies, and castles.<br>
-            <strong>&larr;</strong> <strong>&rarr;</strong> to move &middot;
-            <strong>Space</strong> / <strong>&uarr;</strong> to jump (tap again mid-air to double jump, hold while stomping for a super bounce) &middot;
-            chain coins for combos, hit checkpoints, and reach the flag!
-          </p>
-          <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
-          <div class="level-select" id="level-select" aria-label="Level select"></div>
+          <!-- Overlay: start / level intro / game over / victory -->
+          <div class="overlay" id="overlay">
+            <h2 class="overlay-title" id="overlay-title">Super Meadow</h2>
+            <p class="overlay-text" id="overlay-text">
+              Run and jump across <strong>9 levels</strong> of meadows, caverns, skies, and castles.<br>
+              <strong>&larr;</strong> <strong>&rarr;</strong> to move &middot;
+              <strong>Space</strong> / <strong>&uarr;</strong> to jump (tap again mid-air to double jump, hold while stomping for a super bounce) &middot;
+              chain coins for combos, hit checkpoints, and reach the flag!
+            </p>
+            <button class="overlay-button" id="overlay-button" type="button">Start Game</button>
+            <div class="level-select" id="level-select" aria-label="Level select"></div>
+          </div>
         </div>
       </div>
 

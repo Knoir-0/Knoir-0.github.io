@@ -36,6 +36,14 @@
   padding: 0;
 }
 
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--color-text);
@@ -43,7 +51,6 @@ body {
     radial-gradient(ellipse 80% 60% at 20% 10%, rgba(88, 216, 88, 0.08), transparent 60%),
     radial-gradient(ellipse 70% 50% at 85% 80%, rgba(77, 227, 255, 0.08), transparent 60%),
     var(--color-void);
-  min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -51,12 +58,14 @@ body {
    Layout
    -------------------------------------------------------------------------- */
 .game-container {
-  max-width: 1020px;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2.5rem;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 10px 16px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 8px;
+  overflow: hidden;
 }
 
 /* --------------------------------------------------------------------------
@@ -67,6 +76,7 @@ body {
   align-items: center;
   gap: 1rem;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .back-link {
@@ -133,13 +143,27 @@ body {
    Board + overlay
    -------------------------------------------------------------------------- */
 .main-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 8px;
+}
+
+.board-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
 }
 
 .board-wrap {
   position: relative;
+  width: min(100cqw, calc(100cqh * 2));
+  height: min(100cqh, calc(100cqw / 2));
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--color-panel-edge);
@@ -149,7 +173,7 @@ body {
 
 #board {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
   image-rendering: pixelated;
   background: #6ec6ff;
@@ -272,6 +296,7 @@ body {
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .hud-right {
@@ -368,7 +393,8 @@ body {
 .controls-hint {
   text-align: center;
   color: var(--color-text-dim);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+  flex-shrink: 0;
 }
 
 kbd {
@@ -389,7 +415,8 @@ kbd {
   display: none;
   gap: 0.75rem;
   justify-content: center;
-  padding: 0.25rem 0 0.5rem;
+  padding: 0.2rem 0;
+  flex-shrink: 0;
 }
 
 .touch-controls--platformer {

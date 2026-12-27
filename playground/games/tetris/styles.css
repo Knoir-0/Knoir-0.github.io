@@ -2,28 +2,51 @@
   box-sizing: border-box;
 }
 
+html,
 body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
   background: #0b0e1a;
   color: #e8ecff;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  min-height: 100vh;
 }
 
 .arcade {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 24px 16px 32px;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 10px 16px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas:
+    "nav header hud"
+    "board board board"
+    "touch touch touch"
+    "footer footer footer";
+  align-items: center;
+  gap: 8px 14px;
 }
 
 .arcade-nav {
-  margin-bottom: 12px;
+  grid-area: nav;
+  margin: 0;
 }
 
 .back-link {
   color: #7dd3fc;
   text-decoration: none;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .back-link:hover {
@@ -31,14 +54,17 @@ body {
 }
 
 .arcade-header {
-  margin-bottom: 12px;
+  grid-area: header;
+  margin: 0;
+  min-width: 0;
 }
 
 .arcade-title {
   margin: 0;
-  font-size: 2.2rem;
+  font-size: clamp(1.1rem, 2.2vw, 1.55rem);
   letter-spacing: 2px;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .arcade-title-accent {
@@ -47,14 +73,15 @@ body {
 }
 
 .arcade-tagline {
-  margin: 6px 0 0;
-  color: #8b93b8;
+  display: none;
 }
 
 .hud {
+  grid-area: hud;
   display: flex;
   flex-direction: row;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -62,7 +89,7 @@ body {
   background: #151a2e;
   border: 1px solid #2a3153;
   border-radius: 10px;
-  padding: 8px 14px;
+  padding: 6px 12px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -82,16 +109,27 @@ body {
   text-align: center;
 }
 
+.board-stage {
+  grid-area: board;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
 .board-wrap {
   position: relative;
-  margin-top: 16px;
-  max-width: 360px;
+  width: min(100cqw, calc(100cqh * 1 / 2));
+  height: min(100cqh, calc(100cqw * 2 / 1));
 }
 
 canvas#board {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   background: #0d1122;
   border: 1px solid #2a3153;
   border-radius: 12px;
@@ -146,20 +184,21 @@ canvas#board {
 }
 
 .touch-controls {
+  grid-area: touch;
   display: none;
   gap: 8px;
-  margin-top: 12px;
-  max-width: 360px;
+  margin: 0 auto;
+  width: min(100%, 420px);
   flex-wrap: wrap;
 }
 
 .touch-btn {
-  flex: 1 1 20%;
+  flex: 1 1 14%;
   background: #151a2e;
   border: 1px solid #2a3153;
   color: #e8ecff;
   border-radius: 10px;
-  padding: 14px 0;
+  padding: 10px 0;
   font-size: 1.1rem;
   cursor: pointer;
   touch-action: manipulation;
@@ -176,11 +215,32 @@ canvas#board {
 }
 
 .arcade-footer {
-  margin-top: 16px;
+  grid-area: footer;
+  margin: 0;
   color: #8b93b8;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  text-align: center;
 }
 
 .arcade-footer p {
   margin: 0;
+}
+
+@media (max-width: 780px) {
+  .arcade {
+    padding: 8px 10px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-areas:
+      "nav header"
+      "hud hud"
+      "board board"
+      "touch touch"
+      "footer footer";
+    gap: 6px 10px;
+  }
+
+  .hud {
+    justify-content: center;
+  }
 }

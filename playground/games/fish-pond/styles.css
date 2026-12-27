@@ -2,33 +2,50 @@
   box-sizing: border-box;
 }
 
-:root {
-  /* pond board height: grows with the viewport, shrinks on small screens */
-  --pond-h: clamp(300px, 66vh, 680px);
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 body {
-  margin: 0;
   background: radial-gradient(1200px 700px at 50% -10%, #101832 0%, #0b0e1a 60%);
   color: #e8ecff;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  min-height: 100vh;
 }
 
 .arcade {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 24px 16px 32px;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 10px 16px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "nav header hud"
+    "board board board"
+    "footer footer footer";
+  align-items: center;
+  gap: 8px 14px;
 }
 
 .arcade-nav {
-  margin-bottom: 12px;
+  grid-area: nav;
+  margin: 0;
 }
 
 .back-link {
   color: #7dd3fc;
   text-decoration: none;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .back-link:hover {
@@ -36,19 +53,20 @@ body {
 }
 
 .arcade-header {
-  margin-bottom: 12px;
+  grid-area: header;
+  margin: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .arcade-title {
   margin: 0;
-  font-size: 2.2rem;
+  font-size: clamp(1.1rem, 2.2vw, 1.55rem);
   letter-spacing: 2px;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .arcade-title-accent {
@@ -57,8 +75,7 @@ body {
 }
 
 .arcade-tagline {
-  margin: 6px 0 0;
-  color: #8b93b8;
+  display: none;
 }
 
 .fs-btn {
@@ -66,8 +83,8 @@ body {
   color: #4de3ff;
   border: 1px solid #2a3153;
   border-radius: 10px;
-  padding: 8px 12px;
-  font-size: 1rem;
+  padding: 5px 10px;
+  font-size: 0.9rem;
   cursor: pointer;
   transition: border-color 120ms, box-shadow 120ms;
 }
@@ -78,9 +95,11 @@ body {
 }
 
 .hud {
+  grid-area: hud;
   display: flex;
   flex-direction: row;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -88,7 +107,7 @@ body {
   background: #151a2e;
   border: 1px solid #2a3153;
   border-radius: 10px;
-  padding: 8px 14px;
+  padding: 6px 12px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -108,20 +127,27 @@ body {
   text-align: center;
 }
 
+.board-stage {
+  grid-area: board;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
 .board-wrap {
   position: relative;
-  margin-top: 16px;
-  /* keep the 4:3 board from growing taller than --pond-h */
-  max-width: calc(var(--pond-h) * 4 / 3);
-  margin-left: auto;
-  margin-right: auto;
+  width: min(100cqw, calc(100cqh * 4 / 3));
+  height: min(100cqh, calc(100cqw * 3 / 4));
 }
 
 canvas#board {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
+  height: 100%;
   background: #0d1122;
   border: 1px solid #2a3153;
   border-radius: 12px;
@@ -180,76 +206,57 @@ canvas#board {
 }
 
 .arcade-footer {
-  margin-top: 16px;
+  grid-area: footer;
+  margin: 0;
   color: #8b93b8;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  text-align: center;
 }
 
 .arcade-footer p {
   margin: 0;
 }
 
-/* ---------- full view ---------- */
+@media (max-width: 780px) {
+  .arcade {
+    padding: 8px 10px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "nav header"
+      "hud hud"
+      "board board"
+      "footer footer";
+    gap: 6px 10px;
+  }
 
-/* the board keeps the viewport aspect ratio; JS syncs the internal canvas */
-:root:has(.arcade:fullscreen) {
-  --pond-h: 100vh;
+  .hud {
+    justify-content: center;
+  }
 }
 
-.arcade:fullscreen {
-  display: flex;
-  flex-direction: column;
-  max-width: none;
+/* ---------- optional fullscreen / chrome-free toggle ---------- */
+.arcade:fullscreen,
+body.fs .arcade {
   background: #070a14;
-  padding: 10px 14px 12px;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "hud"
+    "board";
+  padding: 8px 12px;
 }
 
 .arcade:fullscreen .arcade-nav,
 .arcade:fullscreen .arcade-header,
-.arcade:fullscreen .arcade-footer {
-  display: none;
-}
-
-.arcade:fullscreen .hud {
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
-.arcade:fullscreen .board-wrap {
-  flex: 1;
-  min-height: 0;
-  margin-top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.arcade:fullscreen canvas#board {
-  height: auto;
-  width: min(calc(100vh * 4 / 3), 100vw);
-  max-width: 100%;
-  border-radius: 0;
-  border-left: none;
-  border-right: none;
-}
-
-/* fallback for browsers without :has() — toggle body.fs instead */
-body.fs {
-  --pond-h: 100vh;
-}
-
+.arcade:fullscreen .arcade-footer,
 body.fs .arcade-nav,
 body.fs .arcade-header,
 body.fs .arcade-footer {
   display: none;
 }
 
-body.fs .board-wrap {
-  margin-top: 8px;
-}
-
-body.fs canvas#board {
-  height: auto;
-  width: min(calc(100vh * 4 / 3), 100vw);
-  max-width: 100%;
+.arcade:fullscreen .hud,
+body.fs .hud {
+  justify-content: center;
 }
