@@ -21,6 +21,8 @@
   const overlayButton = document.getElementById('overlay-button');
 
   const SAVE_KEY = 'neonSliceBest_v1';
+  const KATANA_KEY = 'neonSliceKatana_v1';
+  const KATANA_WORD = 'katana';
   const ROUND_SECONDS = 60;
   const GRAVITY = 620;
   const BLADE_MIN_STEP = 6; // px the pointer must move before a segment can cut
@@ -63,6 +65,22 @@
   let overlayAction = 'start';
   let pointerDown = false;
   let audioCtx = null;
+  let katana = loadKatana();
+  let eggSeq = 0;
+
+  function loadKatana() {
+    try {
+      return localStorage.getItem(KATANA_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function saveKatana(on) {
+    try {
+      localStorage.setItem(KATANA_KEY, on ? '1' : '0');
+    } catch (e) { /* private mode, ignore */ }
+  }
 
   function loadBest() {
     try {
@@ -98,6 +116,46 @@
       osc.start(t);
       osc.stop(t + dur);
     } catch (e) { /* no audio, fine */ }
+  }
+
+  function playKatanaJingle(on) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const notes = on ? [587.33, 783.99, 1046.5] : [659.25, 493.88, 392.0];
+      notes.forEach(function (freq, idx) {
+        const t = audioCtx.currentTime + idx * 0.065;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.07, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.14);
+      });
+    } catch (e) { /* no audio, fine */ }
+  }
+
+  // ---- easter egg: KATANA MODE (type K-A-T-A-N-A mid-play) ----
+  function handleKatanaLetter(ch) {
+    if (ch < 'a' || ch > 'z') return;
+    if (ch === KATANA_WORD[eggSeq]) {
+      eggSeq++;
+      if (eggSeq === KATANA_WORD.length) {
+        eggSeq = 0;
+        katana = !katana;
+        saveKatana(katana);
+        playKatanaJingle(katana);
+        addFloat(W / 2, H / 2 - 20, katana ? '\u2694 KATANA MODE!' : 'katana off', katana ? '#fbbf24' : '#8b93ad');
+        if (katana) {
+          burst(W / 2, H / 2, '#fb7185', 16);
+          burst(W / 2, H / 2, '#fbbf24', 12);
+        }
+      }
+    } else {
+      eggSeq = ch === KATANA_WORD[0] ? 1 : 0;
+    }
   }
 
   // ---- spawning ----
@@ -231,7 +289,8 @@
 
     for (let i = state.fruits.length - 1; i >= 0; i--) {
       const f = state.fruits[i];
-      if (!segCircle(x1, y1, x2, y2, f.x, f.y, f.r + 6)) continue;
+      const reach = f.kind === 'bomb' ? f.r + 6 : f.r + (katana ? 18 : 6);
+      if (!segCircle(x1, y1, x2, y2, f.x, f.y, reach)) continue;
 
       if (f.kind === 'bomb') {
         state.fruits.splice(i, 1);
@@ -257,8 +316,9 @@
       state.combo += 1;
       state.comboTimer = 1.2;
       state.slices++;
-      const gain = f.type.score * comboMult();
+      const gain = f.type.score * comboMult() * (katana ? 2 : 1);
       state.score += gain;
+      if (katana) burst(f.x, f.y, '#fb7185', 5);
       if (state.combo > 0 && state.combo % 5 === 0) {
         addFloat(f.x, f.y - 26, 'COMBO x' + comboMult() + '!', '#4de3ff');
         beep(880, 0.1, 'triangle', 0.06);
@@ -516,11 +576,25 @@
       ctx.beginPath();
       ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
       ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.lineWidth = 5 * (1 - age) + 1;
-      ctx.strokeStyle = 'rgba(77, 227, 255, ' + (0.75 * (1 - age)) + ')';
-      ctx.shadowColor = 'rgba(77, 227, 255, 0.8)';
-      ctx.shadowBlur = 8;
-      ctx.stroke();
+      if (katana) {
+        ctx.lineWidth = 8 * (1 - age) + 2;
+        ctx.strokeStyle = 'rgba(251, 113, 133, ' + (0.9 * (1 - age)) + ')';
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.95)';
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.lineWidth = 2.4 * (1 - age) + 0.6;
+        ctx.strokeStyle = 'rgba(254, 240, 138, ' + (0.95 * (1 - age)) + ')';
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = 5 * (1 - age) + 1;
+        ctx.strokeStyle = 'rgba(77, 227, 255, ' + (0.75 * (1 - age)) + ')';
+        ctx.shadowColor = 'rgba(77, 227, 255, 0.8)';
+        ctx.shadowBlur = 8;
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -565,8 +639,20 @@
     // combo banner
     if (state.combo >= 3 && state.running) {
       ctx.font = 'bold 18px system-ui, sans-serif';
-      ctx.fillStyle = 'rgba(77, 227, 255, 0.85)';
+      ctx.fillStyle = katana ? 'rgba(251, 191, 36, 0.92)' : 'rgba(77, 227, 255, 0.85)';
       ctx.fillText('COMBO x' + comboMult() + ' (' + state.combo + ')', W / 2, 26);
+    }
+
+    // katana badge
+    if (katana) {
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.fillStyle = '#fbbf24';
+      ctx.shadowColor = 'rgba(251, 113, 133, 0.8)';
+      ctx.shadowBlur = 8;
+      ctx.fillText('\u2694 KATANA 2x', 12, 24);
+      ctx.restore();
     }
 
     // frenzy flash
@@ -577,9 +663,9 @@
 
     // time bar
     const frac = state.timeLeft / ROUND_SECONDS;
-    ctx.fillStyle = 'rgba(77, 227, 255, 0.2)';
+    ctx.fillStyle = katana ? 'rgba(251, 113, 133, 0.2)' : 'rgba(77, 227, 255, 0.2)';
     ctx.fillRect(0, H - 6, W, 6);
-    ctx.fillStyle = frac < 0.2 ? '#fbbf24' : '#4de3ff';
+    ctx.fillStyle = frac < 0.2 ? '#fbbf24' : (katana ? '#fb7185' : '#4de3ff');
     ctx.fillRect(0, H - 6, W * frac, 6);
   }
 
@@ -616,6 +702,7 @@
     state.stars = 0;
     state.newBest = false;
     pointerDown = false;
+    eggSeq = 0;
     syncHud();
   }
 
@@ -659,6 +746,11 @@
         e.preventDefault();
         togglePause();
       }
+      return;
+    }
+    if (state.running && !state.paused && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        e.key && e.key.length === 1) {
+      handleKatanaLetter(e.key.toLowerCase());
     }
   });
 
@@ -723,6 +815,7 @@
       return {
         running: state.running,
         paused: state.paused,
+        katana: katana,
         score: state.score,
         best: state.best,
         timeLeft: state.timeLeft,
@@ -769,5 +862,9 @@
     pause: pauseGame,
     resume: resumeGame,
     togglePause: togglePause,
+    katana: function () { return katana; },
+    setKatana: function (on) { katana = !!on; saveKatana(katana); },
+    eggSeq: function () { return eggSeq; },
+    resetEggSeq: function () { eggSeq = 0; },
   };
 })();
