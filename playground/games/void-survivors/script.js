@@ -83,6 +83,7 @@
       aim: -Math.PI / 2,
       fireTimer: 0,
       dashCd: 0, dashCdMax: 2.2, dashTime: 0, dashDx: 0, dashDy: 0,
+      faceX: 0, faceY: -1,
       invuln: 0
     };
     enemies = [];
@@ -349,7 +350,15 @@
     if (player.dashCd > 0 || player.dashTime > 0) return;
     var mv = moveInput();
     var dx = mv.dx, dy = mv.dy;
-    if (dx === 0 && dy === 0) { dx = Math.cos(player.aim); dy = Math.sin(player.aim); }
+    if (dx === 0 && dy === 0) {
+      // No movement input: dash in the direction we were last moving/facing.
+      // Never fall back to player.aim — guns auto-aim at the nearest enemy,
+      // which would always fling the player straight into the closest threat.
+      dx = player.faceX; dy = player.faceY;
+      var m = Math.sqrt(dx * dx + dy * dy);
+      if (m < 0.001) { dx = Math.cos(player.aim); dy = Math.sin(player.aim); m = 1; }
+      dx /= m; dy /= m;
+    }
     player.dashDx = dx;
     player.dashDy = dy;
     player.dashTime = 0.16;
@@ -555,6 +564,7 @@
     } else {
       player.x += mv.dx * player.speed * dt;
       player.y += mv.dy * player.speed * dt;
+      if (mv.dx !== 0 || mv.dy !== 0) { player.faceX = mv.dx; player.faceY = mv.dy; }
     }
     player.x = Math.max(player.r, Math.min(W - player.r, player.x));
     player.y = Math.max(player.r, Math.min(H - player.r, player.y));
