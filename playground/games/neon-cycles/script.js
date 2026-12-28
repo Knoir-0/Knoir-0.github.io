@@ -916,11 +916,23 @@
       nx = portal.x;
       ny = portal.y;
 
-      if (isBlocked(nx, ny)) continue;
+      // Shielded AIs may hunt unshielded enemy cycles to ram them
+      let ramBonus = 0;
+      if (cycle.shield && inBounds(nx, ny)) {
+        const cellCode = state.grid[cellIdx(nx, ny)];
+        if (cellCode >= 10) {
+          const victim = state.cycles.find(
+            (c) => c.alive && c !== cycle && c.id === cellCode - 10 && !c.shield
+          );
+          if (victim) ramBonus = 170;
+        }
+      }
+
+      if (isBlocked(nx, ny) && !ramBonus) continue;
 
       const area = floodCount(nx, ny, 160);
       const ray = rayClearance(nx, ny, d, 14);
-      let score = area * 2.2 + ray * 1.4;
+      let score = area * 2.2 + ray * 1.4 + ramBonus;
 
       // Prefer continuing straight slightly so trails form clean geometric lines
       if (d === cycle.dir) score += 3.2;
@@ -1306,8 +1318,68 @@
     // Collision check if grounded (including the exact cell you land on)
     const targetCode = state.grid[cellIdx(nx, ny)];
     if (!stillAirborne && targetCode !== 0) {
-      // Aegis Shield absorbs trail collisions (not monolith walls)
+      const owner =
+        targetCode >= 10
+          ? state.cycles.find((c) => c.alive && c !== cycle && c.id === targetCode - 10)
+          : null;
+
+      if (owner) {
+        // Shield-vs-shield clash: both cycles derezz
+        if (cycle.shield && owner.shield) {
+          cycle.shield = false;
+          owner.shield = false;
+          spawnRing((nx + 0.5) * CELL, (nx + 0.5) * CELL, 72, '#ff5b73');
+          spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 46, '#38f6ff');
+          if (!isAttract) {
+            sfxShieldBreak();
+            showBanner('SHIELD CLASH — MUTUAL DEREZZ!', 1.2);
+          }
+          derezCycle(cycle, 10 + owner.id);
+          derezCycle(owner, 10 + cycle.id);
+          return;
+        }
+        // Shielded ram: the shielded cycle eliminates the other and loses its shield
+        if (cycle.shield) {
+          cycle.shield = false;
+          spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 54, '#38f6ff');
+          if (!isAttract) {
+            sfxShieldBreak();
+            addFloat((nx + 0.5) * CELL, (ny + 0.5) * CELL - 10, 'SHIELD RAM!', '#38f6ff');
+          }
+          derezCycle(owner, 10 + cycle.id);
+          return;
+        }
+        // Unshielded crash into a shielded cycle: the shield absorbs the hit and shatters
+        if (owner.shield) {
+          owner.shield = false;
+          spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 52, '#38f6ff');
+          if (!isAttract) {
+            sfxShieldBreak();
+            addFloat((nx + 0.5) * CELL, (ny + 0.5) * CELL - 10, 'SHIELD SAVED!', '#38f6ff');
+          }
+        }
+        // Fall through to normal collision handling for the crashing cycle
+        if (
+          cycle.isPlayer &&
+          !isAttract &&
+          state.phase === 'playing' &&
+          cycle.impactGraceCooldown <= 0 &&
+          cycle.impactGraceTimer <= 0
+        ) {
+          cycle.impactGraceTimer = 0.13;
+          cycle.impactGraceTargetCode = targetCode;
+          cycle.stepAccum = 0;
+          spawnParticles((cycle.x + 0.5 + DX[cycle.dir] * 0.4) * CELL, (cycle.y + 0.5 + DY[cycle.dir] * 0.4) * CELL, '#ff5b73', 8, 120);
+          playTone(290, 180, 0.07, 'sawtooth', 0.06);
+          return;
+        }
+        cycle.jumpTicks = nextJumpTicks;
+        derezCycle(cycle, targetCode);
+        return;
+      }
+
       if (cycle.shield && targetCode >= 10) {
+        // Aegis Shield absorbs trail collisions (not monolith walls)
         cycle.jumpTicks = nextJumpTicks;
         cycle.shield = false;
         if (cycle.isPlayer && !isAttract) {
@@ -2394,6 +2466,10 @@
     },
     setGridCell: (x, y, val) => {
       if (inBounds(x, y)) state.grid[cellIdx(x, y)] = val;
+    },
+    giveShield: (idx = 0) => {
+      const c = state.cycles[idx];
+      if (c) c.shield = true;
     },
     getGridCell: (x, y) => (inBounds(x, y) ? state.grid[cellIdx(x, y)] : -1),
     derezRival: (idx = 0) => {

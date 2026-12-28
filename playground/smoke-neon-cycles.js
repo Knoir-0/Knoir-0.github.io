@@ -257,6 +257,35 @@ async function main() {
     })()`);
     check('collecting Shield pickup activates Aegis Shield', await evalJs('window.__neonCycles.player().shield === true'));
 
+    // 6a. Shield ram: shielded cycle eliminates the other and loses its shield
+    const shieldRam = await evalJs(`(() => {
+      window.__neonCycles.start();
+      window.__neonCycles.skipIntro();
+      const p = window.__neonCycles.player();
+      const r = window.__neonCycles.rivals()[0];
+      window.__neonCycles.giveShield(0);
+      window.__neonCycles.setGridCell(p.x + 1, p.y, 10 + r.id);
+      window.__neonCycles.stepPlayer();
+      const pl = window.__neonCycles.player();
+      const rl = window.__neonCycles.rivals()[0];
+      return !pl.shield && !rl.alive && pl.alive;
+    })()`);
+    check('shielded ram eliminates the other cycle and consumes the shield', shieldRam === true);
+
+    // 6b. Shield clash: two shielded cycles colliding both derezz
+    const shieldClash = await evalJs(`(() => {
+      window.__neonCycles.start();
+      window.__neonCycles.skipIntro();
+      const p = window.__neonCycles.player();
+      const r = window.__neonCycles.rivals()[0];
+      window.__neonCycles.giveShield(0);
+      window.__neonCycles.giveShield(1);
+      window.__neonCycles.setGridCell(p.x + 1, p.y, 10 + r.id);
+      window.__neonCycles.stepPlayer();
+      return !window.__neonCycles.player().alive && !window.__neonCycles.rivals()[0].alive;
+    })()`);
+    check('shield vs shield collision derezzes both cycles', shieldClash === true);
+
     const rivalEmpCleared = await evalJs(`(() => {
       window.__neonCycles.start();
       window.__neonCycles.skipIntro();
