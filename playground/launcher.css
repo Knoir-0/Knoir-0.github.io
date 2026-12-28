@@ -392,13 +392,6 @@ a.game-card:active {
     var(--color-nebula);
 }
 
-.game-card-art--comet {
-  background:
-    radial-gradient(circle at 50% 120%, rgba(252, 211, 77, 0.32), transparent 70%),
-    radial-gradient(circle at 78% 18%, rgba(248, 113, 113, 0.25), transparent 45%),
-    var(--color-nebula);
-}
-
 .game-card-art--breakout {
   background:
     radial-gradient(circle at 50% 120%, rgba(255, 122, 89, 0.32), transparent 70%),
