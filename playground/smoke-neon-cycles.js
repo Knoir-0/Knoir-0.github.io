@@ -230,7 +230,7 @@ async function main() {
 
     // Blur auto-pauses and clears held boost
     await evalJs(`(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
       window.dispatchEvent(new Event('blur'));
     })()`);
     check('window blur auto-pauses and releases boost', await evalJs('window.__neonCycles.state().phase === "paused" && !window.__neonCycles.state().boostHeld'));
@@ -241,7 +241,7 @@ async function main() {
     await evalJs('window.__neonCycles.start(); window.__neonCycles.skipIntro();');
     check('Jump HUD starts READY', await evalJs('document.getElementById("jump-status").textContent === "READY"'));
     const boostBeforeJump = await evalJs('window.__neonCycles.player().boost');
-    await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true }));');
+    await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));');
     const afterJump = await evalJs('window.__neonCycles.player()');
     check('Phase Jump sets jumpTicks=4 and consumes 35 boost', afterJump.jumpTicks === 4 && afterJump.boost <= boostBeforeJump - 34);
     await evalJs('window.__neonCycles.stepPlayer();');
@@ -310,6 +310,8 @@ async function main() {
     await evalJs('window.__neonCycles.crashPlayer();');
     check('losing final life triggers gameover', await evalJs('window.__neonCycles.state().phase === "gameover" && window.__neonCycles.state().lives === 0'));
     check('best score persisted to localStorage', await evalJs('parseInt(localStorage.getItem("neonCyclesBest_v1"), 10) > 0'));
+    check('maxRound persisted to localStorage', await evalJs('parseInt(localStorage.getItem("neonCyclesMaxRound_v1"), 10) >= 2'));
+    check('Retry Round button visible on Round 2 Game Over', await evalJs('(() => { const b = document.getElementById("overlay-retry-button"); return !b.classList.contains("is-hidden") && b.textContent.includes("Retry Round 2"); })()'));
 
     // 10. Mute toggle + persistence
     await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true }));');
@@ -317,9 +319,49 @@ async function main() {
     await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true }));');
     check('M toggles mute off and persists', await evalJs('window.__neonCycles.state().muted === false && localStorage.getItem("neonCyclesMuted_v1") === "0"'));
 
-    // 11. Restart from Game Over
+    // 11. Retry Round from Game Over & Start Round 1 from Game Over
+    await evalJs('document.getElementById("overlay-retry-button").click();');
+    check('Retry Round 2 resumes at Round 2 with 3 lives and score 0', await evalJs('(() => { const s = window.__neonCycles.state(); return s.phase === "playing" && s.round === 2 && s.lives === 3 && s.score === 0; })()'));
+
+    // 12. Mid-round respawn keeps derezzed rivals eliminated
+    await evalJs('window.__neonCycles.setupRound(4); window.__neonCycles.skipIntro(); window.__neonCycles.derezRival(0); window.__neonCycles.derezRival(1); window.__neonCycles.crashPlayer();');
+    await sleep(1300);
+    check('respawn on Round 4 preserves eliminated rivals (2 remain)', await evalJs('(() => { const s = window.__neonCycles.state(); const r = window.__neonCycles.rivals(); return s.phase === "playing" && s.round === 4 && r.length === 2; })()'));
+
+    // 13. Round 3 milestone awards +1 extra life
+    const livesBeforeMilestone = await evalJs('window.__neonCycles.state().lives');
+    await evalJs('window.__neonCycles.setupRound(3); window.__neonCycles.skipIntro(); window.__neonCycles.derezAllRivals();');
+    check('clearing Round 3 awards +1 milestone life', await evalJs(`window.__neonCycles.state().lives === ${livesBeforeMilestone + 1}`));
+
+    // 14. Clutch reflex grace prevents cheap nanosecond cutoff death when player turns
+    await evalJs('window.__neonCycles.start(1); window.__neonCycles.skipIntro();');
+    const graceArmed = await evalJs(`(() => {
+      const p = window.__neonCycles.player();
+      window.__neonCycles.setGridCell(p.x + 1, p.y, 11);
+      window.__neonCycles.stepPlayer();
+      const after = window.__neonCycles.player();
+      return after.alive === true && after.impactGraceTimer > 0;
+    })()`);
+    check('hitting cutoff trail arms clutch reflex grace instead of instant death', graceArmed === true);
+    await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));');
+    await sleep(80);
+    check('turning during clutch grace rescues player cleanly', await evalJs('(() => { const p = window.__neonCycles.player(); return p.alive === true && p.dir === 0 && p.impactGraceTimer === 0; })()'));
+
+    // 15. Play Again (Start Round 1) on Game Over resets to Round 1
+    await evalJs('window.__neonCycles.setupRound(2); window.__neonCycles.crashPlayer();');
+    await sleep(1300);
+    await evalJs('window.__neonCycles.crashPlayer();');
+    await sleep(1300);
+    await evalJs('window.__neonCycles.crashPlayer();');
     await evalJs('document.getElementById("overlay-button").click();');
     check('Play Again resets to Round 1, 3 lives, score 0', await evalJs('(() => { const s = window.__neonCycles.state(); return s.phase === "playing" && s.round === 1 && s.lives === 3 && s.score === 0; })()'));
+
+    // 16. Reloading with unlocked rounds shows Title Round Picker and launches chosen round
+    await evalJs('location.reload();');
+    await sleep(600);
+    check('title shows round picker when maxRound > 1', await evalJs('!document.getElementById("round-picker").classList.contains("is-hidden") && window.__neonCycles.state().maxRound >= 4'));
+    await evalJs('document.getElementById("round-prev").click(); document.getElementById("overlay-button").click();');
+    check('starting from title round picker launches selected round', await evalJs('(() => { const s = window.__neonCycles.state(); return s.phase === "playing" && s.round === s.maxRound - 1; })()'));
 
     check('zero JS errors across entire run', jsErrors.length === 0, jsErrors.join(' | '));
 
@@ -327,7 +369,8 @@ async function main() {
   } finally {
     chrome.kill('SIGKILL');
     server.close();
-    fs.rmSync(chromeProfile, { recursive: true, force: true });
+    await sleep(80);
+    fs.rmSync(chromeProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 
   const failed = results.filter((r) => !r.pass);

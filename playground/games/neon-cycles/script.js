@@ -9,6 +9,7 @@
   const HEIGHT = ROWS * CELL;  // 540
   const BEST_KEY = 'neonCyclesBest_v1';
   const MUTE_KEY = 'neonCyclesMuted_v1';
+  const MAX_ROUND_KEY = 'neonCyclesMaxRound_v1';
   const LEGACY_WORD = 'tron';
   const LEGACY_TIMEOUT_MS = 2000;
   const LEGACY_DURATION = 15.0;
@@ -46,6 +47,11 @@
   const overlayTitle = document.getElementById('overlay-title');
   const overlayText = document.getElementById('overlay-text');
   const overlayMeta = document.getElementById('overlay-meta');
+  const roundPickerEl = document.getElementById('round-picker');
+  const roundPrevBtn = document.getElementById('round-prev');
+  const roundPickerLabel = document.getElementById('round-picker-label');
+  const roundNextBtn = document.getElementById('round-next');
+  const overlayRetryButton = document.getElementById('overlay-retry-button');
   const overlayButton = document.getElementById('overlay-button');
   const bannerToast = document.getElementById('banner-toast');
 
@@ -85,6 +91,23 @@
   function saveMuted(val) {
     try {
       localStorage.setItem(MUTE_KEY, val ? '1' : '0');
+    } catch {
+      // Ignore storage quota/privacy failures
+    }
+  }
+
+  function loadMaxRound() {
+    try {
+      const v = parseInt(localStorage.getItem(MAX_ROUND_KEY), 10);
+      return Number.isFinite(v) && v > 1 ? v : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  function saveMaxRound(val) {
+    try {
+      localStorage.setItem(MAX_ROUND_KEY, String(Math.max(1, Math.floor(val))));
     } catch {
       // Ignore storage quota/privacy failures
     }
@@ -203,6 +226,9 @@
     best: loadBest(),
     bestBeforeRun: 0,
     round: 1,
+    maxRound: loadMaxRound(),
+    selectedStartRound: loadMaxRound(),
+    pendingRivalIndices: null,
     lives: 3,
     rivalsDerezzed: 0,
     cutOffs: 0,
@@ -342,13 +368,21 @@
       stepAccum: 0,
       segments: [[{ x, y }]],
       portalCooldown: 0,
+      aiTurnLock: 0,
+      impactGraceTimer: 0,
+      impactGraceCooldown: 0,
+      impactGraceTargetCode: 0,
     };
     state.grid[cellIdx(x, y)] = 10 + id;
     return cycle;
   }
 
-  function setupRound(roundNum) {
+  function setupRound(roundNum, rivalIndices = null) {
     state.round = roundNum;
+    if (state.phase === 'playing' && roundNum > state.maxRound) {
+      state.maxRound = roundNum;
+      saveMaxRound(state.maxRound);
+    }
     state.grid.fill(0);
     state.monoliths = [];
     state.portals = [];
@@ -358,7 +392,7 @@
     state.floats = [];
     state.grazeStreak = 0;
     state.pickupTimer = 2.0;
-    state.roundIntroTimer = 0.45;
+    state.roundIntroTimer = 0.65;
     state.transitionTimer = 0;
     state.boostHeld = false;
 
@@ -404,7 +438,7 @@
     );
 
     const cycles = [player];
-    const rivalCount = Math.min(4, roundNum);
+    const maxRivals = Math.min(4, roundNum);
     const rivalSpawns = [
       { x: COLS - 11, y: Math.floor(ROWS / 2), dir: 3 },      // Facing Left
       { x: Math.floor(COLS / 2), y: 8, dir: 2 },              // Facing Down
@@ -412,7 +446,11 @@
       { x: COLS - 11, y: 8, dir: 3 },                         // Facing Left (Upper Right)
     ];
 
-    for (let i = 0; i < rivalCount; i++) {
+    const activeIndices = Array.isArray(rivalIndices) && rivalIndices.length > 0
+      ? rivalIndices.filter((idx) => idx >= 0 && idx < maxRivals)
+      : Array.from({ length: maxRivals }, (_, idx) => idx);
+
+    for (const i of activeIndices) {
       const def = RIVAL_DEFS[i];
       const sp = rivalSpawns[i];
       cycles.push(createCycle(i + 1, def.name, sp.x, sp.y, sp.dir, def.color, def.glow, false, def.ai));
@@ -421,7 +459,9 @@
     state.cycles = cycles;
     spawnPickup();
     if (state.phase === 'playing') {
-      showBanner(`ROUND ${roundNum} — ${rivalCount} RIVAL${rivalCount > 1 ? 'S' : ''}`, 1.6);
+      const count = cycles.length - 1;
+      const suffix = Array.isArray(rivalIndices) ? ' REMAIN' : '';
+      showBanner(`ROUND ${roundNum} — ${count} RIVAL${count > 1 ? 'S' : ''}${suffix}`, 1.6);
     }
     updateHud();
   }
@@ -438,8 +478,9 @@
     updateHud();
   }
 
-  function startNewGame() {
+  function startNewGame(startRound = 1) {
     ensureAudio();
+    const targetRound = Math.max(1, Math.floor(startRound));
     state.score = 0;
     state.bestBeforeRun = state.best;
     state.lives = 3;
@@ -450,12 +491,36 @@
     state.legacyTimer = 0;
     state.eggProgress = 0;
     state.attractResetTimer = 0;
+    state.pendingRivalIndices = null;
     boardWrap.classList.remove('is-legacy');
     state.phase = 'playing';
-    setupRound(1);
+    setupRound(targetRound);
     hideOverlay();
     state.lastTs = 0;
     updateHud();
+  }
+
+  function syncOverlayControls() {
+    // Round selector on title screen when maxRound > 1
+    if (state.phase === 'title' && state.maxRound > 1) {
+      state.selectedStartRound = Math.max(1, Math.min(state.maxRound, state.selectedStartRound));
+      roundPickerEl.classList.remove('is-hidden');
+      roundPickerLabel.textContent = `Start: Round ${state.selectedStartRound}`;
+      roundPrevBtn.disabled = state.selectedStartRound <= 1;
+      roundNextBtn.disabled = state.selectedStartRound >= state.maxRound;
+    } else {
+      roundPickerEl.classList.add('is-hidden');
+    }
+
+    // Retry Round N button on Game Over when round > 1
+    if (state.phase === 'gameover' && state.round > 1) {
+      overlayRetryButton.textContent = `Retry Round ${state.round}`;
+      overlayRetryButton.classList.remove('is-hidden');
+      overlayButton.classList.add('is-secondary');
+    } else {
+      overlayRetryButton.classList.add('is-hidden');
+      overlayButton.classList.remove('is-secondary');
+    }
   }
 
   function showOverlay(title, textHtml, metaHtml, buttonText) {
@@ -463,6 +528,7 @@
     overlayText.innerHTML = textHtml;
     overlayMeta.innerHTML = metaHtml;
     overlayButton.textContent = buttonText;
+    syncOverlayControls();
     overlayEl.classList.remove('is-hidden');
   }
 
@@ -571,7 +637,7 @@
           state.grid[cellIdx(x, y)] = 0;
           shattered++;
           if (shattered <= 60 && Math.random() < 0.55) {
-            const owner = state.cycles[code - 10];
+            const owner = state.cycles.find((c) => c.id === code - 10);
             spawnParticles((x + 0.5) * CELL, (y + 0.5) * CELL, owner ? owner.color : '#ff4fd8', 2, 120);
           }
         }
@@ -682,7 +748,7 @@
     if ((newDir + 2) % 4 === refDir) return;
 
     // Player corner-clear lookahead & self-trail turn guard (only when grounded & playing)
-    if (cycle.isPlayer && cycle.jumpTicks <= 0 && state.phase === 'playing') {
+    if (cycle.isPlayer && cycle.jumpTicks <= 0 && cycle.impactGraceTimer <= 0 && state.phase === 'playing') {
       const ownCode = 10 + cycle.id;
       if (cycle.queue.length === 0) {
         const tx = cycle.x + DX[newDir];
@@ -805,10 +871,43 @@
   function chooseAiDirection(cycle) {
     const candidates = [cycle.dir, (cycle.dir + 3) % 4, (cycle.dir + 1) % 4];
     const player = state.cycles[0];
+    const playerActive = state.phase === 'playing' && player && player.alive && player !== cycle;
+
+    // Maintain turn commitment for a few cells so AI moves in clean readable lines
+    if (cycle.aiTurnLock > 0) {
+      const straightPortal = checkPortalTarget(cycle.x + DX[cycle.dir], cycle.y + DY[cycle.dir], cycle.dir);
+      const straightOk = !isBlocked(straightPortal.x, straightPortal.y) && floodCount(straightPortal.x, straightPortal.y, 18) >= 10;
+      const rightInPlayerNose =
+        playerActive &&
+        straightPortal.x === player.x + DX[player.dir] &&
+        straightPortal.y === player.y + DY[player.dir];
+      if (straightOk && !rightInPlayerNose) {
+        cycle.aiTurnLock--;
+        return cycle.dir;
+      }
+      cycle.aiTurnLock = 0;
+    }
+
     let bestDir = cycle.dir;
     let bestScore = -1e9;
 
     const smartness = Math.min(1, 0.55 + state.round * 0.12);
+
+    // Precompute the player's immediate unreactable forward nose cone (1-3 cells, 4 if boosting)
+    const noseCells = [];
+    if (playerActive) {
+      const noseLen = player.boosting ? 4 : 3;
+      for (let k = 1; k <= noseLen; k++) {
+        noseCells.push({
+          x: player.x + DX[player.dir] * k,
+          y: player.y + DY[player.dir] * k,
+        });
+      }
+    }
+
+    const distToPlayer = playerActive
+      ? Math.abs(cycle.x - player.x) + Math.abs(cycle.y - player.y)
+      : 999;
 
     for (const d of candidates) {
       let nx = cycle.x + DX[d];
@@ -824,24 +923,42 @@
       let score = area * 2.2 + ray * 1.4;
 
       // Prefer continuing straight slightly so trails form clean geometric lines
-      if (d === cycle.dir) score += 2.6;
+      if (d === cycle.dir) score += 3.2;
+
+      // Anti-cutoff fairness buffer: avoid turning straight into the player's immediate nose cone
+      if (playerActive && d !== cycle.dir) {
+        let inNoseCone = false;
+        for (let k = 0; k < noseCells.length; k++) {
+          if (noseCells[k].x === nx && noseCells[k].y === ny) {
+            inNoseCone = true;
+            break;
+          }
+        }
+        if (inNoseCone) {
+          score -= 180;
+        } else if (
+          Math.abs(nx - (player.x + DX[player.dir])) + Math.abs(ny - (player.y + DY[player.dir])) <= 1
+        ) {
+          score -= 55;
+        }
+      }
 
       // Avoid hugging the outer wall unnecessarily
       const wallMargin = Math.min(nx, COLS - 1 - nx, ny, ROWS - 1 - ny);
       if (wallMargin <= 1) score -= 5.0;
 
-      // Personality bias (only when plenty of open space)
+      // Personality bias (only when plenty of open space and not already bumper-to-bumper)
       if (area >= 28 && player && player.alive && player !== cycle) {
-        if (cycle.ai === 'hunter') {
-          const tx = player.x + DX[player.dir] * 5;
-          const ty = player.y + DY[player.dir] * 5;
+        if (cycle.ai === 'hunter' && distToPlayer > 4) {
+          const tx = player.x + DX[player.dir] * 7;
+          const ty = player.y + DY[player.dir] * 7;
           const dist = Math.abs(nx - tx) + Math.abs(ny - ty);
-          score -= dist * 0.35 * smartness;
-        } else if (cycle.ai === 'interceptor') {
-          const tx = player.x + DX[player.dir] * 9;
-          const ty = player.y + DY[player.dir] * 9;
+          score -= dist * 0.26 * smartness;
+        } else if (cycle.ai === 'interceptor' && distToPlayer > 4) {
+          const tx = player.x + DX[player.dir] * 10;
+          const ty = player.y + DY[player.dir] * 10;
           const dist = Math.abs(nx - tx) + Math.abs(ny - ty);
-          score -= dist * 0.38 * smartness;
+          score -= dist * 0.28 * smartness;
         } else if (cycle.ai === 'opportunist' && state.pickups.length > 0) {
           let nearDist = 999;
           for (const p of state.pickups) {
@@ -864,7 +981,11 @@
       }
     }
 
-    // AI Phase Jump rescue in Round 3+ when trapped in a tiny pocket
+    if (bestDir !== cycle.dir) {
+      cycle.aiTurnLock = 2 + Math.floor(Math.random() * 2);
+    }
+
+    // AI Phase Jump rescue in Round 3+ when trapped in a tiny pocket (never landing right on player)
     if (
       state.round >= 3 &&
       !cycle.isPlayer &&
@@ -880,6 +1001,8 @@
         // Check jumping straight along current dir (skips 3 cells, lands on +4)
         const lx = cycle.x + DX[cycle.dir] * 4;
         const ly = cycle.y + DY[cycle.dir] * 4;
+        const safeFromPlayer =
+          !playerActive || Math.abs(lx - player.x) + Math.abs(ly - player.y) > 4;
         let hasObstacleInPath = false;
         for (let k = 1; k <= 3; k++) {
           if (isBlocked(cycle.x + DX[cycle.dir] * k, cycle.y + DY[cycle.dir] * k)) {
@@ -887,7 +1010,7 @@
             break;
           }
         }
-        if (hasObstacleInPath && inBounds(lx, ly) && !isBlocked(lx, ly) && floodCount(lx, ly, 24) >= 10) {
+        if (safeFromPlayer && hasObstacleInPath && inBounds(lx, ly) && !isBlocked(lx, ly) && floodCount(lx, ly, 24) >= 10) {
           cycle.boost -= 35;
           cycle.jumpTicks = 4;
           cycle.jumpCooldown = 2.8;
@@ -904,11 +1027,18 @@
       }
     }
 
-    // Hunter / Interceptor AI occasionally bursts boost on long straightaways
-    if ((cycle.ai === 'hunter' || cycle.ai === 'interceptor') && cycle.aiBoostTimer <= 0 && cycle.boost > 55 && bestDir === cycle.dir) {
+    // Hunter / Interceptor AI occasionally bursts boost on long straightaways (Round 2+, away from nose)
+    if (
+      (state.round >= 2 || state.phase === 'title') &&
+      (cycle.ai === 'hunter' || cycle.ai === 'interceptor') &&
+      cycle.aiBoostTimer <= 0 &&
+      cycle.boost > 55 &&
+      bestDir === cycle.dir &&
+      distToPlayer > 6
+    ) {
       const straight = rayClearance(cycle.x, cycle.y, bestDir, 12);
-      if (straight >= 9 && Math.random() < 0.04) {
-        cycle.aiBoostTimer = 0.55;
+      if (straight >= 9 && Math.random() < 0.03) {
+        cycle.aiBoostTimer = 0.5;
       }
     }
 
@@ -961,16 +1091,24 @@
       updateHud();
       if (state.lives <= 0) {
         state.phase = 'gameover';
+        state.pendingRivalIndices = null;
         saveBest(state.best);
         const isNewBest = state.score > state.bestBeforeRun && state.score > 0;
         const bestBadge = isNewBest ? ' <span class="new-best-badge">NEW BEST!</span>' : '';
+        const continueNote = state.round > 1
+          ? ` &middot; Continue at <strong>Round ${state.round}</strong> or restart Round 1`
+          : '';
         showOverlay(
           'Derezzed',
           `Final Score: <strong>${state.score}</strong> &middot; Best: <strong>${state.best}</strong>${bestBadge}`,
-          `Reached <strong>Round ${state.round}</strong> &middot; Derezzed: <strong>${state.rivalsDerezzed}</strong> (<strong>${state.cutOffs}</strong> Cut-Offs) &middot; Max Graze: <strong>${state.maxGrazeStreak}</strong>`,
-          'Play Again'
+          `Reached <strong>Round ${state.round}</strong> &middot; Derezzed: <strong>${state.rivalsDerezzed}</strong> (<strong>${state.cutOffs}</strong> Cut-Offs) &middot; Max Graze: <strong>${state.maxGrazeStreak}</strong>${continueNote}`,
+          state.round > 1 ? 'Start Round 1' : 'Play Again'
         );
       } else {
+        state.pendingRivalIndices = state.cycles
+          .slice(1)
+          .filter((c) => c.alive)
+          .map((c) => c.id - 1);
         state.phase = 'respawn';
         state.transitionTimer = 1.15;
         showBanner(`CYCLE DEREZZED — ${state.lives} ${state.lives === 1 ? 'LIFE' : 'LIVES'} LEFT`, 1.1);
@@ -990,10 +1128,21 @@
       if (aliveRivals.length === 0 && state.cycles[0].alive) {
         const clearBonus = 500 * state.round;
         addScore(clearBonus);
+        let lifeReward = false;
+        if (state.round % 3 === 0 && state.lives < 5) {
+          state.lives++;
+          lifeReward = true;
+          addFloat(px, py - 24, '+1 EXTRA LIFE!', '#6dff8f');
+        }
         sfxRoundClear();
         state.phase = 'round_clear';
         state.transitionTimer = 1.3;
-        showBanner(`ROUND ${state.round} CLEARED! +${clearBonus}`, 1.25);
+        showBanner(
+          lifeReward
+            ? `ROUND ${state.round} CLEARED! +${clearBonus} · +1 LIFE!`
+            : `ROUND ${state.round} CLEARED! +${clearBonus}`,
+          1.35
+        );
         updateHud();
       }
     }
@@ -1110,15 +1259,19 @@
         if (cycle.isPlayer && !isAttract) sfxPortal();
         spawnRing((cycle.x + 0.5) * CELL, (cycle.y + 0.5) * CELL, 28, '#38f6ff');
         spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 32, '#ff9a38');
-        // Clear any trail camping the exact portal exit cell to prevent blind warp deaths
-        if (inBounds(nx, ny) && state.grid[cellIdx(nx, ny)] >= 10) {
-          const occupant = state.cycles.some((c) => c.alive && c.x === nx && c.y === ny);
-          if (!occupant) {
-            const ownerCode = state.grid[cellIdx(nx, ny)];
-            state.grid[cellIdx(nx, ny)] = 0;
-            const owner = state.cycles[ownerCode - 10];
-            if (owner && owner.alive) rebuildSegmentsFromGrid(owner);
-            spawnParticles((nx + 0.5) * CELL, (ny + 0.5) * CELL, '#ff9a38', 8, 110);
+        // Clear a 2-cell safe runway past the portal exit to prevent blind warp deaths
+        for (let step = 0; step <= 1; step++) {
+          const ex = nx + DX[cycle.dir] * step;
+          const ey = ny + DY[cycle.dir] * step;
+          if (inBounds(ex, ey) && state.grid[cellIdx(ex, ey)] >= 10) {
+            const occupant = state.cycles.some((c) => c.alive && c.x === ex && c.y === ey);
+            if (!occupant) {
+              const ownerCode = state.grid[cellIdx(ex, ey)];
+              state.grid[cellIdx(ex, ey)] = 0;
+              const owner = state.cycles.find((c) => c.id === ownerCode - 10);
+              if (owner && owner.alive) rebuildSegmentsFromGrid(owner);
+              spawnParticles((ex + 0.5) * CELL, (ey + 0.5) * CELL, '#ff9a38', 6, 100);
+            }
           }
         }
       }
@@ -1126,23 +1279,36 @@
       cycle.portalCooldown--;
     }
 
-    // Outer boundary wall is ALWAYS lethal
+    // Outer boundary wall is ALWAYS lethal (with brief player clutch reflex grace)
     if (!inBounds(nx, ny)) {
+      if (
+        cycle.isPlayer &&
+        !isAttract &&
+        state.phase === 'playing' &&
+        cycle.impactGraceCooldown <= 0 &&
+        cycle.impactGraceTimer <= 0
+      ) {
+        cycle.impactGraceTimer = 0.13;
+        cycle.impactGraceTargetCode = 1;
+        cycle.stepAccum = 0;
+        spawnParticles((cycle.x + 0.5 + DX[cycle.dir] * 0.4) * CELL, (cycle.y + 0.5 + DY[cycle.dir] * 0.4) * CELL, '#ff5b73', 8, 120);
+        playTone(290, 180, 0.07, 'sawtooth', 0.06);
+        return;
+      }
       derezCycle(cycle, 1);
       return;
     }
 
     const wasJumping = cycle.jumpTicks > 0;
-    if (cycle.jumpTicks > 0) {
-      cycle.jumpTicks--;
-    }
-    const stillAirborne = cycle.jumpTicks > 0;
+    const nextJumpTicks = cycle.jumpTicks > 0 ? cycle.jumpTicks - 1 : 0;
+    const stillAirborne = nextJumpTicks > 0;
 
     // Collision check if grounded (including the exact cell you land on)
     const targetCode = state.grid[cellIdx(nx, ny)];
     if (!stillAirborne && targetCode !== 0) {
       // Aegis Shield absorbs trail collisions (not monolith walls)
       if (cycle.shield && targetCode >= 10) {
+        cycle.jumpTicks = nextJumpTicks;
         cycle.shield = false;
         if (cycle.isPlayer && !isAttract) {
           sfxShieldBreak();
@@ -1151,9 +1317,26 @@
         triggerEmpBlast(nx, ny, 4, true);
         spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 52, '#38f6ff');
       } else {
+        if (
+          cycle.isPlayer &&
+          !isAttract &&
+          state.phase === 'playing' &&
+          cycle.impactGraceCooldown <= 0 &&
+          cycle.impactGraceTimer <= 0
+        ) {
+          cycle.impactGraceTimer = 0.13;
+          cycle.impactGraceTargetCode = targetCode;
+          cycle.stepAccum = 0;
+          spawnParticles((cycle.x + 0.5 + DX[cycle.dir] * 0.4) * CELL, (cycle.y + 0.5 + DY[cycle.dir] * 0.4) * CELL, '#ff5b73', 8, 120);
+          playTone(290, 180, 0.07, 'sawtooth', 0.06);
+          return;
+        }
+        cycle.jumpTicks = nextJumpTicks;
         derezCycle(cycle, targetCode);
         return;
       }
+    } else {
+      cycle.jumpTicks = nextJumpTicks;
     }
 
     // Move cycle
@@ -1191,7 +1374,7 @@
 
   // ===== Main Update Loop =====
   function getBaseSpeed() {
-    return 12.5 + Math.min(state.round - 1, 8) * 1.15;
+    return 11.5 + Math.min(state.round - 1, 8) * 0.7;
   }
 
   function update(dt) {
@@ -1253,7 +1436,9 @@
       state.transitionTimer -= dt;
       if (state.transitionTimer <= 0) {
         state.phase = 'playing';
-        setupRound(state.round);
+        const remaining = state.pendingRivalIndices;
+        state.pendingRivalIndices = null;
+        setupRound(state.round, remaining);
       }
       return;
     }
@@ -1330,6 +1515,10 @@
       }
 
       if (cycle.isPlayer) {
+        if (cycle.impactGraceCooldown > 0) {
+          cycle.impactGraceCooldown = Math.max(0, cycle.impactGraceCooldown - dt);
+        }
+
         const legacy = state.legacyTimer > 0;
         const canBoost = state.boostHeld && (legacy || cycle.boost > 2);
         cycle.boosting = canBoost;
@@ -1337,6 +1526,42 @@
           if (!legacy) cycle.boost = Math.max(0, cycle.boost - 38 * dt);
         } else {
           cycle.boost = Math.min(100, cycle.boost + (legacy ? 40 : 12) * dt);
+        }
+
+        // Clutch reflex grace window (lets player steer or jump out of a last-ms cutoff)
+        if (cycle.impactGraceTimer > 0) {
+          let escaped = false;
+          if (cycle.jumpTicks > 0) {
+            escaped = true;
+            addFloat((cycle.x + 0.5) * CELL, (cycle.y + 0.5) * CELL - 12, 'CLUTCH JUMP! +25', '#6dff8f');
+          } else if (cycle.queue.length > 0) {
+            const escDir = cycle.queue[0];
+            const escPortal = checkPortalTarget(cycle.x + DX[escDir], cycle.y + DY[escDir], escDir);
+            const ex = escPortal.x;
+            const ey = escPortal.y;
+            const escCode = inBounds(ex, ey) ? state.grid[cellIdx(ex, ey)] : 1;
+            if (inBounds(ex, ey) && (escCode === 0 || (cycle.shield && escCode >= 10))) {
+              escaped = true;
+              addFloat((cycle.x + 0.5) * CELL, (cycle.y + 0.5) * CELL - 12, 'CLUTCH SAVE! +25', '#6dff8f');
+            }
+          }
+
+          if (escaped) {
+            cycle.impactGraceTimer = 0;
+            cycle.impactGraceCooldown = 0.42;
+            addScore(25);
+            spawnParticles((cycle.x + 0.5) * CELL, (cycle.y + 0.5) * CELL, '#6dff8f', 10, 130);
+            playTone(580, 920, 0.09, 'triangle', 0.07);
+            cycle.stepAccum = 1;
+          } else {
+            cycle.impactGraceTimer = Math.max(0, cycle.impactGraceTimer - dt);
+            if (cycle.impactGraceTimer <= 0) {
+              cycle.impactGraceCooldown = 0.42;
+              cycle.stepAccum = 0;
+              stepCycle(cycle);
+            }
+            continue;
+          }
         }
       } else {
         if (cycle.aiBoostTimer > 0 && cycle.boost > 5) {
@@ -1349,8 +1574,11 @@
         }
       }
 
-      const speed = baseSpeed * (cycle.boosting ? 1.75 : 1.0) * (cycle.jumpTicks > 0 ? 1.25 : 1.0);
-      cycle.stepAccum += speed * dt;
+      const boostMult = cycle.boosting ? (cycle.isPlayer ? 1.75 : 1.35) : 1.0;
+      const speed = baseSpeed * boostMult * (cycle.jumpTicks > 0 ? 1.25 : 1.0);
+      if (cycle.stepAccum < 1) {
+        cycle.stepAccum += speed * dt;
+      }
 
       let safety = 0;
       while (cycle.stepAccum >= 1 && cycle.alive && state.phase === 'playing' && safety < 4) {
@@ -1646,13 +1874,28 @@
 
       // Subtle launch pulse around player during round intro
       if (cycle.isPlayer && state.phase === 'playing' && state.roundIntroTimer > 0) {
-        const t = state.roundIntroTimer / 0.45;
+        const t = state.roundIntroTimer / 0.65;
         ctx.save();
         ctx.strokeStyle = '#38f6ff';
         ctx.globalAlpha = 0.75 * t;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(vp.x, vp.y, 14 + (1 - t) * 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Clutch reflex grace danger spark arc
+      if (cycle.isPlayer && cycle.impactGraceTimer > 0 && state.phase === 'playing') {
+        ctx.save();
+        ctx.translate(vp.x, vp.y);
+        ctx.rotate(angle);
+        ctx.strokeStyle = '#ff5b73';
+        ctx.shadowColor = '#ff5b73';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, -0.78, 0.78);
         ctx.stroke();
         ctx.restore();
       }
@@ -1873,7 +2116,7 @@
     }
 
     // Hold-to-boost (allowed across keydown)
-    if (key === ' ' || key === 'Shift') {
+    if (key === 'Shift') {
       if (state.phase === 'playing') {
         state.boostHeld = true;
         return;
@@ -1897,10 +2140,28 @@
       return;
     }
 
-    // Start / Resume / Restart on Space or Enter
+    // Round picker navigation on title screen
+    if (state.phase === 'title' && state.maxRound > 1) {
+      if (key === 'ArrowLeft' || lower === 'a') {
+        state.selectedStartRound = Math.max(1, state.selectedStartRound - 1);
+        syncOverlayControls();
+        return;
+      }
+      if (key === 'ArrowRight' || lower === 'd') {
+        state.selectedStartRound = Math.min(state.maxRound, state.selectedStartRound + 1);
+        syncOverlayControls();
+        return;
+      }
+    }
+
+    // Start / Resume / Retry / Restart on Space or Enter
     if (key === 'Enter' || key === ' ') {
-      if (state.phase === 'title' || state.phase === 'gameover') {
-        startNewGame();
+      if (state.phase === 'title') {
+        startNewGame(state.selectedStartRound);
+        return;
+      }
+      if (state.phase === 'gameover') {
+        startNewGame(state.round > 1 ? state.round : 1);
         return;
       }
       if (state.phase === 'paused') {
@@ -1926,13 +2187,13 @@
       queueDirection(player, 2);
     } else if (key === 'ArrowLeft' || lower === 'a') {
       queueDirection(player, 3);
-    } else if (lower === 'e' || lower === 'j') {
+    } else if (key === ' ' || lower === 'j') {
       triggerPhaseJump();
     }
   });
 
   window.addEventListener('keyup', (e) => {
-    if (e.key === ' ' || e.key === 'Shift') {
+    if (e.key === 'Shift') {
       state.boostHeld = false;
     }
   });
@@ -1952,11 +2213,31 @@
   });
 
   // Buttons
+  roundPrevBtn.addEventListener('click', () => {
+    if (state.phase !== 'title') return;
+    state.selectedStartRound = Math.max(1, state.selectedStartRound - 1);
+    syncOverlayControls();
+  });
+
+  roundNextBtn.addEventListener('click', () => {
+    if (state.phase !== 'title') return;
+    state.selectedStartRound = Math.min(state.maxRound, state.selectedStartRound + 1);
+    syncOverlayControls();
+  });
+
+  overlayRetryButton.addEventListener('click', () => {
+    if (state.phase === 'gameover' && state.round > 1) {
+      startNewGame(state.round);
+    }
+  });
+
   overlayButton.addEventListener('click', () => {
     if (state.phase === 'paused') {
       togglePause(false);
+    } else if (state.phase === 'title') {
+      startNewGame(state.selectedStartRound);
     } else {
-      startNewGame();
+      startNewGame(1);
     }
   });
 
@@ -2051,6 +2332,8 @@
       score: state.score,
       best: state.best,
       round: state.round,
+      maxRound: state.maxRound,
+      selectedStartRound: state.selectedStartRound,
       lives: state.lives,
       rivalsDerezzed: state.rivalsDerezzed,
       grazeStreak: state.grazeStreak,
@@ -2071,6 +2354,7 @@
         boosting: p.boosting,
         jumpTicks: p.jumpTicks,
         jumpCooldown: p.jumpCooldown,
+        impactGraceTimer: p.impactGraceTimer,
         shield: p.shield,
         queue: p.queue.slice(),
       } : null;
@@ -2085,7 +2369,7 @@
     })),
     pickups: () => state.pickups.map((p) => ({ type: p.type, x: p.x, y: p.y })),
     portals: () => state.portals.map((p) => ({ x: p.x, y: p.y, pairIdx: p.pairIdx })),
-    start: startNewGame,
+    start: (round = 1) => startNewGame(round),
     setupRound: (r) => {
       state.phase = 'playing';
       setupRound(r);
@@ -2112,6 +2396,11 @@
       if (inBounds(x, y)) state.grid[cellIdx(x, y)] = val;
     },
     getGridCell: (x, y) => (inBounds(x, y) ? state.grid[cellIdx(x, y)] : -1),
+    derezRival: (idx = 0) => {
+      const r = state.cycles.slice(1)[idx];
+      if (r && r.alive) derezCycle(r, 10);
+      updateHud();
+    },
     derezAllRivals: () => {
       for (const r of state.cycles.slice(1)) {
         if (r.alive) derezCycle(r, 10);
@@ -2134,5 +2423,6 @@
   // Initial attract-mode background & HUD sync
   state.phase = 'title';
   setupAttractRound();
+  syncOverlayControls();
   requestAnimationFrame(frame);
 })();

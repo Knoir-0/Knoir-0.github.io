@@ -38,13 +38,21 @@
             <h1 class="overlay-title" id="overlay-title">Neon Cycles</h1>
             <p class="overlay-text" id="overlay-text">
               Steer with <strong>Arrow Keys</strong> or <strong>WASD</strong>.
-              Hold <strong>Space</strong> / <strong>Shift</strong> to <strong>Turbo Boost</strong>,
-              and press <strong>E</strong> (or <strong>J</strong>) to <strong>Phase Jump</strong> over plasma trails.
+              Hold <strong>Shift</strong> to <strong>Turbo Boost</strong>,
+              and press <strong>Space</strong> to <strong>Phase Jump</strong> over plasma trails.
             </p>
             <div class="overlay-meta" id="overlay-meta">
               Skim beside trails for <strong>Spark Graze</strong> boost &middot; Grab <strong>EMP</strong> &amp; <strong>Shield</strong> orbs &middot; Box in every rival cycle to clear the round.
             </div>
-            <button class="overlay-button" id="overlay-button" type="button">Enter the Grid</button>
+            <div class="round-picker is-hidden" id="round-picker" role="group" aria-label="Starting round">
+              <button class="round-picker-btn" id="round-prev" type="button" aria-label="Previous round">&#9664;</button>
+              <span class="round-picker-label" id="round-picker-label">Start: Round 1</span>
+              <button class="round-picker-btn" id="round-next" type="button" aria-label="Next round">&#9654;</button>
+            </div>
+            <div class="overlay-actions">
+              <button class="overlay-button overlay-button--retry is-hidden" id="overlay-retry-button" type="button">Retry Round 1</button>
+              <button class="overlay-button" id="overlay-button" type="button">Enter the Grid</button>
+            </div>
           </div>
         </div>
       </section>
@@ -64,7 +72,7 @@
     </div>
 
     <p class="footer">
-      Steer: Arrows / WASD &middot; Boost: hold Space / Shift &middot; Phase Jump: E / J &middot; Pause: P / Esc &middot; Mute: M
+      Steer: Arrows / WASD &middot; Boost: hold Shift &middot; Phase Jump: Space &middot; Pause: P / Esc &middot; Mute: M
     </p>
   </main>
 
