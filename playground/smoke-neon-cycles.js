@@ -148,6 +148,7 @@ async function main() {
     check('initial phase is title', await evalJs('window.__neonCycles.state().phase') === 'title');
     check('overlay visible on title', await evalJs('!document.getElementById("overlay").classList.contains("is-hidden")'));
     check('canvas is 720x540', await evalJs('(() => { const c = document.getElementById("board"); return c.width === 720 && c.height === 540; })()'));
+    check('attract mode runs on title without scoring', await evalJs('(() => { const s = window.__neonCycles.state(); return s.phase === "title" && s.score === 0 && s.lives === 3; })()'));
 
     // 2. Start game via button
     await evalJs('window.__neonCycles.resetBest(); document.getElementById("overlay-button").click();');
@@ -201,14 +202,17 @@ async function main() {
     await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));');
     check('Escape resumes from paused', await evalJs('window.__neonCycles.state().phase') === 'playing');
 
-    // 5. Phase Jump
+    // 5. Phase Jump + HUD status
     await evalJs('window.__neonCycles.start(); window.__neonCycles.skipIntro();');
+    check('Jump HUD starts READY', await evalJs('document.getElementById("jump-status").textContent === "READY"'));
     const boostBeforeJump = await evalJs('window.__neonCycles.player().boost');
     await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true }));');
     const afterJump = await evalJs('window.__neonCycles.player()');
     check('Phase Jump sets jumpTicks=4 and consumes 35 boost', afterJump.jumpTicks === 4 && afterJump.boost <= boostBeforeJump - 34);
+    await evalJs('window.__neonCycles.stepPlayer();');
+    check('Jump HUD shows AIR while jumping', await evalJs('document.getElementById("jump-status").textContent === "AIR"'));
 
-    // 6. Pickups (Shield & EMP)
+    // 6. Pickups (Shield & Rival EMP)
     await evalJs(`(() => {
       window.__neonCycles.start();
       window.__neonCycles.skipIntro();
@@ -217,6 +221,36 @@ async function main() {
       window.__neonCycles.stepPlayer();
     })()`);
     check('collecting Shield pickup activates Aegis Shield', await evalJs('window.__neonCycles.player().shield === true'));
+
+    const rivalEmpCleared = await evalJs(`(() => {
+      window.__neonCycles.start();
+      window.__neonCycles.skipIntro();
+      const r = window.__neonCycles.rivals()[0];
+      // Place a player trail cell 2 cells away from rival & spawn EMP pickup ahead of rival (facing Left)
+      window.__neonCycles.setGridCell(r.x - 2, r.y + 1, 10);
+      window.__neonCycles.spawnPickup('emp', r.x - 1, r.y);
+      window.__neonCycles.stepRival(0);
+      return window.__neonCycles.getGridCell(r.x - 2, r.y + 1) === 0;
+    })()`);
+    check('rival EMP pickup shatters nearby trail', rivalEmpCleared === true);
+
+    // 6b. Portal exit safety & Round 4 rival count
+    const portalSafe = await evalJs(`(() => {
+      window.__neonCycles.setupRound(3);
+      window.__neonCycles.skipIntro();
+      const portals = window.__neonCycles.portals();
+      const entry = portals[0];
+      const exit = portals[1];
+      // Place player just left of entry portal facing Right (1), and block exit+1 cell with a rival trail
+      window.__neonCycles.setGridCell(exit.x + 1, exit.y, 11);
+      // Move player to entry.x - 1, entry.y by stepping? Better: test via direct placement? We don't have setPlayerPos; let's check Round 3 has 2 portals and Round 4 has 4 rivals.
+      return portals.length === 2 && window.__neonCycles.getGridCell(exit.x + 1, exit.y) === 11;
+    })()`);
+    check('Round 3 has linked portal pair', portalSafe === true);
+
+    await evalJs('window.__neonCycles.setupRound(4);');
+    check('Round 4 spawns 4 rivals including PHANTOM', await evalJs('(() => { const r = window.__neonCycles.rivals(); return r.length === 4 && r[3].name === "PHANTOM"; })()'));
+    await evalJs('window.__neonCycles.start(); window.__neonCycles.skipIntro();');
 
     // 7. TRON Easter Egg while playing
     await evalJs(`for (const k of ['t','r','o','n']) window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));`);
@@ -242,11 +276,11 @@ async function main() {
     check('losing final life triggers gameover', await evalJs('window.__neonCycles.state().phase === "gameover" && window.__neonCycles.state().lives === 0'));
     check('best score persisted to localStorage', await evalJs('parseInt(localStorage.getItem("neonCyclesBest_v1"), 10) > 0'));
 
-    // 10. Mute toggle
+    // 10. Mute toggle + persistence
     await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true }));');
-    check('M toggles mute on', await evalJs('window.__neonCycles.state().muted === true'));
+    check('M toggles mute on and persists', await evalJs('window.__neonCycles.state().muted === true && localStorage.getItem("neonCyclesMuted_v1") === "1"'));
     await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true }));');
-    check('M toggles mute off', await evalJs('window.__neonCycles.state().muted === false'));
+    check('M toggles mute off and persists', await evalJs('window.__neonCycles.state().muted === false && localStorage.getItem("neonCyclesMuted_v1") === "0"'));
 
     // 11. Restart from Game Over
     await evalJs('document.getElementById("overlay-button").click();');

@@ -8,6 +8,7 @@
   const WIDTH = COLS * CELL;   // 720
   const HEIGHT = ROWS * CELL;  // 540
   const BEST_KEY = 'neonCyclesBest_v1';
+  const MUTE_KEY = 'neonCyclesMuted_v1';
   const LEGACY_WORD = 'tron';
   const LEGACY_TIMEOUT_MS = 2000;
   const LEGACY_DURATION = 15.0;
@@ -20,6 +21,7 @@
     { name: 'VIPER',   color: '#ff4fd8', glow: 'rgba(255, 79, 216, 0.72)',  ai: 'hunter' },
     { name: 'SOLARIS', color: '#ffb84d', glow: 'rgba(255, 184, 77, 0.72)',  ai: 'territorial' },
     { name: 'MANTIS',  color: '#6dff8f', glow: 'rgba(109, 255, 143, 0.72)', ai: 'opportunist' },
+    { name: 'PHANTOM', color: '#b967ff', glow: 'rgba(185, 103, 255, 0.75)', ai: 'interceptor' },
   ];
 
   const PICKUP_TYPES = [
@@ -37,6 +39,7 @@
   const roundEl = document.getElementById('round-value');
   const livesEl = document.getElementById('lives-value');
   const boostFillEl = document.getElementById('boost-fill');
+  const jumpStatusEl = document.getElementById('jump-status');
   const pauseBtn = document.getElementById('pause-btn');
   const muteBtn = document.getElementById('mute-btn');
   const overlayEl = document.getElementById('overlay');
@@ -53,10 +56,45 @@
   const btnBoost = document.getElementById('btn-boost');
   const btnJump = document.getElementById('btn-jump');
 
+  // ===== Storage =====
+  function loadBest() {
+    try {
+      const v = parseInt(localStorage.getItem(BEST_KEY), 10);
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveBest(val) {
+    try {
+      localStorage.setItem(BEST_KEY, String(Math.floor(val)));
+    } catch {
+      // Ignore storage quota/privacy failures
+    }
+  }
+
+  function loadMuted() {
+    try {
+      return localStorage.getItem(MUTE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function saveMuted(val) {
+    try {
+      localStorage.setItem(MUTE_KEY, val ? '1' : '0');
+    } catch {
+      // Ignore storage quota/privacy failures
+    }
+  }
+
   // ===== Audio Engine (Procedural Web Audio) =====
   let audioCtx = null;
-  let muted = false;
+  let muted = loadMuted();
   let lastGrazeSfxAt = 0;
+  muteBtn.textContent = muted ? '🔇' : '🔊';
 
   function ensureAudio() {
     if (muted) return null;
@@ -153,24 +191,6 @@
     notes.forEach((n, i) => playTone(n, n, 0.22, 'sawtooth', 0.07, i * 0.055));
   }
 
-  // ===== Storage =====
-  function loadBest() {
-    try {
-      const v = parseInt(localStorage.getItem(BEST_KEY), 10);
-      return Number.isFinite(v) && v > 0 ? v : 0;
-    } catch {
-      return 0;
-    }
-  }
-
-  function saveBest(val) {
-    try {
-      localStorage.setItem(BEST_KEY, String(Math.floor(val)));
-    } catch {
-      // Ignore storage quota/privacy failures
-    }
-  }
-
   // ===== Reusable BFS Buffer for AI =====
   const bfsVisited = new Int32Array(COLS * ROWS);
   const bfsQueue = new Int32Array(COLS * ROWS);
@@ -181,11 +201,15 @@
     phase: 'title', // 'title' | 'playing' | 'paused' | 'round_clear' | 'respawn' | 'gameover'
     score: 0,
     best: loadBest(),
+    bestBeforeRun: 0,
     round: 1,
     lives: 3,
     rivalsDerezzed: 0,
+    cutOffs: 0,
+    phaseJumps: 0,
     maxGrazeStreak: 0,
     grazeStreak: 0,
+    attractResetTimer: 0,
     grid: new Uint8Array(COLS * ROWS),
     monoliths: [],
     portals: [], // pair: [{x,y,color,pairIdx}, {x,y,color,pairIdx}]
@@ -379,11 +403,12 @@
     );
 
     const cycles = [player];
-    const rivalCount = Math.min(3, roundNum);
+    const rivalCount = Math.min(4, roundNum);
     const rivalSpawns = [
       { x: COLS - 11, y: Math.floor(ROWS / 2), dir: 3 },      // Facing Left
       { x: Math.floor(COLS / 2), y: 8, dir: 2 },              // Facing Down
       { x: Math.floor(COLS / 2), y: ROWS - 9, dir: 0 },       // Facing Up
+      { x: COLS - 11, y: 8, dir: 3 },                         // Facing Left (Upper Right)
     ];
 
     for (let i = 0; i < rivalCount; i++) {
@@ -394,21 +419,39 @@
 
     state.cycles = cycles;
     spawnPickup();
-    showBanner(`ROUND ${roundNum} — ${rivalCount} RIVAL${rivalCount > 1 ? 'S' : ''}`, 1.6);
+    if (state.phase === 'playing') {
+      showBanner(`ROUND ${roundNum} — ${rivalCount} RIVAL${rivalCount > 1 ? 'S' : ''}`, 1.6);
+    }
+    updateHud();
+  }
+
+  function setupAttractRound() {
+    state.attractResetTimer = 0;
+    const layoutRound = 1 + Math.floor(Math.random() * 4);
+    setupRound(layoutRound);
+    state.round = 1;
+    state.roundIntroTimer = 0;
+    // Give attract-mode player cycle an AI personality so all cycles duel smoothly
+    if (state.cycles[0]) state.cycles[0].ai = 'opportunist';
+    hideBanner();
     updateHud();
   }
 
   function startNewGame() {
     ensureAudio();
     state.score = 0;
+    state.bestBeforeRun = state.best;
     state.lives = 3;
     state.rivalsDerezzed = 0;
+    state.cutOffs = 0;
+    state.phaseJumps = 0;
     state.maxGrazeStreak = 0;
     state.legacyTimer = 0;
     state.eggProgress = 0;
+    state.attractResetTimer = 0;
     boardWrap.classList.remove('is-legacy');
-    setupRound(1);
     state.phase = 'playing';
+    setupRound(1);
     hideOverlay();
     state.lastTs = 0;
     updateHud();
@@ -450,6 +493,7 @@
 
   function toggleMute() {
     muted = !muted;
+    saveMuted(muted);
     muteBtn.textContent = muted ? '🔇' : '🔊';
     if (!muted) ensureAudio();
   }
@@ -548,7 +592,7 @@
     spawnParticles(px, py, p.color, 18, 140);
     spawnRing(px, py, 44, p.color);
 
-    if (cycle.isPlayer) {
+    if (cycle.isPlayer && state.phase === 'playing') {
       sfxPickup(p.type);
       if (p.type === 'boost') {
         cycle.boost = Math.min(100, cycle.boost + 55);
@@ -566,10 +610,16 @@
         addFloat(px, py - 8, 'AEGIS SHIELD', p.color);
       }
     } else {
-      // Rival grabbed a pickup
+      // Rival (or attract-mode cycle) grabbed a pickup
       if (p.type === 'boost') {
         cycle.boost = Math.min(100, cycle.boost + 45);
         cycle.aiBoostTimer = 0.9;
+      } else if (p.type === 'emp') {
+        triggerEmpBlast(p.x, p.y, 8, true);
+        if (state.phase === 'playing') {
+          sfxPickup('emp');
+          addFloat(px, py - 8, `${cycle.name} EMP!`, p.color);
+        }
       } else if (p.type === 'shield') {
         cycle.shield = true;
       }
@@ -581,7 +631,12 @@
     if (state.phase !== 'playing') return false;
     const player = state.cycles[0];
     if (!player || !player.alive) return false;
-    if (player.jumpTicks > 0 || player.jumpCooldown > 0) return false;
+    if (player.jumpTicks > 0) return false;
+    if (player.jumpCooldown > 0) {
+      addFloat((player.x + 0.5) * CELL, (player.y + 0.5) * CELL - 10, 'JUMP COOLDOWN', '#93a3d8');
+      playTone(180, 140, 0.05, 'sine', 0.03);
+      return false;
+    }
     const cost = state.legacyTimer > 0 ? 0 : 35;
     if (player.boost < cost) {
       addFloat((player.x + 0.5) * CELL, (player.y + 0.5) * CELL - 10, 'LOW BOOST', '#ff5b73');
@@ -590,6 +645,7 @@
     player.boost = Math.max(0, player.boost - cost);
     player.jumpTicks = 4;
     player.jumpCooldown = 1.35;
+    state.phaseJumps++;
     sfxJump();
     const px = (player.x + 0.5) * CELL;
     const py = (player.y + 0.5) * CELL;
@@ -629,7 +685,7 @@
     return state.grid[cellIdx(x, y)] !== 0;
   }
 
-  function floodCount(startX, startY, limit = 48) {
+  function floodCount(startX, startY, limit = 180) {
     if (isBlocked(startX, startY)) return 0;
     bfsStamp++;
     if (bfsStamp > 1e9) {
@@ -691,24 +747,29 @@
 
       if (isBlocked(nx, ny)) continue;
 
-      const area = floodCount(nx, ny, 46);
-      const ray = rayClearance(nx, ny, d, 12);
-      let score = area * 3.0 + ray * 1.4;
+      const area = floodCount(nx, ny, 160);
+      const ray = rayClearance(nx, ny, d, 14);
+      let score = area * 2.2 + ray * 1.4;
 
       // Prefer continuing straight slightly so trails form clean geometric lines
       if (d === cycle.dir) score += 2.6;
 
       // Avoid hugging the outer wall unnecessarily
       const wallMargin = Math.min(nx, COLS - 1 - nx, ny, ROWS - 1 - ny);
-      if (wallMargin <= 1) score -= 4.5;
+      if (wallMargin <= 1) score -= 5.0;
 
       // Personality bias (only when plenty of open space)
-      if (area >= 20 && player && player.alive) {
+      if (area >= 28 && player && player.alive && player !== cycle) {
         if (cycle.ai === 'hunter') {
           const tx = player.x + DX[player.dir] * 5;
           const ty = player.y + DY[player.dir] * 5;
           const dist = Math.abs(nx - tx) + Math.abs(ny - ty);
           score -= dist * 0.35 * smartness;
+        } else if (cycle.ai === 'interceptor') {
+          const tx = player.x + DX[player.dir] * 9;
+          const ty = player.y + DY[player.dir] * 9;
+          const dist = Math.abs(nx - tx) + Math.abs(ny - ty);
+          score -= dist * 0.38 * smartness;
         } else if (cycle.ai === 'opportunist' && state.pickups.length > 0) {
           let nearDist = 999;
           for (const p of state.pickups) {
@@ -731,8 +792,48 @@
       }
     }
 
-    // Hunter AI occasionally bursts boost on long straightaways
-    if (cycle.ai === 'hunter' && cycle.aiBoostTimer <= 0 && cycle.boost > 55 && bestDir === cycle.dir) {
+    // AI Phase Jump rescue in Round 3+ when trapped in a tiny pocket
+    if (
+      state.round >= 3 &&
+      !cycle.isPlayer &&
+      cycle.jumpTicks <= 0 &&
+      cycle.jumpCooldown <= 0 &&
+      cycle.boost >= 35
+    ) {
+      const chosenPortal = checkPortalTarget(cycle.x + DX[bestDir], cycle.y + DY[bestDir], bestDir);
+      const chosenArea = isBlocked(chosenPortal.x, chosenPortal.y)
+        ? 0
+        : floodCount(chosenPortal.x, chosenPortal.y, 24);
+      if (chosenArea <= 5) {
+        // Check jumping straight along current dir (skips 3 cells, lands on +4)
+        const lx = cycle.x + DX[cycle.dir] * 4;
+        const ly = cycle.y + DY[cycle.dir] * 4;
+        let hasObstacleInPath = false;
+        for (let k = 1; k <= 3; k++) {
+          if (isBlocked(cycle.x + DX[cycle.dir] * k, cycle.y + DY[cycle.dir] * k)) {
+            hasObstacleInPath = true;
+            break;
+          }
+        }
+        if (hasObstacleInPath && inBounds(lx, ly) && !isBlocked(lx, ly) && floodCount(lx, ly, 24) >= 10) {
+          cycle.boost -= 35;
+          cycle.jumpTicks = 4;
+          cycle.jumpCooldown = 2.8;
+          const px = (cycle.x + 0.5) * CELL;
+          const py = (cycle.y + 0.5) * CELL;
+          spawnRing(px, py, 30, cycle.color);
+          spawnParticles(px, py, cycle.color, 10, 100);
+          if (state.phase === 'playing') {
+            sfxJump();
+            addFloat(px, py - 10, `${cycle.name} JUMP!`, cycle.color);
+          }
+          return cycle.dir;
+        }
+      }
+    }
+
+    // Hunter / Interceptor AI occasionally bursts boost on long straightaways
+    if ((cycle.ai === 'hunter' || cycle.ai === 'interceptor') && cycle.aiBoostTimer <= 0 && cycle.boost > 55 && bestDir === cycle.dir) {
       const straight = rayClearance(cycle.x, cycle.y, bestDir, 12);
       if (straight >= 9 && Math.random() < 0.04) {
         cycle.aiBoostTimer = 0.55;
@@ -768,6 +869,17 @@
     spawnParticles(px, py, cycle.color, 34, 210);
     spawnParticles(px, py, '#ffffff', 12, 160);
     spawnRing(px, py, 68, cycle.color);
+
+    // Attract mode on title screen: shatter trail silently and reset after duel ends
+    if (state.phase === 'title') {
+      shatterCycleTrail(cycle);
+      const aliveCount = state.cycles.filter((c) => c.alive).length;
+      if (aliveCount <= 1 && state.attractResetTimer <= 0) {
+        state.attractResetTimer = 1.35;
+      }
+      return;
+    }
+
     triggerShake(cycle.isPlayer ? 11 : 7, cycle.isPlayer ? 0.35 : 0.22);
     sfxDerez(cycle.isPlayer);
 
@@ -778,10 +890,12 @@
       if (state.lives <= 0) {
         state.phase = 'gameover';
         saveBest(state.best);
+        const isNewBest = state.score > state.bestBeforeRun && state.score > 0;
+        const bestBadge = isNewBest ? ' <span class="new-best-badge">NEW BEST!</span>' : '';
         showOverlay(
           'Derezzed',
-          `Final Score: <strong>${state.score}</strong> &middot; Best: <strong>${state.best}</strong>`,
-          `Reached <strong>Round ${state.round}</strong> &middot; Rivals Derezzed: <strong>${state.rivalsDerezzed}</strong> &middot; Max Graze: <strong>${state.maxGrazeStreak}</strong>`,
+          `Final Score: <strong>${state.score}</strong> &middot; Best: <strong>${state.best}</strong>${bestBadge}`,
+          `Reached <strong>Round ${state.round}</strong> &middot; Derezzed: <strong>${state.rivalsDerezzed}</strong> (<strong>${state.cutOffs}</strong> Cut-Offs) &middot; Max Graze: <strong>${state.maxGrazeStreak}</strong>`,
           'Play Again'
         );
       } else {
@@ -794,9 +908,10 @@
       state.rivalsDerezzed++;
       const basePts = 250 * state.round;
       const cutOffBonus = killerCode === 10 ? 150 : 0;
+      if (cutOffBonus) state.cutOffs++;
       const total = basePts + cutOffBonus;
       addScore(total);
-      addFloat(px, py - 10, cutOffBonus ? `CUT-OFF! +${total}` : `DEREZ! +${total}`, '#ffd45e');
+      addFloat(px, py - 10, cutOffBonus ? `CUT-OFF ${cycle.name}! +${total}` : `${cycle.name} DEREZ! +${total}`, '#ffd45e');
 
       // Check if all rivals are defeated
       const aliveRivals = state.cycles.filter((c) => !c.isPlayer && c.alive);
@@ -814,22 +929,33 @@
 
   // ===== Step Logic (Per-Cycle Grid Tick) =====
   function checkSparkGraze(player) {
-    if (player.jumpTicks > 0) return;
+    if (player.jumpTicks > 0 || state.phase !== 'playing') return;
     const leftDir = (player.dir + 3) % 4;
     const rightDir = (player.dir + 1) % 4;
     let grazedSide = null;
+    let bestPriority = -1;
+    let grazedCode = 0;
 
     for (const side of [leftDir, rightDir]) {
       const gx = player.x + DX[side];
       const gy = player.y + DY[side];
       if (!inBounds(gx, gy)) {
-        grazedSide = side;
-        break;
+        if (bestPriority < 1) {
+          bestPriority = 1;
+          grazedSide = side;
+          grazedCode = 0; // Wall
+        }
+        continue;
       }
       const code = state.grid[cellIdx(gx, gy)];
       if (code !== 0) {
-        grazedSide = side;
-        break;
+        // Priority: Rival trail (3) > Monolith (2) > Own trail (1)
+        const priority = code >= 11 ? 3 : (code === 1 ? 2 : 1);
+        if (priority > bestPriority) {
+          bestPriority = priority;
+          grazedSide = side;
+          grazedCode = code;
+        }
       }
     }
 
@@ -838,14 +964,23 @@
       if (state.grazeStreak > state.maxGrazeStreak) {
         state.maxGrazeStreak = state.grazeStreak;
       }
-      player.boost = Math.min(100, player.boost + 5.5);
-      addScore(5);
+      const isRivalTrail = grazedCode >= 11;
+      const isMonolith = grazedCode === 1;
+      const boostGain = isRivalTrail ? 6.5 : (isMonolith ? 4.0 : 2.2);
+      const ptsGain = isRivalTrail ? 10 : (isMonolith ? 5 : 2);
+      player.boost = Math.min(100, player.boost + boostGain);
+      addScore(ptsGain);
       sfxGraze();
       const sx = (player.x + 0.5 + DX[grazedSide] * 0.45) * CELL;
       const sy = (player.y + 0.5 + DY[grazedSide] * 0.45) * CELL;
-      spawnParticles(sx, sy, '#ffd45e', 3, 90);
+      spawnParticles(sx, sy, isRivalTrail ? '#ff4fd8' : '#ffd45e', isRivalTrail ? 4 : 2, 95);
       if (state.grazeStreak % 10 === 0) {
-        addFloat(sx, sy - 10, `SPARK GRAZE ×${state.grazeStreak}`, '#ffd45e');
+        addFloat(
+          sx,
+          sy - 10,
+          isRivalTrail ? `RIVAL GRAZE ×${state.grazeStreak}` : `SPARK GRAZE ×${state.grazeStreak}`,
+          isRivalTrail ? '#ff4fd8' : '#ffd45e'
+        );
       }
     } else {
       state.grazeStreak = 0;
@@ -854,9 +989,10 @@
 
   function stepCycle(cycle) {
     if (!cycle.alive) return;
+    const isAttract = state.phase === 'title';
 
     // Choose direction
-    if (cycle.isPlayer) {
+    if (cycle.isPlayer && !isAttract) {
       if (cycle.queue.length > 0) {
         const nextDir = cycle.queue.shift();
         if (nextDir !== cycle.dir && (nextDir + 2) % 4 !== cycle.dir) {
@@ -883,9 +1019,20 @@
         ny = pRes.y;
         warped = true;
         cycle.portalCooldown = 3;
-        if (cycle.isPlayer) sfxPortal();
+        if (cycle.isPlayer && !isAttract) sfxPortal();
         spawnRing((cycle.x + 0.5) * CELL, (cycle.y + 0.5) * CELL, 28, '#38f6ff');
         spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 32, '#ff9a38');
+        // Clear any trail camping the exact portal exit cell to prevent blind warp deaths
+        if (inBounds(nx, ny) && state.grid[cellIdx(nx, ny)] >= 10) {
+          const occupant = state.cycles.some((c) => c.alive && c.x === nx && c.y === ny);
+          if (!occupant) {
+            const ownerCode = state.grid[cellIdx(nx, ny)];
+            state.grid[cellIdx(nx, ny)] = 0;
+            const owner = state.cycles[ownerCode - 10];
+            if (owner && owner.alive) rebuildSegmentsFromGrid(owner);
+            spawnParticles((nx + 0.5) * CELL, (ny + 0.5) * CELL, '#ff9a38', 8, 110);
+          }
+        }
       }
     } else if (cycle.portalCooldown > 0) {
       cycle.portalCooldown--;
@@ -909,7 +1056,7 @@
       // Aegis Shield absorbs trail collisions (not monolith walls)
       if (cycle.shield && targetCode >= 10) {
         cycle.shield = false;
-        if (cycle.isPlayer) {
+        if (cycle.isPlayer && !isAttract) {
           sfxShieldBreak();
           addFloat((nx + 0.5) * CELL, (ny + 0.5) * CELL - 10, 'SHIELD SAVED!', '#38f6ff');
         }
@@ -925,7 +1072,7 @@
     cycle.x = nx;
     cycle.y = ny;
 
-    if (wasJumping && !stillAirborne && cycle.isPlayer) {
+    if (wasJumping && !stillAirborne && cycle.isPlayer && !isAttract) {
       sfxLand();
       spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 26, '#38f6ff');
     }
@@ -948,7 +1095,7 @@
       }
     }
 
-    if (cycle.isPlayer) {
+    if (cycle.isPlayer && !isAttract) {
       addScore(1);
       checkSparkGraze(cycle);
     }
@@ -1008,8 +1155,8 @@
     if (state.phase === 'round_clear') {
       state.transitionTimer -= dt;
       if (state.transitionTimer <= 0) {
-        setupRound(state.round + 1);
         state.phase = 'playing';
+        setupRound(state.round + 1);
       }
       return;
     }
@@ -1017,8 +1164,46 @@
     if (state.phase === 'respawn') {
       state.transitionTimer -= dt;
       if (state.transitionTimer <= 0) {
-        setupRound(state.round);
         state.phase = 'playing';
+        setupRound(state.round);
+      }
+      return;
+    }
+
+    // Title screen AI attract-mode battle
+    if (state.phase === 'title') {
+      if (state.attractResetTimer > 0) {
+        state.attractResetTimer -= dt;
+        if (state.attractResetTimer <= 0) {
+          setupAttractRound();
+        }
+        return;
+      }
+      state.pickupTimer -= dt;
+      if (state.pickupTimer <= 0) {
+        spawnPickup();
+        state.pickupTimer = 4.5 + Math.random() * 2.5;
+      }
+      const attractSpeed = 13.5;
+      for (const cycle of state.cycles) {
+        if (!cycle.alive) continue;
+        if (cycle.jumpCooldown > 0) cycle.jumpCooldown = Math.max(0, cycle.jumpCooldown - dt);
+        if (cycle.aiBoostTimer > 0 && cycle.boost > 5) {
+          cycle.aiBoostTimer = Math.max(0, cycle.aiBoostTimer - dt);
+          cycle.boosting = true;
+          cycle.boost = Math.max(0, cycle.boost - 32 * dt);
+        } else {
+          cycle.boosting = false;
+          cycle.boost = Math.min(100, cycle.boost + 10 * dt);
+        }
+        const speed = attractSpeed * (cycle.boosting ? 1.65 : 1.0) * (cycle.jumpTicks > 0 ? 1.25 : 1.0);
+        cycle.stepAccum += speed * dt;
+        let safety = 0;
+        while (cycle.stepAccum >= 1 && cycle.alive && state.phase === 'title' && safety < 4) {
+          cycle.stepAccum -= 1;
+          stepCycle(cycle);
+          safety++;
+        }
       }
       return;
     }
@@ -1099,6 +1284,27 @@
     const pct = player ? Math.max(0, Math.min(100, player.boost)) : 100;
     boostFillEl.style.width = `${pct.toFixed(1)}%`;
     boostFillEl.classList.toggle('is-legacy', state.legacyTimer > 0);
+
+    if (jumpStatusEl && player) {
+      jumpStatusEl.classList.remove('is-ready', 'is-cooldown', 'is-air');
+      if (player.jumpTicks > 0) {
+        jumpStatusEl.textContent = 'AIR';
+        jumpStatusEl.classList.add('is-air');
+        btnJump.classList.remove('is-cooldown');
+      } else if (player.jumpCooldown > 0) {
+        jumpStatusEl.textContent = `${player.jumpCooldown.toFixed(1)}s`;
+        jumpStatusEl.classList.add('is-cooldown');
+        btnJump.classList.add('is-cooldown');
+      } else if (state.legacyTimer <= 0 && player.boost < 35) {
+        jumpStatusEl.textContent = 'LOW';
+        jumpStatusEl.classList.add('is-cooldown');
+        btnJump.classList.add('is-cooldown');
+      } else {
+        jumpStatusEl.textContent = 'READY';
+        jumpStatusEl.classList.add('is-ready');
+        btnJump.classList.remove('is-cooldown');
+      }
+    }
   }
 
   // ===== Renderer =====
@@ -1179,6 +1385,21 @@
   }
 
   function drawPortals() {
+    if (state.portals.length >= 2) {
+      const a = state.portals[0];
+      const b = state.portals[1];
+      ctx.save();
+      ctx.setLineDash([6, 8]);
+      ctx.lineDashOffset = -state.elapsed * 24;
+      ctx.strokeStyle = 'rgba(140, 210, 255, 0.12)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo((a.x + 0.5) * CELL, (a.y + 0.5) * CELL);
+      ctx.lineTo((b.x + 0.5) * CELL, (b.y + 0.5) * CELL);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (const p of state.portals) {
       const cx = (p.x + 0.5) * CELL;
       const cy = (p.y + 0.5) * CELL;
@@ -1307,6 +1528,46 @@
       const angle = [ -Math.PI / 2, 0, Math.PI / 2, Math.PI ][cycle.dir];
       const isJumping = cycle.jumpTicks > 0;
       const scale = isJumping ? 1.48 : 1.0;
+
+      // Phase Jump projected landing reticle for player
+      if (cycle.isPlayer && isJumping && state.phase === 'playing') {
+        const lx = cycle.x + DX[cycle.dir] * cycle.jumpTicks;
+        const ly = cycle.y + DY[cycle.dir] * cycle.jumpTicks;
+        const lpx = (lx + 0.5) * CELL;
+        const lpy = (ly + 0.5) * CELL;
+        const lCode = inBounds(lx, ly) ? state.grid[cellIdx(lx, ly)] : 1;
+        const lethal = !inBounds(lx, ly) || (lCode !== 0 && !(cycle.shield && lCode >= 10));
+        const rColor = lethal ? '#ff5b73' : '#38f6ff';
+
+        ctx.save();
+        ctx.strokeStyle = rColor;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(vp.x, vp.y);
+        ctx.lineTo(lpx, lpy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.85;
+        ctx.shadowColor = rColor;
+        ctx.shadowBlur = 8;
+        ctx.strokeRect(lpx - 6, lpy - 6, 12, 12);
+        ctx.restore();
+      }
+
+      // Subtle launch pulse around player during round intro
+      if (cycle.isPlayer && state.phase === 'playing' && state.roundIntroTimer > 0) {
+        const t = state.roundIntroTimer / 0.45;
+        ctx.save();
+        ctx.strokeStyle = '#38f6ff';
+        ctx.globalAlpha = 0.75 * t;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(vp.x, vp.y, 14 + (1 - t) * 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.translate(vp.x, vp.y);
@@ -1628,16 +1889,18 @@
     triggerPhaseJump();
   });
 
-  // Swipe gestures on canvas
+  // Swipe gestures on canvas (triggers immediately on move threshold for low-latency turning)
+  let activeSwipeId = null;
   let touchStartX = 0;
   let touchStartY = 0;
   canvas.addEventListener('pointerdown', (e) => {
     if (state.phase !== 'playing') return;
+    activeSwipeId = e.pointerId;
     touchStartX = e.clientX;
     touchStartY = e.clientY;
   });
-  canvas.addEventListener('pointerup', (e) => {
-    if (state.phase !== 'playing') return;
+  canvas.addEventListener('pointermove', (e) => {
+    if (state.phase !== 'playing' || e.pointerId !== activeSwipeId) return;
     const dx = e.clientX - touchStartX;
     const dy = e.clientY - touchStartY;
     if (Math.hypot(dx, dy) < 22) return;
@@ -1646,7 +1909,15 @@
     } else {
       queueDirection(state.cycles[0], dy > 0 ? 2 : 0);
     }
+    // Re-anchor so consecutive turns work smoothly in a single swipe
+    touchStartX = e.clientX;
+    touchStartY = e.clientY;
   });
+  const endSwipe = (e) => {
+    if (e.pointerId === activeSwipeId) activeSwipeId = null;
+  };
+  canvas.addEventListener('pointerup', endSwipe);
+  canvas.addEventListener('pointercancel', endSwipe);
 
   // ===== RAF Loop =====
   function frame(ts) {
@@ -1699,7 +1970,14 @@
       alive: r.alive,
     })),
     pickups: () => state.pickups.map((p) => ({ type: p.type, x: p.x, y: p.y })),
+    portals: () => state.portals.map((p) => ({ x: p.x, y: p.y, pairIdx: p.pairIdx })),
     start: startNewGame,
+    setupRound: (r) => {
+      state.phase = 'playing';
+      setupRound(r);
+      hideOverlay();
+      updateHud();
+    },
     togglePause,
     toggleMute,
     triggerJump: triggerPhaseJump,
@@ -1710,6 +1988,16 @@
       if (state.cycles[0]) stepCycle(state.cycles[0]);
       updateHud();
     },
+    stepRival: (idx = 0) => {
+      state.roundIntroTimer = 0;
+      const r = state.cycles[idx + 1];
+      if (r) stepCycle(r);
+      updateHud();
+    },
+    setGridCell: (x, y, val) => {
+      if (inBounds(x, y)) state.grid[cellIdx(x, y)] = val;
+    },
+    getGridCell: (x, y) => (inBounds(x, y) ? state.grid[cellIdx(x, y)] : -1),
     derezAllRivals: () => {
       for (const r of state.cycles.slice(1)) {
         if (r.alive) derezCycle(r, 10);
@@ -1723,15 +2011,14 @@
     isLegacy: () => state.legacyTimer > 0,
     resetBest: () => {
       state.best = 0;
+      state.bestBeforeRun = 0;
       try { localStorage.removeItem(BEST_KEY); } catch {}
       updateHud();
     },
   };
 
   // Initial attract-mode background & HUD sync
-  setupRound(1);
   state.phase = 'title';
-  hideBanner();
-  updateHud();
+  setupAttractRound();
   requestAnimationFrame(frame);
 })();

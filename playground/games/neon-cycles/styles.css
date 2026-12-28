@@ -98,6 +98,29 @@ body {
   border-color: rgba(56, 246, 255, 0.42);
 }
 
+.hud-pill--jump {
+  border-color: rgba(255, 212, 94, 0.42);
+}
+
+.hud-jump-status {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  min-width: 42px;
+  text-align: center;
+}
+
+.hud-jump-status.is-ready {
+  color: var(--lime);
+}
+
+.hud-jump-status.is-cooldown {
+  color: var(--muted);
+}
+
+.hud-jump-status.is-air {
+  color: var(--cyan);
+}
+
 .hud-label {
   color: var(--muted);
   font-size: 11px;
@@ -291,6 +314,20 @@ body {
   color: var(--gold);
 }
 
+.new-best-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #050612;
+  background: linear-gradient(90deg, var(--gold), #fff0a8);
+  box-shadow: 0 0 12px rgba(255, 212, 94, 0.65);
+  vertical-align: middle;
+}
+
 .overlay-button {
   appearance: none;
   border: none;
@@ -376,6 +413,12 @@ body {
 .ctrl-btn--jump {
   border-color: rgba(255, 212, 94, 0.5);
   color: var(--gold);
+}
+
+.ctrl-btn--jump.is-cooldown {
+  opacity: 0.52;
+  border-color: var(--border);
+  color: var(--muted);
 }
 
 .footer {
