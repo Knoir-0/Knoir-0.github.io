@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Prism Relay — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-page">
+    <nav class="top-bar">
+      <a class="back-link" href="../../index.html">&larr; Back to hub</a>
+      <div class="hud-row">
+        <span class="hud-pill hud-pill--level">
+          <button class="step-btn" id="prev-level-btn" type="button" aria-label="Previous level" title="Previous level">&lsaquo;</button>
+          <span class="hud-label" id="level-mode-label">Level</span>
+          <span class="hud-value" id="level-value">1 / 12</span>
+          <button class="step-btn" id="next-level-btn" type="button" aria-label="Next level" title="Next level">&rsaquo;</button>
+        </span>
+        <span class="hud-pill hud-pill--targets">
+          <span class="hud-label">Targets</span>
+          <span class="hud-value" id="targets-value">0 / 1</span>
+        </span>
+        <span class="hud-pill">
+          <span class="hud-label">Par</span>
+          <span class="hud-value" id="par-value">0 / 2</span>
+        </span>
+        <span class="hud-pill">
+          <span class="hud-label">Time</span>
+          <span class="hud-value" id="time-value">0:00</span>
+        </span>
+        <span class="hud-pill hud-pill--stars">
+          <span class="hud-label">Stars</span>
+          <span class="hud-value" id="stars-value">0 / 36</span>
+        </span>
+        <button class="hud-btn hud-btn--mode" id="mode-btn" type="button" title="Switch between Campaign and Endless">Endless</button>
+        <button class="hud-btn" id="pause-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">⏸</button>
+        <button class="hud-btn" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute (M)">🔊</button>
+      </div>
+    </nav>
+
+    <div class="sub-bar">
+      <div class="level-heading">
+        <span class="level-name" id="level-name">01 · First Bounce</span>
+        <span class="level-hint" id="level-hint">Place mirrors to bend the laser into the cyan receiver.</span>
+      </div>
+      <div class="color-legend" aria-label="Additive RGB color mixing guide">
+        <span class="mix-chip"><i class="dot dot--r"></i>+<i class="dot dot--g"></i>=<i class="dot dot--y"></i>Y</span>
+        <span class="mix-chip"><i class="dot dot--r"></i>+<i class="dot dot--b"></i>=<i class="dot dot--m"></i>M</span>
+        <span class="mix-chip"><i class="dot dot--g"></i>+<i class="dot dot--b"></i>=<i class="dot dot--c"></i>C</span>
+        <span class="mix-chip"><i class="dot dot--r"></i>+<i class="dot dot--g"></i>+<i class="dot dot--b"></i>=<i class="dot dot--w"></i>W</span>
+      </div>
+    </div>
+
+    <div class="board-stage">
+      <section class="board-wrap" id="board-wrap">
+        <canvas id="board" width="720" height="480" aria-label="Prism Relay optical grid"></canvas>
+        <div class="banner-toast" id="banner-toast" aria-live="polite"></div>
+
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <h1 class="overlay-title" id="overlay-title">Prism Relay</h1>
+            <p class="overlay-text" id="overlay-text">
+              Route glowing lasers through <strong>Mirrors</strong>, <strong>Splitters</strong>, and
+              <strong>Chromatic Prisms</strong> to lock every receiver with its exact wavelength.
+            </p>
+            <div class="overlay-meta" id="overlay-meta">
+              Click empty cells to <strong>place</strong> &middot; Click placed optics to <strong>rotate</strong> &middot;
+              Right-click to <strong>remove</strong> &middot; Mix <strong>R + G + B</strong> beams additively.
+            </div>
+            <div class="overlay-actions">
+              <button class="overlay-button" id="overlay-button" type="button">Ignite Relay</button>
+              <button class="overlay-button overlay-button--secondary" id="overlay-secondary" type="button" hidden>Replay</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="dock-bar" role="toolbar" aria-label="Optics palette and actions">
+      <div class="tool-group" role="group" aria-label="Optical components">
+        <button class="tool-btn is-selected" id="tool-mirror" data-tool="mirror" type="button" title="Mirror (1) — Reflects beam 90°">
+          <span class="tool-key">1</span>
+          <span class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="22" height="22">
+              <line x1="6" y1="22" x2="22" y2="6" stroke="#38f6ff" stroke-width="3.2" stroke-linecap="round"/>
+              <line x1="7" y1="23" x2="23" y2="7" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.8"/>
+            </svg>
+          </span>
+          <span class="tool-name">Mirror</span>
+          <span class="tool-count" id="count-mirror">0</span>
+        </button>
+
+        <button class="tool-btn" id="tool-splitter" data-tool="splitter" type="button" title="Splitter (2) — Passes straight + reflects 90°">
+          <span class="tool-key">2</span>
+          <span class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="22" height="22">
+              <line x1="6" y1="22" x2="22" y2="6" stroke="#ff4fd8" stroke-width="2.6" stroke-dasharray="4 3" stroke-linecap="round"/>
+              <circle cx="14" cy="14" r="3" fill="#ff4fd8" opacity="0.85"/>
+            </svg>
+          </span>
+          <span class="tool-name">Splitter</span>
+          <span class="tool-count" id="count-splitter">0</span>
+        </button>
+
+        <button class="tool-btn" id="tool-prism" data-tool="prism" type="button" title="Prism (3) — Splits R / G / B channels">
+          <span class="tool-key">3</span>
+          <span class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="22" height="22">
+              <polygon points="14,4 24,22 4,22" fill="rgba(255,255,255,0.12)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="14" cy="12" r="1.8" fill="#ff3b6b"/>
+              <circle cx="11" cy="18" r="1.8" fill="#3bff85"/>
+              <circle cx="17" cy="18" r="1.8" fill="#4585ff"/>
+            </svg>
+          </span>
+          <span class="tool-name">Prism</span>
+          <span class="tool-count" id="count-prism">0</span>
+        </button>
+
+        <button class="tool-btn tool-btn--erase" id="tool-erase" data-tool="erase" type="button" title="Remove optic (4 / X)">
+          <span class="tool-key">4</span>
+          <span class="tool-icon" aria-hidden="true">✕</span>
+          <span class="tool-name">Remove</span>
+        </button>
+      </div>
+
+      <div class="action-group" role="group" aria-label="Board actions">
+        <button class="action-btn" id="undo-btn" type="button" title="Undo last move (Z)">↶ Undo</button>
+        <button class="action-btn" id="reset-btn" type="button" title="Clear placed optics (C)">↺ Clear</button>
+      </div>
+    </div>
+
+    <p class="footer">
+      Click empty: place &middot; Click optic: rotate &middot; Right-click / X: remove &middot; Arrows/WASD + Space &middot; Z: undo &middot; C: clear &middot; P/Esc: pause &middot; M: mute
+    </p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

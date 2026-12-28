@@ -24,6 +24,9 @@
   const MIN_SHOT_SPEED = 120;   // below this while rolling around, ball is considered dead
   const MAX_BALL_AGE = 12;      // seconds before a shot auto-drops
   const START_BALLS = 10;
+  const BLAST_R = 70;           // bomb peg detonation radius (px)
+  const SWAY_AMP = 26;          // bonus peg horizontal drift amplitude (px)
+  const SWAY_SPEED = 1.3;       // bonus peg drift angular speed (rad/s)
 
   // ---------- state ----------
   const state = {
@@ -34,6 +37,9 @@
     ball: null,
     phase: 'idle',              // idle | aiming | flying | roundover
     aimAngle: Math.PI / 2,      // straight down
+    precision: false,           // P key: fine-grained aiming (0.015 rad steps)
+    blastGuide: false,          // B key: show bomb blast radius rings
+    time: 0,                    // game clock (frozen while paused) — drives bonus-peg sway
     combo: 0,
     comboShown: 0,
     particles: [],
@@ -160,13 +166,20 @@
         pegs.push({ x, y, r: PEG_R, kind: 'normal', hue: state.golden ? 48 : 300 + ri * 25, hue0: 300 + ri * 25, hit: false, glow: 0 });
       }
     });
-    // bonus pegs (gold, worth more)
+    // bonus pegs (gold, worth more) — they sway slowly side to side, so timing matters
     const bonus = [
-      { x: W / 2 - 120, y: 290 },
-      { x: W / 2, y: 210 },
-      { x: W / 2 + 120, y: 290 },
+      { x: W / 2 - 120, y: 290, phase: 0 },
+      { x: W / 2, y: 210, phase: 2.1 },
+      { x: W / 2 + 120, y: 290, phase: 4.2 },
     ];
-    bonus.forEach(b => pegs.push({ x: b.x, y: b.y, r: PEG_R + 1, kind: 'bonus', hue: 48, hue0: 48, hit: false, glow: 0 }));
+    bonus.forEach(b => pegs.push({
+      x: b.x, baseX: b.x, y: b.y, r: PEG_R + 1, kind: 'bonus',
+      hue: 48, hue0: 48, hit: false, glow: 0,
+      amp: SWAY_AMP, speed: SWAY_SPEED, phase: b.phase,
+    }));
+    // bomb pegs (red) — hitting one detonates and clears nearby pegs (chains!)
+    [{ x: W / 2 - 90, y: 210 }, { x: W / 2 + 90, y: 210 }].forEach(b =>
+      pegs.push({ x: b.x, y: b.y, r: PEG_R + 1, kind: 'bomb', hue: 12, hue0: 12, hit: false, glow: 0 }));
     // free ball peg (blue) — hitting it grants an extra ball mid-flight
     pegs.push({ x: W / 2, y: 380, r: PEG_R + 2, kind: 'free', hue: 190, hue0: 190, hit: false, glow: 0 });
     return pegs;
@@ -256,7 +269,7 @@
     peg.hit = true;
     peg.glow = 1;
     state.combo++;
-    const base = (peg.kind === 'bonus' ? 25 : 10) * (state.golden ? 2 : 1);
+    const base = (peg.kind === 'bonus' || peg.kind === 'bomb' ? 25 : 10) * (state.golden ? 2 : 1);
     const mult = 1 + Math.floor((state.combo - 1) / 3);
     const gained = base * mult;
     state.score += gained;
@@ -264,10 +277,12 @@
       x: peg.x, y: peg.y - 12,
       text: '+' + gained + (mult > 1 ? ' x' + mult : ''),
       life: 1,
-      color: peg.kind === 'bonus' ? '#ffd45e' : '#ff9de2',
+      color: peg.kind === 'bonus' ? '#ffd45e' : peg.kind === 'bomb' ? '#ff8a4d' : '#ff9de2',
     });
-    spawnParticles(peg.x, peg.y, peg.kind === 'bonus' ? '#ffd45e' : '#ff6bcb', 10);
+    spawnParticles(peg.x, peg.y, peg.kind === 'normal' ? '#ff6bcb' : peg.kind === 'bomb' ? '#ff7a3d' : '#ffd45e', 10);
     beep(400 + Math.min(state.combo, 12) * 45, 0.05, 'square', 0.04);
+
+    if (peg.kind === 'bomb') explodeBlast(peg);
 
     if (peg.kind === 'free' && state.ball && !state.ball.free) {
       // free-ball peg: next drop is a free extra ball
@@ -292,6 +307,52 @@
         if (round === roundId && state.phase === 'flying' && !state.paused) endRound('cleared');
       }, 700);
     }
+  }
+
+  // Bomb peg: detonate and clear every nearby non-free peg within BLAST_R.
+  // Other bombs caught in the blast chain-detonate. Scored with the current
+  // combo multiplier but does NOT itself build the combo.
+  function explodeBlast(bomb) {
+    const mult = 1 + Math.floor(Math.max(0, state.combo - 1) / 3);
+    const gold = state.golden ? 2 : 1;
+    const visited = new Set([bomb]);
+    const queue = [bomb];
+    let cleared = 0;
+    let chained = 0;
+    let gained = 0;
+    while (queue.length) {
+      const src = queue.shift();
+      for (const peg of state.pegs) {
+        if (peg.hit || peg.kind === 'free' || visited.has(peg)) continue;
+        const dx = peg.x - src.x;
+        const dy = peg.y - src.y;
+        if (dx * dx + dy * dy > BLAST_R * BLAST_R) continue;
+        visited.add(peg);
+        peg.hit = true;
+        peg.glow = 1;
+        if (peg.kind === 'bomb') {
+          // chain detonation: score it and expand the blast from here
+          chained++;
+          gained += 25 * gold * mult;
+          spawnParticles(peg.x, peg.y, '#ff7a3d', 16);
+          queue.push(peg);
+        } else {
+          cleared++;
+          gained += (peg.kind === 'bonus' ? 25 : 10) * gold * mult;
+          spawnParticles(peg.x, peg.y, '#ff7a3d', 6);
+        }
+      }
+    }
+    state.score += gained;
+    shake();
+    beep(120, 0.25, 'sawtooth', 0.06);
+    if (cleared > 0 || chained > 0) {
+      state.floats.push({
+        x: Math.min(Math.max(bomb.x, 50), W - 50), y: bomb.y - 26,
+        text: 'BLAST! +' + gained, life: 1.3, color: '#ff8a4d',
+      });
+    }
+    syncHud();
   }
 
   // ---------- effects ----------
@@ -416,10 +477,15 @@
     state.floats = state.floats.filter(f => f.life > 0);
 
     for (const peg of state.pegs) {
+      if (peg.kind === 'bonus' && peg.baseX !== undefined) {
+        // gameplay spice: bonus pegs drift side to side on a sine wave
+        peg.x = peg.baseX + Math.sin(state.time * peg.speed + peg.phase) * peg.amp;
+      }
       if (peg.glow > 0) peg.glow = Math.max(0, peg.glow - dt * 2);
     }
 
     if (state.shakeTimer > 0) state.shakeTimer -= dt;
+    state.time += dt;
     if (state.combo === 0) comboBadge.classList.remove('active');
   }
 
@@ -496,15 +562,34 @@
       }
       return;
     }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      togglePause(); // no-op unless a ball is in flight
+      return;
+    }
     // Canvas y-axis points down: a smaller angle aims rightward, so
     // ArrowLeft must increase the angle and ArrowRight decrease it.
+    // P/B keys toggle aiming precision (bonus pegs sway, so timing pays off).
+    if (e.key === 'p' || e.key === 'P') {
+      e.preventDefault();
+      state.precision = !state.precision;
+      beep(state.precision ? 660 : 440, 0.05, 'triangle', 0.04);
+      return;
+    }
+    if (e.key === 'b' || e.key === 'B') {
+      e.preventDefault();
+      state.blastGuide = !state.blastGuide;
+      beep(state.blastGuide ? 660 : 440, 0.05, 'triangle', 0.04);
+      return;
+    }
+    const aimStep = state.precision ? 0.015 : 0.06;
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      state.aimAngle = Math.min(Math.PI * 0.88, state.aimAngle + 0.06);
+      state.aimAngle = Math.min(Math.PI * 0.88, state.aimAngle + aimStep);
     }
     if (e.key === 'ArrowRight') {
       e.preventDefault();
-      state.aimAngle = Math.max(Math.PI * 0.12, state.aimAngle - 0.06);
+      state.aimAngle = Math.max(Math.PI * 0.12, state.aimAngle - aimStep);
     }
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
@@ -590,7 +675,7 @@
     // pegs
     for (const peg of state.pegs) {
       if (peg.hit) continue;
-      const base = peg.kind === 'bonus' ? '#ffd45e' : peg.kind === 'free' ? '#4de3ff' : 'hsl(' + peg.hue + ' 85% 70%)';
+      const base = peg.kind === 'bonus' ? '#ffd45e' : peg.kind === 'bomb' ? '#ff5a4d' : peg.kind === 'free' ? '#4de3ff' : 'hsl(' + peg.hue + ' 85% 70%)';
       ctx.beginPath();
       ctx.arc(peg.x, peg.y, peg.r + peg.glow * 4, 0, Math.PI * 2);
       ctx.fillStyle = base;
@@ -606,8 +691,22 @@
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(peg.kind === 'bonus' ? '$' : '+', peg.x, peg.y + 0.5);
+        ctx.fillText(peg.kind === 'bonus' ? '$' : peg.kind === 'bomb' ? '!' : '+', peg.x, peg.y + 0.5);
       }
+    }
+
+    // optional bomb blast-radius guide (B key)
+    if (state.blastGuide) {
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = '#ff5a4d';
+      for (const peg of state.pegs) {
+        if (peg.kind !== 'bomb' || peg.hit) continue;
+        ctx.beginPath();
+        ctx.arc(peg.x, peg.y, BLAST_R, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // ball
@@ -661,7 +760,8 @@
     showOverlay(
       'Peg Panic',
       'Aim with the mouse (or arrow keys), click or press Space to launch. Clear every peg with ' +
-      START_BALLS + ' balls. Gold pegs are worth 25, the blue peg grants a free ball. Combos multiply every 3 hits!',
+      START_BALLS + ' balls. Gold pegs sway and are worth 25 — the blue peg grants a free ball. Red "!" bombs ' +
+      'detonate and clear everything nearby (they chain!). P toggles fine aim, B shows blast rings. Combos multiply every 3 hits!',
       'Start round',
       'start'
     );
@@ -698,6 +798,11 @@
     golden() { return state.golden; },
     setGolden(on) { setGolden(!!on, true); },
     resetEggSeq() { state.goldenSeq = 0; },
+    // gameplay spice hooks
+    explode: explodeBlast,
+    setPrecision(on) { state.precision = !!on; },
+    setBlastGuide(on) { state.blastGuide = !!on; },
+    setTime(t) { state.time = t; },
     // FR9 test hooks
     isPaused,
     pause: pauseFlight,
