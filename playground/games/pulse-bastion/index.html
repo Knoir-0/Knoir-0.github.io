@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Pulse Bastion — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-page">
+    <nav class="top-bar">
+      <a class="back-link" href="../../index.html">&larr; Back to hub</a>
+      <div class="hud-row">
+        <span class="hud-pill hud-pill--credits" title="Credits">
+          <span class="hud-label">⚡</span>
+          <span class="hud-value" id="credits-value">160</span>
+        </span>
+        <span class="hud-pill hud-pill--lives" title="Bastion Core Integrity">
+          <span class="hud-label">♥</span>
+          <span class="hud-value" id="lives-value">20</span>
+        </span>
+        <span class="hud-pill hud-pill--wave">
+          <span class="hud-label">Wave</span>
+          <span class="hud-value" id="wave-value">0 / 12</span>
+        </span>
+        <span class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="score-value">0</span>
+        </span>
+        <span class="hud-pill hud-pill--best">
+          <span class="hud-label">Best</span>
+          <span class="hud-value" id="best-value">0</span>
+        </span>
+        <button class="hud-btn" id="speed-btn" type="button" aria-label="Toggle game speed" title="Fast Forward (F)">1&times;</button>
+        <button class="hud-btn" id="auto-btn" type="button" aria-pressed="false" aria-label="Toggle auto-wave" title="Auto-send waves">Auto</button>
+        <button class="hud-btn" id="pause-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">⏸</button>
+        <button class="hud-btn" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute (M)">🔊</button>
+      </div>
+    </nav>
+
+    <div class="board-stage">
+      <section class="board-wrap" id="board-wrap">
+        <canvas id="board" width="768" height="480" aria-label="Pulse Bastion tactical grid"></canvas>
+        <div class="banner-toast" id="banner-toast" aria-live="polite"></div>
+
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <h1 class="overlay-title" id="overlay-title">Pulse Bastion</h1>
+            <p class="overlay-text" id="overlay-text">
+              Build and upgrade <strong>4 neon turrets</strong> to hold the grid against escalating enemy waves and dreadnought bosses.
+              Earn <strong>10% bank interest</strong> every wave cleared.
+            </p>
+
+            <div class="setup-selectors" id="setup-selectors">
+              <div class="selector-group" role="group" aria-label="Select map">
+                <span class="selector-label">Circuit Map</span>
+                <div class="selector-pills" id="map-pills">
+                  <button class="selector-pill is-active" type="button" data-map="switchback" aria-pressed="true">
+                    <span class="pill-name">Switchback</span>
+                    <span class="pill-sub">12 waves</span>
+                  </button>
+                  <button class="selector-pill" type="button" data-map="helix" aria-pressed="false">
+                    <span class="pill-name">Twin Helix</span>
+                    <span class="pill-sub">14 waves</span>
+                  </button>
+                  <button class="selector-pill" type="button" data-map="citadel" aria-pressed="false">
+                    <span class="pill-name">Core Citadel</span>
+                    <span class="pill-sub">16 waves</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="selector-group" role="group" aria-label="Select difficulty">
+                <span class="selector-label">Difficulty</span>
+                <div class="selector-pills" id="diff-pills">
+                  <button class="selector-pill" type="button" data-diff="chill" aria-pressed="false">
+                    <span class="pill-name">Chill</span>
+                    <span class="pill-sub">25♥ &middot; 1.0&times;</span>
+                  </button>
+                  <button class="selector-pill is-active" type="button" data-diff="normal" aria-pressed="true">
+                    <span class="pill-name">Normal</span>
+                    <span class="pill-sub">20♥ &middot; 1.25&times;</span>
+                  </button>
+                  <button class="selector-pill" type="button" data-diff="hard" aria-pressed="false">
+                    <span class="pill-name">Hard</span>
+                    <span class="pill-sub">12♥ &middot; 1.65&times;</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="overlay-meta" id="overlay-meta">
+              Tap or click tiles to deploy &middot; Keys <strong>1–4</strong> pick turrets &middot; <strong>U</strong> upgrade &middot; <strong>S</strong> sell &middot; <strong>Space</strong> send wave.
+            </div>
+
+            <div class="overlay-actions">
+              <button class="overlay-button" id="overlay-button" type="button">Deploy Bastion</button>
+              <button class="overlay-button overlay-button--secondary is-hidden" id="overlay-secondary" type="button">Change Map</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="command-dock" aria-label="Turret build and upgrade controls">
+      <div class="turret-palette" id="turret-palette" role="group" aria-label="Build turrets">
+        <button class="turret-card turret-card--pulse" type="button" data-turret="pulse" aria-pressed="false">
+          <span class="turret-key">1</span>
+          <span class="turret-swatch"></span>
+          <span class="turret-info">
+            <span class="turret-name">Pulse</span>
+            <span class="turret-cost">⚡ 50</span>
+          </span>
+          <span class="turret-role">Rapid</span>
+        </button>
+
+        <button class="turret-card turret-card--frost" type="button" data-turret="frost" aria-pressed="false">
+          <span class="turret-key">2</span>
+          <span class="turret-swatch"></span>
+          <span class="turret-info">
+            <span class="turret-name">Frost</span>
+            <span class="turret-cost">⚡ 70</span>
+          </span>
+          <span class="turret-role">AoE Slow</span>
+        </button>
+
+        <button class="turret-card turret-card--rail" type="button" data-turret="rail" aria-pressed="false">
+          <span class="turret-key">3</span>
+          <span class="turret-swatch"></span>
+          <span class="turret-info">
+            <span class="turret-name">Rail</span>
+            <span class="turret-cost">⚡ 100</span>
+          </span>
+          <span class="turret-role">Pierce</span>
+        </button>
+
+        <button class="turret-card turret-card--tesla" type="button" data-turret="tesla" aria-pressed="false">
+          <span class="turret-key">4</span>
+          <span class="turret-swatch"></span>
+          <span class="turret-info">
+            <span class="turret-name">Tesla</span>
+            <span class="turret-cost">⚡ 115</span>
+          </span>
+          <span class="turret-role">Chain</span>
+        </button>
+      </div>
+
+      <div class="inspector-bar" id="inspector-bar">
+        <div class="inspector-idle" id="inspector-idle">
+          <span class="inspector-hint" id="inspector-hint">Pick a turret (1–4) and tap an open grid tile to build.</span>
+        </div>
+
+        <div class="inspector-selected is-hidden" id="inspector-selected">
+          <div class="sel-meta">
+            <span class="sel-title" id="sel-title">Pulse Lv 1</span>
+            <span class="sel-stats" id="sel-stats">DMG 18 &middot; RNG 135</span>
+          </div>
+          <div class="sel-actions">
+            <button class="action-btn action-btn--target" id="target-btn" type="button" title="Cycle targeting priority (T)">First</button>
+            <button class="action-btn action-btn--upgrade" id="upgrade-btn" type="button" title="Upgrade turret (U)">Upgrade ⚡45</button>
+            <button class="action-btn action-btn--sell" id="sell-btn" type="button" title="Sell turret (S)">Sell +38</button>
+            <button class="action-btn action-btn--close" id="deselect-btn" type="button" aria-label="Close turret panel" title="Deselect (Esc)">✕</button>
+          </div>
+        </div>
+
+        <button class="wave-btn" id="wave-btn" type="button" title="Send next wave (Space)">
+          <span class="wave-btn-label" id="wave-btn-label">Start Wave 1</span>
+          <span class="wave-btn-sub" id="wave-btn-sub">Space</span>
+        </button>
+      </div>
+    </section>
+
+    <p class="footer">
+      Build: 1–4 + Click/Tap &middot; Upgrade: U &middot; Sell: S &middot; Target: T &middot; Next Wave: Space &middot; Speed: F &middot; Pause: P/Esc &middot; Mute: M
+    </p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
