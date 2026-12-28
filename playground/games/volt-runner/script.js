@@ -91,6 +91,44 @@
     if (!muted) { ensureAudio(); sfx.ui(); }
   }
 
+  // ----- Easter egg: NEON OVERDRIVE -----
+  // Type "NEON" mid-run for 6s of rainbow trail, a magnet aura that pulls in
+  // sparks, and 2x spark score. Letters n/e/o collide with no gameplay key
+  // (W/A/S/D, arrows, Space, Shift/X, P, M), so the sequence can't be advanced
+  // by accident and needs no key-consumption special-casing.
+  const NEON_WORD = 'neon';
+  const OVERDRIVE_DURATION = 6;
+  const OVERDRIVE_MAGNET_R = 150;
+
+  function overdriveActive() {
+    return S.overdriveT > 0;
+  }
+
+  function activateOverdrive() {
+    S.overdriveT = OVERDRIVE_DURATION;
+    popup(P.x + P.w / 2, P.y - 10, '\u26A1 NEON OVERDRIVE!', '#a855f7');
+    burst(P.x + P.w / 2, P.y + P.h / 2, '#a855f7', 22);
+    beep(660, 0.09, 'triangle', 0.05);
+    setTimeout(function () { beep(880, 0.09, 'triangle', 0.05); }, 90);
+    setTimeout(function () { beep(1320, 0.14, 'triangle', 0.05); }, 180);
+  }
+
+  function handleNeonLetter(e) {
+    if (S.phase === 'paused') return; // egg letters ignored while paused
+    const k = (e.key || '').toLowerCase();
+    if (k.length !== 1 || k < 'a' || k > 'z') return;
+    if (k === NEON_WORD[S.neonSeq]) {
+      S.neonSeq += 1;
+      if (S.neonSeq >= NEON_WORD.length) {
+        S.neonSeq = 0;
+        if (S.phase === 'playing' && !overdriveActive()) activateOverdrive();
+      }
+    } else {
+      // wrong letter resets; a fresh 'n' restarts the sequence
+      S.neonSeq = k === 'n' ? 1 : 0;
+    }
+  }
+
   // ----- State -----
   const S = {
     phase: 'boot',        // boot | ready | playing | over
@@ -105,6 +143,9 @@
     dashArmed: false,
     shake: 0,
     deathReason: '',
+    // Easter egg: NEON OVERDRIVE (type NEON mid-run)
+    neonSeq: 0,
+    overdriveT: 0,
   };
 
   const P = {
@@ -284,6 +325,7 @@
     rng = mulberry32(seed >>> 0);
     S.time = 0; S.camX = 0; S.score = 0; S.sparks = 0; S.combo = 0; S.comboT = 0; popups = [];
     S.dashArmed = false; S.shake = 0; S.deathReason = '';
+    S.neonSeq = 0; S.overdriveT = 0;
     platforms = []; hazards = []; sparksList = []; parts = [];
     genX = 0; lastY = 430;
     // safe starting runway
@@ -387,6 +429,7 @@
     const k = e.key;
     if (k === 'p' || k === 'P' || k === 'Escape') { togglePause(); e.preventDefault(); return; }
     if (k === 'm' || k === 'M') { toggleMute(); e.preventDefault(); return; }
+    handleNeonLetter(e);
     if (k === 'ArrowLeft' || k === 'a' || k === 'A') { input.left = true; e.preventDefault(); }
     if (k === 'ArrowRight' || k === 'd' || k === 'D') { input.right = true; e.preventDefault(); }
     if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') {
@@ -582,14 +625,21 @@
     }
 
     // --- sparks pickup ---
+    const odMagnet = overdriveActive();
     for (let i = sparksList.length - 1; i >= 0; i--) {
       const sp = sparksList[i];
       const dx = (P.x + P.w / 2) - sp.x, dy = (P.y + P.h / 2) - sp.y;
+      // NEON OVERDRIVE: magnet aura yanks nearby sparks toward the runner
+      if (odMagnet && dx * dx + dy * dy < OVERDRIVE_MAGNET_R * OVERDRIVE_MAGNET_R) {
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        sp.x += (dx / d) * 340 * dt;
+        sp.y += (dy / d) * 340 * dt;
+      }
       if (dx * dx + dy * dy < 26 * 26) {
         sparksList.splice(i, 1);
         S.combo++; S.comboT = COMBO_WINDOW;
         const mult = Math.min(S.combo, 5);
-        const pts = 15 * mult;
+        const pts = 15 * mult * (odMagnet ? 2 : 1);
         S.score += pts;
         popup(sp.x, sp.y - 24, '+' + pts + (mult > 1 ? '  x' + mult : ''), '#ffe9a3');
         if (!S.dashArmed) {
@@ -623,6 +673,7 @@
       S.comboT -= dt;
       if (S.comboT <= 0) { S.comboT = 0; S.combo = 0; }
     }
+    if (S.overdriveT > 0) S.overdriveT = Math.max(0, S.overdriveT - dt);
     for (let i = popups.length - 1; i >= 0; i--) {
       const q = popups[i];
       q.life -= dt;
@@ -771,6 +822,18 @@
       const blink = P.invuln > 0 && Math.floor(P.invuln * 12) % 2 === 0;
       if (!blink) {
         ctx.save();
+        const od = overdriveActive();
+        const odHue = od ? (S.time * 320) % 360 : 0;
+        // NEON OVERDRIVE: rainbow trail streaming behind the runner
+        if (od) {
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = 'hsl(' + odHue + ',100%,62%)';
+          ctx.fillRect(P.x - 26, P.y + 4, P.w, P.h - 8);
+          ctx.globalAlpha = 0.25;
+          ctx.fillStyle = 'hsl(' + ((odHue + 60) % 360) + ',100%,62%)';
+          ctx.fillRect(P.x - 40, P.y + 6, P.w, P.h - 12);
+          ctx.globalAlpha = 1;
+        }
         // dash trail
         if (P.dashT > 0) {
           ctx.globalAlpha = 0.4;
@@ -779,9 +842,9 @@
           ctx.globalAlpha = 1;
         }
         // body
-        ctx.fillStyle = S.dashArmed ? '#ffd166' : '#6ef7cf';
-        ctx.shadowColor = S.dashArmed ? '#ffd166' : '#6ef7cf';
-        ctx.shadowBlur = 12;
+        ctx.fillStyle = od ? 'hsl(' + odHue + ',100%,66%)' : (S.dashArmed ? '#ffd166' : '#6ef7cf');
+        ctx.shadowColor = od ? 'hsl(' + odHue + ',100%,66%)' : (S.dashArmed ? '#ffd166' : '#6ef7cf');
+        ctx.shadowBlur = od ? 18 : 12;
         const squash = P.onGround ? 1 : (P.vy < 0 ? 1.08 : 0.94);
         const hh = P.h * squash, ww = P.w * (2 - squash);
         ctx.fillRect(P.x + (P.w - ww) / 2, P.y + (P.h - hh), ww, hh);
@@ -813,6 +876,15 @@
         ctx.fillRect(14, 14, 116 * (S.sparks / SPARKS_PER_DASH), 10);
       }
       ctx.restore();
+      if (S.overdriveT > 0) {
+        ctx.save();
+        const hue = (S.time * 320) % 360;
+        ctx.fillStyle = 'hsl(' + hue + ',100%,70%)';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('\u26A1 NEON OVERDRIVE ' + S.overdriveT.toFixed(1) + 's', W / 2, 30);
+        ctx.restore();
+      }
       if (S.combo > 1 && S.comboT > 0) {
         ctx.save();
         ctx.globalAlpha = S.comboT < 1 ? Math.max(0.3, S.comboT) : 1;
@@ -904,11 +976,20 @@
     addSpark(x, y) { sparksList.push({ x, y, t: 0 }); },
     platformCount() { return platforms.length; },
     platforms() { return platforms; },
+    sparks() { return sparksList; },
     hazardCount() { return hazards.length; },
     sparkCount() { return sparksList.length; },
     distance() { return Math.floor((P.x - S.startX) / 10); },
     togglePause,
     toggleMute,
     isMuted() { return muted; },
+    // NEON OVERDRIVE easter-egg hooks
+    NEON_WORD,
+    OVERDRIVE_DURATION,
+    OVERDRIVE_MAGNET_R,
+    overdriveActive,
+    activateOverdrive,
+    neonSeq() { return S.neonSeq; },
+    typeNeon() { for (const c of NEON_WORD) handleNeonLetter({ key: c }); },
   };
 })();

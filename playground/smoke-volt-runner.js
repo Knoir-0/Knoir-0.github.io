@@ -421,6 +421,92 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const moved = await evalJs(`window.__voltRunner.player.vx`);
       check('held direction key still moves player', moved > 0, String(moved));
       check('no runtime errors after BUG-VOLT-1 section', errors.length === 0, errors.join(' | '));
+
+    // ---- NEON OVERDRIVE easter egg ----
+    {
+      const h = 'window.__voltRunner';
+
+      // Activation: typing the word arms the overdrive timer
+      const a1 = await evalJs(`(() => {
+        const h = window.__voltRunner;
+        h.reset(42); h.start();
+        h.typeNeon();
+        return { active: h.overdriveActive(), t: h.state.overdriveT,
+                 dur: h.OVERDRIVE_DURATION, seq: h.neonSeq() };
+      })()`);
+      check('typing NEON activates NEON OVERDRIVE',
+        a1.active && a1.t === a1.dur && a1.seq === 0, JSON.stringify(a1));
+
+      // Timer ticks down over time
+      const a2 = await evalJs(`(() => {
+        const h = window.__voltRunner;
+        for (let i = 0; i < 125; i++) h.stepOnce(0.016);  // ~2s
+        return { t: h.state.overdriveT, active: h.overdriveActive() };
+      })()`);
+      check('NEON OVERDRIVE timer counts down',
+        a2.t > 0 && a2.t < a1.dur - 1.5, JSON.stringify(a2));
+
+      // Magnet: a distant-but-within-aura spark gets pulled in and collected.
+      // generate() can spawn extra sparks during stepping, so track the test
+      // spark by object identity, not by count.
+      const a3 = await evalJs(`(() => {
+        const h = window.__voltRunner;
+        h.reset(42); h.start();
+        h.setInvuln(999); h.clearHazards(); h.clearSparks();
+        h.activateOverdrive();
+        const px = h.player.x + h.player.w / 2, py = h.player.y + h.player.h / 2;
+        // spark ~141px up-right: inside magnet aura (150), far outside pickup (26)
+        h.addSpark(px + 100, py - 100);
+        const sp = h.sparks()[h.sparks().length - 1];
+        for (let i = 0; i < 90 && h.sparks().includes(sp); i++) h.stepOnce(0.016);
+        return { collected: !h.sparks().includes(sp) };
+      })()`);
+      check('NEON OVERDRIVE magnet pulls in sparks', a3.collected, JSON.stringify(a3));
+
+      // Control: without overdrive the same distant spark is NOT pulled in
+      // (stays >26px away the whole time even as the runner passes below it)
+      const a4 = await evalJs(`(() => {
+        const h = window.__voltRunner;
+        h.reset(42); h.start();
+        h.setInvuln(999); h.clearHazards(); h.clearSparks();
+        const px = h.player.x + h.player.w / 2, py = h.player.y + h.player.h / 2;
+        h.addSpark(px + 100, py - 100);
+        const sp = h.sparks()[h.sparks().length - 1];
+        for (let i = 0; i < 90 && h.sparks().includes(sp); i++) h.stepOnce(0.016);
+        return { stillThere: h.sparks().includes(sp) };
+      })()`);
+      check('no magnet pull without overdrive (control)',
+        a4.stillThere, JSON.stringify(a4));
+
+      // 2x score during overdrive vs normal pickup (state.score isolates the
+      // pickup bonus from distance-based score)
+      const a5 = await evalJs(`(() => {
+        const h = window.__voltRunner;
+        const collectOnce = (od) => {
+          h.reset(42); h.start();
+          h.setInvuln(999); h.clearHazards(); h.clearSparks();
+          if (od) h.activateOverdrive();
+          const before = h.state.score;
+          h.addSpark(h.player.x + h.player.w / 2, h.player.y + h.player.h / 2);
+          h.stepOnce(0.016);
+          return h.state.score - before;
+        };
+        return { od: collectOnce(true), normal: collectOnce(false) };
+      })()`);
+      check('NEON OVERDRIVE doubles spark score',
+        a5.od === a5.normal * 2 && a5.od > 0, JSON.stringify(a5));
+
+      // Overdrive clears on reset
+      const a6 = await evalJs(`(() => {
+        const h = window.__voltRunner;
+        h.activateOverdrive();
+        h.reset(42);
+        return { t: h.state.overdriveT, active: h.overdriveActive() };
+      })()`);
+      check('reset clears NEON OVERDRIVE', !a6.active && a6.t === 0, JSON.stringify(a6));
+
+      check('no runtime errors after NEON OVERDRIVE section', errors.length === 0, errors.join(' | '));
+    }
     }
 
     check('no runtime errors after interaction', errors.length === 0, errors.join(' | '));
