@@ -14,22 +14,29 @@
 
     <header class="gw-header">
       <h1 class="gw-title">GRAVITY <span class="gw-title-accent">WELL</span></h1>
-      <p class="gw-tagline">Slingshot the void. Hoover the dust. Don't kiss the planets.</p>
+      <p class="gw-tagline">Slingshot the void. Hoover the dust. Graze the rocks.</p>
     </header>
 
     <section class="gw-hud" aria-label="Game status">
       <div class="gw-pill">
-        <span class="gw-pill-label">Stardust</span>
+        <span class="gw-pill-label">Score</span>
         <span class="gw-pill-value" id="gw-score">0</span>
       </div>
       <div class="gw-pill">
-        <span class="gw-pill-label">Time</span>
-        <span class="gw-pill-value" id="gw-timer">60</span>
+        <span class="gw-pill-label" id="gw-timer-label">Time</span>
+        <span class="gw-pill-value" id="gw-timer">0.0s</span>
       </div>
       <div class="gw-pill gw-pill--best">
         <span class="gw-pill-label">Best</span>
         <span class="gw-pill-value" id="gw-best">0</span>
       </div>
+      <button
+        class="gw-pill gw-mute-btn"
+        id="gw-mute-btn"
+        type="button"
+        title="Toggle sound (M)"
+        aria-label="Toggle sound"
+      >🔊</button>
     </section>
 
     <div class="board-stage">
@@ -39,9 +46,29 @@
         <div class="gw-overlay" id="gw-start-overlay">
           <div class="gw-panel">
             <h2 class="gw-panel-title">Gravity Well</h2>
-            <p class="gw-panel-text">
-              Hold mouse / touch to thrust toward your pointer — grab stardust
-              for 60 seconds and don't crash into a planet.
+
+            <div class="gw-mode-switch" role="group" aria-label="Game mode">
+              <button
+                class="gw-mode-btn is-active"
+                type="button"
+                data-mode="endless"
+                aria-pressed="true"
+              >Endless Survival</button>
+              <button
+                class="gw-mode-btn"
+                type="button"
+                data-mode="rush"
+                aria-pressed="false"
+              >60s Rush</button>
+            </div>
+
+            <p class="gw-panel-text" id="gw-mode-desc">
+              Survive the void as long as you can. Ride cyan gravity planets,
+              bounce off coral repulsors, hoover stardust, and graze asteroids
+              for combo bonuses.
+            </p>
+            <p class="gw-panel-controls">
+              WASD / Arrows or hold pointer to thrust &middot; walls wrap
             </p>
             <button class="gw-btn" id="gw-start-btn" type="button">Launch</button>
           </div>
@@ -51,19 +78,38 @@
           <div class="gw-panel">
             <h2 class="gw-panel-title" id="gw-over-title">Game Over</h2>
             <p class="gw-panel-text">
-              Stardust collected: <strong id="gw-final-score">0</strong><br>
+              Score: <strong id="gw-final-score">0</strong> &middot;
               Best: <strong id="gw-final-best">0</strong>
             </p>
+            <p class="gw-panel-meta" id="gw-final-meta">
+              Stardust: 0 &middot; Grazes: 0 &middot; Time: 0.0s
+            </p>
             <p class="gw-panel-sub gw-hidden" id="gw-new-best">New personal best!</p>
+
+            <div class="gw-mode-switch gw-mode-switch--compact" role="group" aria-label="Switch mode">
+              <button
+                class="gw-mode-btn is-active"
+                type="button"
+                data-mode="endless"
+                aria-pressed="true"
+              >Endless</button>
+              <button
+                class="gw-mode-btn"
+                type="button"
+                data-mode="rush"
+                aria-pressed="false"
+              >60s Rush</button>
+            </div>
+
             <button class="gw-btn" id="gw-restart-btn" type="button">Fly Again</button>
-            <p class="gw-panel-hint">or press R</p>
+            <p class="gw-panel-hint">or press R / Space</p>
           </div>
         </div>
       </div>
     </div>
 
     <footer class="gw-footer">
-      <p>Hold to thrust &middot; release to glide &middot; R restarts &middot; P/Esc pauses &middot; pauses when you look away</p>
+      <p>WASD / Arrows or hold pointer to thrust &middot; cyan planets pull (deadly core), coral repulsors push &middot; hoover stardust &amp; graze asteroids &middot; walls wrap &middot; P/Esc pause &middot; R restart &middot; M mute</p>
     </footer>
   </main>
 

@@ -16,8 +16,8 @@ html, body {
 
 body {
   background:
-    radial-gradient(ellipse at 20% 10%, rgba(0, 229, 255, 0.06), transparent 50%),
-    radial-gradient(ellipse at 80% 90%, rgba(255, 0, 200, 0.06), transparent 50%),
+    radial-gradient(ellipse at 20% 10%, rgba(0, 229, 255, 0.07), transparent 50%),
+    radial-gradient(ellipse at 80% 90%, rgba(255, 93, 143, 0.07), transparent 50%),
     #0a0a1a;
 }
 
@@ -87,6 +87,7 @@ body {
   grid-area: hud;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   margin: 0;
@@ -100,10 +101,26 @@ body {
   border: 1px solid rgba(0, 229, 255, 0.35);
   border-radius: 999px;
   background: rgba(10, 12, 34, 0.85);
+  color: #eafcff;
   box-shadow: 0 0 10px rgba(0, 229, 255, 0.12) inset, 0 0 8px rgba(0, 229, 255, 0.15);
 }
 
 .gw-pill--best { border-color: rgba(255, 106, 213, 0.45); }
+
+.gw-mute-btn {
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.gw-mute-btn:hover {
+  border-color: rgba(0, 229, 255, 0.75);
+  transform: translateY(-1px);
+}
 
 .gw-pill-label {
   font-size: 0.7rem;
@@ -164,7 +181,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(6, 6, 20, 0.72);
+  padding: 16px;
+  background: rgba(6, 6, 20, 0.74);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   z-index: 5;
@@ -174,16 +192,17 @@ body {
 
 .gw-panel {
   text-align: center;
-  padding: 28px 36px;
-  max-width: 420px;
+  padding: 24px 32px;
+  max-width: 450px;
+  width: min(100%, 450px);
   border: 1px solid rgba(0, 229, 255, 0.4);
   border-radius: 14px;
-  background: rgba(10, 10, 28, 0.9);
+  background: rgba(10, 10, 28, 0.92);
   box-shadow: 0 0 30px rgba(0, 229, 255, 0.18), 0 0 80px rgba(255, 0, 200, 0.1);
 }
 
 .gw-panel-title {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 1.5rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -191,18 +210,77 @@ body {
   text-shadow: 0 0 10px rgba(0, 229, 255, 0.7);
 }
 
+/* Mode selector */
+.gw-mode-switch {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  margin: 0 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  background: rgba(6, 8, 24, 0.85);
+}
+
+.gw-mode-switch--compact {
+  margin: 0 0 16px;
+}
+
+.gw-mode-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9ba0cc;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gw-mode-btn:hover {
+  color: #eafcff;
+}
+
+.gw-mode-btn.is-active {
+  color: #0a0a1a;
+  background: linear-gradient(135deg, #00e5ff, #80d8ff);
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+}
+
+.gw-mode-btn[data-mode="rush"].is-active {
+  background: linear-gradient(135deg, #ff6ad5, #ffb86c);
+  box-shadow: 0 0 14px rgba(255, 106, 213, 0.45);
+}
+
 .gw-panel-text {
-  margin: 0 0 18px;
-  color: #b9b9e0;
-  font-size: 0.95rem;
+  margin: 0 0 10px;
+  color: #c2c4e8;
+  font-size: 0.94rem;
   line-height: 1.55;
 }
 
 .gw-panel-text strong { color: #ffd86b; }
 
+.gw-panel-controls {
+  margin: 0 0 18px;
+  color: #82d9f5;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+}
+
+.gw-panel-meta {
+  margin: 0 0 12px;
+  color: #9398c4;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .gw-panel-sub {
-  margin: -8px 0 16px;
+  margin: -4px 0 14px;
   font-size: 0.9rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: #ffd86b;
   text-shadow: 0 0 10px rgba(255, 216, 107, 0.6);
@@ -243,9 +321,9 @@ body {
   grid-area: footer;
   margin: 0;
   text-align: center;
-  color: #66668c;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  color: #7779a3;
+  font-size: 0.76rem;
+  letter-spacing: 0.03em;
 }
 
 .gw-footer p {
@@ -267,5 +345,9 @@ body {
 
   .gw-hud {
     justify-content: center;
+  }
+
+  .gw-panel {
+    padding: 18px 20px;
   }
 }
