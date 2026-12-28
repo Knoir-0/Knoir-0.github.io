@@ -177,6 +177,41 @@ async function main() {
     check('queued turns execute sequentially', await evalJs('window.__neonCycles.player().dir === 3'));
     check('stepping increases score', (await evalJs('window.__neonCycles.state().score')) > beforeScore);
 
+    // 3b. Self-trail turn guard, corner-clear lookahead, and queued turn flip
+    await evalJs('window.__neonCycles.start(); window.__neonCycles.skipIntro();');
+    const guardOk = await evalJs(`(() => {
+      const p = window.__neonCycles.player();
+      // Paint own trail (10) along the top side of player for 4 cells
+      for (let i = 0; i < 4; i++) window.__neonCycles.setGridCell(p.x + i, p.y - 1, 10);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+      window.__neonCycles.stepPlayer();
+      const after = window.__neonCycles.player();
+      return after.alive && after.dir === 1 && after.x === p.x + 1 && after.y === p.y;
+    })()`);
+    check('self-trail sideways turn guard prevents accidental suicide', guardOk === true);
+
+    await evalJs('window.__neonCycles.start(); window.__neonCycles.skipIntro();');
+    const cornerOk = await evalJs(`(() => {
+      const p = window.__neonCycles.player();
+      // Block only (p.x, p.y - 1); leave (p.x + 1, p.y) and (p.x + 1, p.y - 1) open
+      window.__neonCycles.setGridCell(p.x, p.y - 1, 10);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+      window.__neonCycles.stepPlayer(); // glides straight to (p.x + 1, p.y)
+      window.__neonCycles.stepPlayer(); // snaps Up to (p.x + 1, p.y - 1)
+      const after = window.__neonCycles.player();
+      return after.alive && after.dir === 0 && after.x === p.x + 1 && after.y === p.y - 1;
+    })()`);
+    check('corner-clear lookahead snaps turn cleanly after clearing wall', cornerOk === true);
+
+    await evalJs('window.__neonCycles.start(); window.__neonCycles.skipIntro();');
+    const flipOk = await evalJs(`(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      const p = window.__neonCycles.player();
+      return p.queue.length === 1 && p.queue[0] === 2;
+    })()`);
+    check('pressing opposite perpendicular key flips queued turn', flipOk === true);
+
     // 4. Pause & Blur + repeat guard + TRON egg ignored while paused
     await evalJs('window.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true }));');
     check('P pauses game', await evalJs('window.__neonCycles.state().phase') === 'paused');

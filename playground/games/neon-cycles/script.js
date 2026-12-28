@@ -327,6 +327,7 @@
       prevY: y,
       dir,
       queue: [],
+      pendingCorner: null,
       color,
       glow,
       isPlayer,
@@ -655,12 +656,83 @@
   }
 
   // ===== Input Queue =====
+  function emitTurnGuardFeedback(cycle, gx, gy) {
+    const px = (Math.max(0, Math.min(COLS - 1, gx)) + 0.5) * CELL;
+    const py = (Math.max(0, Math.min(ROWS - 1, gy)) + 0.5) * CELL;
+    spawnParticles(px, py, '#38f6ff', 4, 65);
+    playTone(210, 170, 0.04, 'sine', 0.025);
+  }
+
   function queueDirection(cycle, newDir) {
     if (!cycle || !cycle.alive) return;
+    cycle.pendingCorner = null;
+
+    // Allow flipping an accidental queued turn before the tick commits
+    if (
+      cycle.queue.length === 1 &&
+      (newDir + 2) % 4 === cycle.queue[0] &&
+      (newDir + 2) % 4 !== cycle.dir
+    ) {
+      cycle.queue.length = 0;
+    }
+
     const refDir = cycle.queue.length > 0 ? cycle.queue[cycle.queue.length - 1] : cycle.dir;
     if (newDir === refDir) return;
     // Block 180-degree instant self-reversal
     if ((newDir + 2) % 4 === refDir) return;
+
+    // Player corner-clear lookahead & self-trail turn guard (only when grounded & playing)
+    if (cycle.isPlayer && cycle.jumpTicks <= 0 && state.phase === 'playing') {
+      const ownCode = 10 + cycle.id;
+      if (cycle.queue.length === 0) {
+        const tx = cycle.x + DX[newDir];
+        const ty = cycle.y + DY[newDir];
+        const fx = cycle.x + DX[cycle.dir];
+        const fy = cycle.y + DY[cycle.dir];
+        const straightOpen = inBounds(fx, fy) && state.grid[cellIdx(fx, fy)] === 0;
+        const targetCode = inBounds(tx, ty) ? state.grid[cellIdx(tx, ty)] : 1;
+        const shieldRivalRam = cycle.shield && targetCode >= 11;
+
+        if (targetCode !== 0 && !shieldRivalRam && straightOpen) {
+          // Check 1-2 cells ahead for a clean corner opening in newDir
+          let cornerSteps = 0;
+          for (let k = 1; k <= 2; k++) {
+            const cx = cycle.x + DX[cycle.dir] * k;
+            const cy = cycle.y + DY[cycle.dir] * k;
+            if (!inBounds(cx, cy) || state.grid[cellIdx(cx, cy)] !== 0) break;
+            const kx = cx + DX[newDir];
+            const ky = cy + DY[newDir];
+            if (inBounds(kx, ky) && state.grid[cellIdx(kx, ky)] === 0) {
+              cornerSteps = k;
+              break;
+            }
+          }
+          if (cornerSteps > 0) {
+            cycle.pendingCorner = { dir: newDir, stepsLeft: cornerSteps };
+            return;
+          }
+          // Block accidental sideways turn directly into your own trail when straight is open
+          if (targetCode === ownCode) {
+            emitTurnGuardFeedback(cycle, tx, ty);
+            return;
+          }
+        }
+      } else if (cycle.queue.length === 1) {
+        const q0 = cycle.queue[0];
+        const x1 = cycle.x + DX[q0];
+        const y1 = cycle.y + DY[q0];
+        const x2 = x1 + DX[newDir];
+        const y2 = y1 + DY[newDir];
+        const f1x = x1 + DX[q0];
+        const f1y = y1 + DY[q0];
+        const straightAfterQ0Open = inBounds(f1x, f1y) && state.grid[cellIdx(f1x, f1y)] === 0;
+        if (inBounds(x2, y2) && state.grid[cellIdx(x2, y2)] === ownCode && straightAfterQ0Open) {
+          emitTurnGuardFeedback(cycle, x2, y2);
+          return;
+        }
+      }
+    }
+
     if (cycle.queue.length < 2) {
       cycle.queue.push(newDir);
     } else {
@@ -994,10 +1066,26 @@
     // Choose direction
     if (cycle.isPlayer && !isAttract) {
       if (cycle.queue.length > 0) {
+        cycle.pendingCorner = null;
         const nextDir = cycle.queue.shift();
         if (nextDir !== cycle.dir && (nextDir + 2) % 4 !== cycle.dir) {
           cycle.dir = nextDir;
           sfxTurn();
+        }
+      } else if (cycle.pendingCorner) {
+        const pc = cycle.pendingCorner;
+        const px = cycle.x + DX[pc.dir];
+        const py = cycle.y + DY[pc.dir];
+        if (inBounds(px, py) && state.grid[cellIdx(px, py)] === 0) {
+          if (pc.dir !== cycle.dir && (pc.dir + 2) % 4 !== cycle.dir) {
+            cycle.dir = pc.dir;
+            sfxTurn();
+          }
+          cycle.pendingCorner = null;
+        } else if (pc.stepsLeft > 0) {
+          pc.stepsLeft--;
+        } else {
+          cycle.pendingCorner = null;
         }
       }
     } else {
@@ -1567,6 +1655,32 @@
         ctx.arc(vp.x, vp.y, 14 + (1 - t) * 18, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
+      }
+
+      // Front collision proximity warning for player (1-2 cells ahead)
+      if (cycle.isPlayer && !isJumping && state.phase === 'playing') {
+        let danger = 0;
+        for (let k = 1; k <= 2; k++) {
+          const wx = cycle.x + DX[cycle.dir] * k;
+          const wy = cycle.y + DY[cycle.dir] * k;
+          const wCode = inBounds(wx, wy) ? state.grid[cellIdx(wx, wy)] : 1;
+          if (wCode !== 0 && !(cycle.shield && wCode >= 10)) {
+            danger = k === 1 ? 2 : 1;
+            break;
+          }
+        }
+        if (danger > 0) {
+          ctx.save();
+          ctx.translate(vp.x, vp.y);
+          ctx.rotate(angle);
+          ctx.strokeStyle = danger === 2 ? '#ff5b73' : '#ffd45e';
+          ctx.globalAlpha = danger === 2 ? 0.9 : 0.65;
+          ctx.lineWidth = danger === 2 ? 2.2 : 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, -0.58, 0.58);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
       ctx.save();
