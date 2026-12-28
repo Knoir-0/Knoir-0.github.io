@@ -16,6 +16,7 @@
   const overlayBtn = document.getElementById('overlay-button');
 
   const SAVE_KEY = 'glowMolesBest_v1';
+  const MUTE_KEY = 'glowMolesMuted_v1';
   const ROUND = 45;           // seconds
   const COLS = 3, ROWS = 3;
   const HOLE_RX = 58, HOLE_RY = 30;
@@ -120,7 +121,19 @@
   }
 
   let audioCtx = null;
+  let muted = false;
+  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { muted = false; }
+
+  // FR15: M-key mute toggle — silences all beeps, persisted across sessions.
+  function toggleMute() {
+    muted = !muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) { /* private mode */ }
+    if (!muted) beep(660, 0.06); // confirmation chirp when sound comes back
+    return muted;
+  }
+
   function beep(freq, dur) {
+    if (muted) return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       const o = audioCtx.createOscillator();
@@ -445,6 +458,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.repeat) return; // ignore OS key repeat (BUG-GLOW-1)
+    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMute(); return; } // FR15
     if (!running) {
       if ((e.key === ' ' || e.key === 'Enter') && !overlay.classList.contains('hidden')) {
         e.preventDefault();
@@ -465,7 +479,7 @@
 
   // test hook
   window.__glowMoles = {
-    state: () => ({ running, score, timeLeft: Math.ceil(timeLeft), best, combo, maxCombo, hits, whiffs }),
+    state: () => ({ running, score, timeLeft: Math.ceil(timeLeft), best, combo, maxCombo, hits, whiffs, muted }),
     active: () => holes.reduce((n, h) => n + (h.mole ? 1 : 0), 0),
     start: startGame,
     reset: () => { running = false; resetGame(); draw(performance.now()); },
@@ -478,6 +492,7 @@
     clearHole: (idx) => { if (idx >= 0 && idx < holes.length) holes[idx].mole = null; },
     setTimeLeft: (t) => { timeLeft = t; },
     party: partyLetter,
+    toggleMute,
     partyActive: () => partyActive(performance.now()),
     resetParty,
   };

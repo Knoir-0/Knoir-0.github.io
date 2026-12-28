@@ -416,17 +416,20 @@
     }
     showCombo();
 
-    // New row pressure after clearing.
+    // Win / lose checks. Win FIRST: if this shot cleared the board, row
+    // pressure must not run — addTopRow() would refill the empty board and
+    // silently deny the earned level-up (BUG-BUBBLE-2).
+    if (countBubbles() === 0) {
+      levelCleared();
+      return;
+    }
+
+    // New row pressure after clearing (only reached with bubbles on board).
     if (state.shotsSinceRow >= state.shotsPerRow) {
       state.shotsSinceRow = 0;
       addTopRow();
     }
 
-    // Win / lose checks.
-    if (countBubbles() === 0) {
-      levelCleared();
-      return;
-    }
     if (dangerReached()) {
       gameOver('line');
       return;

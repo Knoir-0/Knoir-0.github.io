@@ -238,6 +238,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('round reset clears party mode', await evalJs(
       `(() => { window.__glowMoles.reset(); return window.__glowMoles.partyActive() === false; })()`));
 
+    // 6d. Regression (FR15): M-key mute toggle
+    await evalJs(`window.__glowMoles.reset()`);
+    check('FR15: starts unmuted', await evalJs(`window.__glowMoles.state().muted === false`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }))`);
+    check('FR15: M key mutes (works while overlay is up)', await evalJs(
+      `window.__glowMoles.state().muted === true`));
+    check('FR15: mute persists to localStorage', await evalJs(
+      `localStorage.getItem('glowMolesMuted_v1') === '1'`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', bubbles: true }))`);
+    check('FR15: M key unmutes', await evalJs(`window.__glowMoles.state().muted === false`));
+    check('FR15: unmute persists to localStorage', await evalJs(
+      `localStorage.getItem('glowMolesMuted_v1') === '0'`));
+    await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', repeat: true, bubbles: true }))`);
+    check('FR15: held M (e.repeat) does not re-toggle mute', await evalJs(
+      `window.__glowMoles.state().muted === false`));
+    check('FR15: hook toggles mute programmatically', await evalJs(
+      `window.__glowMoles.toggleMute() === true && window.__glowMoles.toggleMute() === false`));
+    // M must not break the PARTY easter egg sequence
+    await evalJs(`document.getElementById('overlay-button').click()`);
+    await sleep(100);
+    check('FR15: M key does not interfere with PARTY egg', (await typeWord('PARTY')) === true);
+    await evalJs(`window.__glowMoles.reset()`); // leaves mute OFF for later runs
+
     // 7. End of round (fast-forward the clock via the test hook)
     await evalJs(`document.getElementById('overlay-button').click()`);
     await sleep(100);
