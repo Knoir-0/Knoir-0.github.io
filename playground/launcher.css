@@ -436,13 +436,6 @@ a.game-card:active {
     var(--color-nebula);
 }
 
-.game-card-art--moles {
-  background:
-    radial-gradient(circle at 20% 85%, rgba(77, 227, 255, 0.3), transparent 55%),
-    radial-gradient(circle at 80% 80%, rgba(255, 216, 107, 0.26), transparent 55%),
-    var(--color-nebula);
-}
-
 .game-card-art--slice {
   background:
     radial-gradient(circle at 30% 25%, rgba(45, 211, 111, 0.30), transparent 55%),
@@ -455,14 +448,6 @@ a.game-card:active {
     radial-gradient(circle at 25% 30%, rgba(255, 107, 203, 0.35), transparent 50%),
     radial-gradient(circle at 75% 65%, rgba(77, 227, 255, 0.28), transparent 50%),
     radial-gradient(circle at 55% 85%, rgba(255, 212, 94, 0.22), transparent 45%),
-    var(--color-nebula);
-}
-
-.game-card-art--bubble {
-  background:
-    radial-gradient(circle at 30% 35%, rgba(77, 227, 255, 0.30), transparent 45%),
-    radial-gradient(circle at 70% 60%, rgba(255, 107, 203, 0.25), transparent 45%),
-    radial-gradient(circle at 55% 25%, rgba(255, 216, 107, 0.18), transparent 40%),
     var(--color-nebula);
 }
 
