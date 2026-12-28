@@ -386,12 +386,6 @@ a.game-card:active {
     var(--color-nebula);
 }
 
-.game-card-art--memory {
-  background:
-    radial-gradient(circle at 50% 120%, rgba(155, 107, 255, 0.35), transparent 70%),
-    var(--color-nebula);
-}
-
 .game-card-art--breakout {
   background:
     radial-gradient(circle at 50% 120%, rgba(255, 122, 89, 0.32), transparent 70%),

@@ -1,5 +1,5 @@
-// Headless smoke test for the 4 upgraded early games:
-// Snake, 2048, Memory Match, and Breakout.
+// Headless smoke test for the 3 upgraded early games:
+// Snake, 2048, and Breakout.
 // Usage: node smoke-early-games.js
 const { spawn } = require('child_process');
 const http = require('http');
@@ -98,7 +98,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
 
     // ==================== 1. SNAKE ====================
-    console.log('\n[1/4] Snake');
+    console.log('\n[1/3] Snake');
     await nav('games/snake/index.html');
     const snakeInit = await evalJs('window.__snake && window.__snake.state()');
     check('Snake loads cleanly', Boolean(snakeInit && snakeInit.state === 'ready' && snakeInit.mode === 'classic'));
@@ -167,7 +167,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('Snake pause/resume & mute toggle work', snakeControls.paused && snakeControls.resumed && snakeControls.muted);
 
     // ==================== 2. 2048 ====================
-    console.log('\n[2/4] 2048');
+    console.log('\n[2/3] 2048');
     await nav('games/2048/index.html');
     const g2048Init = await evalJs(`(() => {
       window.__game2048.start();
@@ -224,68 +224,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     })()`);
     check('2048 renders 4096 tile style cleanly', g2048HighTile.peak === 4096 && g2048HighTile.has4096Class, JSON.stringify(g2048HighTile));
 
-    // ==================== 3. MEMORY MATCH ====================
-    console.log('\n[3/4] Memory Match');
-    await nav('games/memory-match/index.html');
-    const mmSizes = await evalJs(`(() => {
-      const m = window.__memoryMatch;
-      const c4x4 = m.cards().length;
-      m.setMode('4x5');
-      const c4x5 = m.cards().length;
-      m.setMode('6x4');
-      const c6x4 = m.cards().length;
-      m.setMode('4x4');
-      return { c4x4, c4x5, c6x4 };
-    })()`);
-    check('Memory Match switches between 4x4 (16), 4x5 (20), and 6x4 (24)', mmSizes.c4x4 === 16 && mmSizes.c4x5 === 20 && mmSizes.c6x4 === 24, JSON.stringify(mmSizes));
-
-    const mmFastFlipAndWin = await evalJs(`(() => {
-      const m = window.__memoryMatch;
-      m.restart();
-      const cards = m.cards();
-      // Find two different symbols for mismatch + fast-flip 3rd card
-      const first = cards[0];
-      const diff = cards.find((c) => c.symbol !== first.symbol);
-      const third = cards.find((c) => c.index !== first.index && c.index !== diff.index);
-      m.clickCard(first.index);
-      m.clickCard(diff.index);
-      // Immediately click 3rd card without waiting 700ms (fast-flip)
-      m.clickCard(third.index);
-      const afterFastFlip = {
-        firstFlipped: m.cards()[first.index].flipped,
-        thirdFlipped: m.cards()[third.index].flipped,
-        moves: m.state().moves,
-      };
-      // Finish matching third's partner, then solve all remaining pairs
-      const thirdPartner = cards.find((c) => c.symbol === third.symbol && c.index !== third.index);
-      m.clickCard(thirdPartner.index);
-
-      const remaining = m.cards().filter((c) => !c.matched);
-      const bySym = {};
-      remaining.forEach((c) => { (bySym[c.symbol] = bySym[c.symbol] || []).push(c.index); });
-      Object.values(bySym).forEach(([a, b]) => {
-        m.clickCard(a);
-        m.clickCard(b);
-      });
-      return {
-        afterFastFlip,
-        finalState: m.state(),
-        stars: document.getElementById('victory-stars').textContent,
-      };
-    })()`);
-    check(
-      'Memory Match fast-flip closes mismatch immediately',
-      !mmFastFlipAndWin.afterFastFlip.firstFlipped && mmFastFlipAndWin.afterFastFlip.thirdFlipped && mmFastFlipAndWin.afterFastFlip.moves === 1,
-      JSON.stringify(mmFastFlipAndWin.afterFastFlip)
-    );
-    check(
-      'Memory Match full clear triggers victory, streak, stars, and saves best',
-      mmFastFlipAndWin.finalState.won && mmFastFlipAndWin.finalState.bestStreak === 8 && mmFastFlipAndWin.finalState.best !== null && mmFastFlipAndWin.stars.includes('★'),
-      JSON.stringify(mmFastFlipAndWin)
-    );
-
-    // ==================== 4. BREAKOUT ====================
-    console.log('\n[4/4] Breakout');
+    // ==================== 3. BREAKOUT ====================
+    console.log('\n[3/3] Breakout');
     await nav('games/breakout/index.html');
     const brkInit = await evalJs(`(() => {
       const b = window.__breakout;

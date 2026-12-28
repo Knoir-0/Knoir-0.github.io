@@ -8,10 +8,6 @@
 //      corrupt 'neonTetrisBest' of "-5" showed -5 in the HUD and, because any
 //      score > -5 is true, the first game over overwrote the true best record.
 //      Now validated with Number.isFinite && > 0 (falls back to 0).
-//   4. memory-match: ArrowUp/ArrowDown used 1-D grid wrapping ((idx ± cols) %
-//      total), so on a 4x4 board ArrowUp from card 2 jumped to card 14
-//      (skipping across rows). Vertical nav now clamps at the top/bottom edge
-//      (no move). Horizontal Left/Right wrapping is unchanged.
 // Usage: node smoke-bugfixes.js
 const { spawn } = require('child_process');
 const http = require('http');
@@ -170,39 +166,6 @@ function getJson(url) {
     const tetrisBestValid = await evalJs(`document.getElementById('best').textContent.trim()`);
     check('tetris HUD keeps a valid positive best (1234)', tetrisBestValid === '1234', `best="${tetrisBestValid}"`);
     check('no JS errors in tetris flow', errors.length === 0, errors.join(' | '));
-
-    // ---- memory-match: keyboard vertical navigation ---------------------------
-    // The bug: ArrowUp/Down wrapped in 1-D ((idx ± cols) % total). On the 4x4
-    // board ArrowUp from card 2 went to card 14 (last row) instead of staying
-    // put at the top edge. Vertical nav must clamp; horizontal must still wrap.
-    errors.length = 0;
-    await goto(`http://127.0.0.1:${PORT}/games/memory-match/index.html`);
-
-    const arrow = async (key) => {
-      await evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true })); true`);
-      return evalJs(`document.activeElement && document.activeElement.classList.contains('card') ? parseInt(document.activeElement.dataset.index, 10) : -1`);
-    };
-    const focusCard = async (idx) => {
-      await evalJs(`document.querySelectorAll('#board .card')[${idx}].focus(); true`);
-    };
-
-    check('memory-match boots with 16 cards (4x4)', (await evalJs(`window.__memoryMatch.cards().length`)) === 16);
-
-    await focusCard(2); // top row, 3rd column
-    check('ArrowUp at top edge stays put (was: jumped to 14)', (await arrow('ArrowUp')) === 2);
-    check('ArrowDown from top row moves one row down', (await arrow('ArrowDown')) === 6);
-    await focusCard(10); // middle row (16-card 4x4: idx 8-11)
-    check('ArrowDown moves one row down (middle row)', (await arrow('ArrowDown')) === 14);
-    check('ArrowDown at bottom edge stays put (was: wrapped to 12)', (await arrow('ArrowDown')) === 14);
-    await focusCard(10); // 2nd column, middle row (col 2 after ArrowDown)
-    check('ArrowUp moves one row up (middle row)', (await arrow('ArrowUp')) === 6);
-    await focusCard(14); // bottom row
-    check('ArrowUp from bottom row moves one row up', (await arrow('ArrowUp')) === 10);
-    await focusCard(15); // last card of a row
-    check('ArrowRight still wraps to the first card', (await arrow('ArrowRight')) === 0);
-    await focusCard(0);
-    check('ArrowLeft still wraps to the last card', (await arrow('ArrowLeft')) === 15);
-    check('no JS errors in memory-match flow', errors.length === 0, errors.join(' | '));
 
     let failed = 0;
     for (const r of RESULTS) {

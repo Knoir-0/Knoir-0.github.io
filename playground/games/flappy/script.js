@@ -386,7 +386,7 @@
 
   // ---------- Boot ----------
 
-  // Test hook (used by smoke-flappy.js; mirrors window.__memoryMatch pattern).
+  // Test hook (used by smoke-flappy.js).
   window.__flappy = {
     setBestForTest: function (v) {
       best = v;
