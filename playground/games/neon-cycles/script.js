@@ -1328,7 +1328,7 @@
         if (cycle.shield && owner.shield) {
           cycle.shield = false;
           owner.shield = false;
-          spawnRing((nx + 0.5) * CELL, (nx + 0.5) * CELL, 72, '#ff5b73');
+          spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 72, '#ff5b73');
           spawnRing((nx + 0.5) * CELL, (ny + 0.5) * CELL, 46, '#38f6ff');
           if (!isAttract) {
             sfxShieldBreak();

@@ -103,6 +103,13 @@
   function stopZen() {
     zenT = 0;
     document.body.classList.remove('zen-mode');
+    // If zen was armed before the first reveal, activateZen() started the
+    // game clock early (to drive the countdown). Stop it again here so the
+    // timer doesn't keep running before any mines are placed — otherwise it
+    // would inflate the eventual best time and never stop until reset.
+    // (The zen-expiry tick routes through stopZen too, so an expiry that
+    // happens pre-reveal cleans up as well.)
+    if (!placed) stopTimer();
   }
 
   function handleZenLetter(key) {
@@ -166,9 +173,6 @@
     if (cell.mine) {
       if (zenT > 0) {
         // ZEN MODE: the mine blooms into a flower instead of exploding.
-        // Undo the revealedCount bump above so the win check (which counts
-        // only safe cells) stays exact — otherwise every bloomed mine
-        // permanently inflates the count and the board can never be won.
         // Undo the revealedCount bump above so the win check (which counts
         // only safe cells) stays exact — otherwise every bloomed mine
         // permanently inflates the count and the board can never be won.
