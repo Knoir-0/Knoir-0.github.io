@@ -2049,7 +2049,8 @@
       const stillHeld = ['ArrowRight', 'KeyD', 'Slash', 'ShiftRight'].some((k) => heldKeys.has(k));
       if (!stillHeld) setRightFlipper(false);
     } else if (isPlungerKey(e.code)) {
-      if (state.plunger.holding) {
+      const stillHeld = ['Space', 'ArrowDown', 'KeyS'].some((k) => heldKeys.has(k));
+      if (!stillHeld && state.plunger.holding) {
         releasePlunger();
       }
     }
@@ -2134,10 +2135,15 @@
     canvas.setPointerCapture(e.pointerId);
     const rect = canvas.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
-    if (x >= PLUNGER_WALL_X - 8 && hasPlungerBall()) {
-      activeCanvasPointers.set(e.pointerId, 'plunger');
-      state.plunger.holding = true;
-      btnLaunch.classList.add('is-down');
+    if (x >= PLUNGER_WALL_X - 8) {
+      // Chute zone: only grab the plunger when a plunger ball is waiting there.
+      // Mid-play taps in this zone are ignored (BUG-PIN-2) instead of falling
+      // through to the right flipper.
+      if (hasPlungerBall()) {
+        activeCanvasPointers.set(e.pointerId, 'plunger');
+        state.plunger.holding = true;
+        btnLaunch.classList.add('is-down');
+      }
     } else if (x < 211) {
       activeCanvasPointers.set(e.pointerId, 'left');
       setLeftFlipper(true);
