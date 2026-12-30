@@ -54,7 +54,7 @@ async function main() {
   const chrome = spawn(CHROME, [
     '--headless=new', '--disable-gpu', '--no-sandbox',
     '--remote-debugging-port=' + CDP_PORT,
-    '--user-data-dir=' + path.join(ROOT, '.chrome-smoke-flamingo'),
+    '--user-data-dir=' + '/tmp/flamingo-run-smoke-profile',
     '--window-size=1000,800',
     'about:blank',
   ], { stdio: 'ignore' });
@@ -424,7 +424,7 @@ async function main() {
     if (ws) ws.close();
     chrome.kill();
     server.close();
-    try { fs.rmSync(path.join(ROOT, '.chrome-smoke-flamingo'), { recursive: true, force: true }); } catch (_) {}
+    try { fs.rmSync('/tmp/flamingo-run-smoke-profile', { recursive: true, force: true }); } catch (_) {}
   }
 
   console.log(failures === 0 ? '\nSMOKE PASS' : '\nSMOKE FAIL (' + failures + ')');

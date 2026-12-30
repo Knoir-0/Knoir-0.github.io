@@ -12,7 +12,7 @@ const path = require('path');
 const ROOT = __dirname;
 const PORT = 8799;
 const CDP_PORT = 9229;
-const chromeProfile = path.join(ROOT, '.chrome-smoke-profile-breakout-repeat');
+const chromeProfile = '/tmp/breakout-repeat-smoke-profile';
 
 const results = [];
 function check(name, pass, detail = '') {

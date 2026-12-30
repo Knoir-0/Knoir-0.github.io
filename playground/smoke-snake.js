@@ -16,7 +16,7 @@ const ROOT = __dirname;
 const SNAKE_DIR = path.join(ROOT, 'games', 'snake');
 const PORT = 8794;
 const CDP_PORT = 9224;
-const chromeProfile = path.join(ROOT, '.chrome-smoke-profile-snake');
+const chromeProfile = '/tmp/snake-smoke-profile';
 
 const results = [];
 function check(name, pass, detail = '') {

@@ -76,7 +76,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const chrome = spawn(CHROME, [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--remote-allow-origins=*', `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${path.join(ROOT, '.chrome-smoke-profile')}`,
+    `--user-data-dir=/tmp/stack-gold-smoke-profile`,
     `http://127.0.0.1:${port}/games/stack/index.html`,
   ], { stdio: 'ignore' });
 

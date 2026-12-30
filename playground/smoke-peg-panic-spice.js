@@ -22,7 +22,7 @@ const path = require('path');
 const ROOT = __dirname;
 const PORT = 8823;
 const CDP_PORT = 9253;
-const chromeProfile = path.join(ROOT, '.chrome-smoke-profile-peg-panic-spice');
+const chromeProfile = '/tmp/peg-panic-spice-smoke-profile';
 
 const results = [];
 function check(name, pass, detail = '') {

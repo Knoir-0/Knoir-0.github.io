@@ -132,7 +132,7 @@ const TAP_AND_STEP = `(() => {
   const chrome = spawn(CHROME, [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--remote-allow-origins=*', `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${path.join(ROOT, '.chrome-smoke-profile')}`,
+    `--user-data-dir=/tmp/fish-pond-smoke-profile`,
     `http://127.0.0.1:${port}/games/fish-pond/index.html`,
   ], { stdio: 'ignore' });
 

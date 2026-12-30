@@ -15,7 +15,7 @@ const path = require('path');
 const ROOT = __dirname;
 const PORT = 8819;
 const CDP_PORT = 9249;
-const chromeProfile = path.join(ROOT, '.chrome-smoke-profile-breakout-boss');
+const chromeProfile = '/tmp/breakout-boss-smoke-profile';
 
 const results = [];
 function check(name, pass, detail = '') {
