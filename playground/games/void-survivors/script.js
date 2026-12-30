@@ -257,6 +257,11 @@
   }
 
   function resetAndHide() {
+    // BUG-VOID-3: a mouse click on Play Again leaves the button focused.
+    // In `ready` mode Enter then runs startGame() AND native button
+    // activation re-fires this handler, instantly cancelling the start.
+    // Drop focus so keyboard Enter can start the game.
+    if (document.activeElement === elPlayAgain) elPlayAgain.blur();
     resetState();
     elOverlay.classList.add('hidden');
     elLevelup.classList.add('hidden');
