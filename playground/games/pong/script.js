@@ -256,6 +256,14 @@
     pause();
   });
 
+  // Hidden tab (e.g. browser tab switch without blur) also auto-pauses.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      pressedKeys.clear();
+      pause();
+    }
+  });
+
   overlayButton.addEventListener('click', function () {
     if (state.paused) {
       resume();
