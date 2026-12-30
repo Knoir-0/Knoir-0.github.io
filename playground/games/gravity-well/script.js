@@ -644,8 +644,8 @@
 
   window.addEventListener('keydown', function (e) {
     var dir = KEYMAP[e.code] || KEYMAP[e.key];
-    // Prevent page scroll on arrow keys even during OS key-repeat (BUG-ORBIT-2)
-    if (dir) e.preventDefault();
+    // Prevent page scroll on arrow keys and Space even during OS key-repeat (BUG-ORBIT-2 / BUG-GW-2)
+    if (dir || e.code === 'Space' || e.key === ' ') e.preventDefault();
     if (e.repeat) return; // Ignore OS key repeat for pause/mute/restart (BUG-GW-1 / BUG-ORBIT-1)
 
     if (dir) {
@@ -672,9 +672,9 @@
       return;
     }
 
-    if ((e.code === 'Space' || e.key === ' ') && (state === 'start' || state === 'over')) {
-      startGame();
-      e.preventDefault();
+    if (e.code === 'Space' || e.key === ' ') {
+      // Space only starts a run; scroll is already prevented above (BUG-GW-2)
+      if (state === 'start' || state === 'over') startGame();
     }
   });
 

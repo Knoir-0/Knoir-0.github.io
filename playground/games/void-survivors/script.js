@@ -155,7 +155,10 @@
     // OS key-repeat must not re-latch keys (drift on resume).
     if (e.repeat) return;
     if (MOVE_KEYS[k] || k === ' ' || k === 'shift') {
-      if (mode === 'playing' || mode === 'ready') e.preventDefault();
+      // BUG-VOID-2: preventDefault unconditionally (not just while playing/
+      // ready). In `over` mode Space restarts the game (below), so a reflexive
+      // Space press would otherwise scroll the page — same class as BUG-ORBIT-2.
+      e.preventDefault();
     }
     keys[k] = true;
     ensureAudio();
