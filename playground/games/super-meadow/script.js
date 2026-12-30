@@ -1108,7 +1108,7 @@ function updateItems(dt) {
       if (pk.type === 'heart') {
         if (game.hearts < MAX_HEARTS) {
           game.hearts += 1;
-          addFloater(pk.x + TILE / 2, pk.y, '+1 UP');
+          addFloater(pk.x + TILE / 2, pk.y, '+1 ♥');
         } else {
           addScore(200);
           addFloater(pk.x + TILE / 2, pk.y, '+200');
@@ -2148,5 +2148,11 @@ window.__meadow = {
   },
   input: function () {
     return { left: input.left, right: input.right, jump: input.jump, jumpPressed: input.jumpPressed };
+  },
+  floaters: function () {
+    return game.floaters;
+  },
+  pickups: function () {
+    return pickups;
   },
 };

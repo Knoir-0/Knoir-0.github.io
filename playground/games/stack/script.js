@@ -401,6 +401,14 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    // BUG-STACK-1: preventDefault Space/Enter/ArrowUp before the repeat/paused
+    // guards so holding the drop key (auto-repeat) or pausing can't scroll the
+    // page. Still gated on the overlay being hidden so the Play Again button
+    // keeps native Space/Enter activation.
+    if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') &&
+        overlayEl.classList.contains('hidden')) {
+      e.preventDefault();
+    }
     if (e.repeat) return;
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -412,7 +420,6 @@
     handleGoldLetter(e);
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
       if (!overlayEl.classList.contains('hidden')) return; // button handles it
-      e.preventDefault();
       drop();
     }
   });
