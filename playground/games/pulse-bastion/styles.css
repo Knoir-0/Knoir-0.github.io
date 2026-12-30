@@ -16,6 +16,7 @@
   --gold: #ffd45e;
   --violet: #b074ff;
   --lime: #6dff8f;
+  --ember: #ff7b3d;
   --danger: #ff5b73;
 }
 
@@ -167,6 +168,13 @@ body {
   box-shadow: 0 0 12px rgba(56, 246, 255, 0.35);
 }
 
+.hud-btn.is-turbo {
+  border-color: var(--gold);
+  background: rgba(255, 212, 94, 0.2);
+  color: var(--gold);
+  box-shadow: 0 0 14px rgba(255, 212, 94, 0.45);
+}
+
 /* --------------------------------------------------------------------------
    Board Stage & Canvas
    -------------------------------------------------------------------------- */
@@ -191,6 +199,30 @@ body {
     0 0 32px rgba(56, 246, 255, 0.15),
     inset 0 0 24px rgba(56, 246, 255, 0.06);
   overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+@keyframes overdriveGlow {
+  0% {
+    border-color: #38f6ff;
+    box-shadow: 0 0 36px rgba(56, 246, 255, 0.55), inset 0 0 28px rgba(56, 246, 255, 0.18);
+  }
+  33% {
+    border-color: #ff4fd8;
+    box-shadow: 0 0 38px rgba(255, 79, 216, 0.55), inset 0 0 28px rgba(255, 79, 216, 0.18);
+  }
+  66% {
+    border-color: #ffd45e;
+    box-shadow: 0 0 38px rgba(255, 212, 94, 0.55), inset 0 0 28px rgba(255, 212, 94, 0.18);
+  }
+  100% {
+    border-color: #38f6ff;
+    box-shadow: 0 0 36px rgba(56, 246, 255, 0.55), inset 0 0 28px rgba(56, 246, 255, 0.18);
+  }
+}
+
+.board-wrap.is-overdrive {
+  animation: overdriveGlow 1.5s linear infinite;
 }
 
 #board {
@@ -398,23 +430,104 @@ body {
   box-shadow: 0 0 14px rgba(56, 246, 255, 0.25);
 }
 
+.overlay-button--endless {
+  color: #050612;
+  background: linear-gradient(120deg, var(--magenta), var(--gold));
+  border: none;
+  box-shadow: 0 0 22px rgba(255, 79, 216, 0.45);
+}
+
+.overlay-button--endless:hover {
+  box-shadow: 0 0 28px rgba(255, 79, 216, 0.65);
+}
+
 /* --------------------------------------------------------------------------
-   Command Dock (Turret Palette + Inspector + Send Wave)
+   Command Dock (Wave Intel + Turret Palette + Inspector + Send Wave)
    -------------------------------------------------------------------------- */
 .command-dock {
   flex-shrink: 0;
   width: 100%;
-  max-width: 960px;
+  max-width: 1060px;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(13, 17, 40, 0.9);
+}
+
+.wave-intel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(56, 246, 255, 0.14);
+  min-height: 22px;
+  overflow: hidden;
+}
+
+.wave-intel-label {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 246, 255, 0.13);
+  border: 1px solid rgba(56, 246, 255, 0.32);
+}
+
+.wave-intel-label.is-boss {
+  color: #050612;
+  background: linear-gradient(90deg, var(--danger), var(--gold));
+  border-color: transparent;
+}
+
+.wave-intel-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.intel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.intel-chip--boss {
+  border-color: rgba(255, 79, 122, 0.6);
+  background: rgba(255, 79, 122, 0.14);
+  color: #ffd45e;
+}
+
+.intel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dock-main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: rgba(13, 17, 40, 0.9);
 }
 
 .turret-palette {
@@ -492,6 +605,11 @@ body {
 .turret-card--tesla .turret-swatch {
   background: var(--gold);
   box-shadow: 0 0 8px var(--gold);
+}
+
+.turret-card--mortar .turret-swatch {
+  background: var(--ember);
+  box-shadow: 0 0 8px var(--ember);
 }
 
 .turret-info {
@@ -701,21 +819,54 @@ body {
   }
 
   .command-dock {
-    padding: 6px;
+    padding: 5px 6px;
+    gap: 5px;
+  }
+
+  .wave-intel {
+    padding-bottom: 4px;
+    gap: 5px;
+  }
+
+  .wave-intel-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .wave-intel-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .intel-chip {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .dock-main {
     gap: 6px;
   }
 
   .turret-palette {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
   }
 
   .turret-card {
-    padding: 6px 6px;
+    padding: 5px 3px;
     justify-content: center;
-    gap: 5px;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .turret-name {
+    font-size: 11px;
+  }
+
+  .turret-cost {
+    font-size: 10px;
   }
 
   .turret-key,

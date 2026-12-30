@@ -13,9 +13,50 @@
   const BEST_KEY = 'pulseBastionBest_v1';
   const MUTE_KEY = 'pulseBastionMuted_v1';
   const CLEARS_KEY = 'pulseBastionClears_v1';
+  const ENDLESS_KEY = 'pulseBastionEndless_v1';
+
+  const OVERDRIVE_WORD = 'overdrive';
+  const OVERDRIVE_DURATION = 12.0;
+  const OVERDRIVE_BUF_TIMEOUT_MS = 2000;
 
   const TARGET_MODES = ['first', 'strong', 'close'];
   const TARGET_LABELS = { first: 'First', strong: 'Strong', close: 'Close' };
+
+  const POWER_NODE_DEFS = {
+    rate: {
+      id: 'rate',
+      name: 'Rapid Core',
+      short: 'SPD',
+      icon: '⚡',
+      label: '+25% Fire Rate',
+      color: '#38f6ff',
+      fireRateMult: 1.25,
+      rangeMult: 1,
+      damageMult: 1,
+    },
+    range: {
+      id: 'range',
+      name: 'Relay Dish',
+      short: 'RNG',
+      icon: '◎',
+      label: '+20% Range',
+      color: '#b074ff',
+      fireRateMult: 1,
+      rangeMult: 1.2,
+      damageMult: 1,
+    },
+    dmg: {
+      id: 'dmg',
+      name: 'Amp Core',
+      short: 'DMG',
+      icon: '▲',
+      label: '+25% Damage',
+      color: '#ff7b3d',
+      fireRateMult: 1,
+      rangeMult: 1,
+      damageMult: 1.25,
+    },
+  };
 
   const DIFFICULTIES = {
     chill: {
@@ -52,6 +93,12 @@
       waypoints: [
         [0, 1], [13, 1], [13, 4], [2, 4], [2, 7], [15, 7],
       ],
+      nodes: [
+        { col: 11, row: 2, kind: 'dmg' },
+        { col: 4, row: 5, kind: 'rate' },
+        { col: 10, row: 6, kind: 'range' },
+        { col: 14, row: 5, kind: 'dmg' },
+      ],
     },
     helix: {
       id: 'helix',
@@ -60,6 +107,12 @@
       waypoints: [
         [0, 2], [4, 2], [4, 8], [8, 8], [8, 1], [12, 1], [12, 7], [15, 7],
       ],
+      nodes: [
+        { col: 6, row: 6, kind: 'dmg' },
+        { col: 10, row: 3, kind: 'rate' },
+        { col: 2, row: 4, kind: 'range' },
+        { col: 13, row: 5, kind: 'rate' },
+      ],
     },
     citadel: {
       id: 'citadel',
@@ -67,6 +120,12 @@
       waves: 16,
       waypoints: [
         [0, 1], [14, 1], [14, 8], [1, 8], [1, 3], [12, 3], [12, 6], [5, 6], [5, 5], [8, 5],
+      ],
+      nodes: [
+        { col: 7, row: 4, kind: 'dmg' },
+        { col: 13, row: 2, kind: 'rate' },
+        { col: 3, row: 6, kind: 'range' },
+        { col: 10, row: 7, kind: 'dmg' },
       ],
     },
   };
@@ -128,6 +187,20 @@
       chains: [3, 4, 5],
       chainRange: 112,
       desc: 'Chain lightning coil',
+    },
+    mortar: {
+      id: 'mortar',
+      name: 'Nova',
+      color: '#ff7b3d',
+      glow: 'rgba(255, 123, 61, 0.6)',
+      cost: 130,
+      upgradeCosts: [100, 145],
+      damage: [48, 78, 120],
+      range: [210, 238, 268],
+      fireRate: [0.46, 0.56, 0.68],
+      splash: [74, 88, 104],
+      projSpeed: 290,
+      desc: 'Long-range explosive plasma artillery',
     },
   };
 
@@ -194,6 +267,35 @@
       color: '#b074ff',
       shape: 'ring',
     },
+    splitter: {
+      id: 'splitter',
+      name: 'Splitter',
+      hp: 105,
+      speed: 58,
+      bounty: 14,
+      score: 75,
+      livesCost: 2,
+      radius: 13,
+      color: '#ff6ec7',
+      shape: 'split',
+      splitCount: 3,
+      splitType: 'swarm',
+    },
+    medic: {
+      id: 'medic',
+      name: 'Medic',
+      hp: 125,
+      speed: 60,
+      bounty: 22,
+      score: 100,
+      livesCost: 1,
+      radius: 13,
+      color: '#4fffb0',
+      shape: 'cross',
+      healRadius: 92,
+      healInterval: 3.0,
+      healPct: 0.16,
+    },
     boss: {
       id: 'boss',
       name: 'Dreadnought',
@@ -208,6 +310,8 @@
       shape: 'boss',
       armor: 0.2,
       slowResist: 0.5,
+      auraRadius: 150,
+      auraInterval: 4.8,
       isBoss: true,
     },
   };
@@ -215,6 +319,7 @@
   // =========================================================================
   // DOM References
   // =========================================================================
+  const boardWrap = document.getElementById('board-wrap');
   const canvas = document.getElementById('board');
   const ctx = canvas.getContext('2d');
 
@@ -255,6 +360,8 @@
   const waveBtn = document.getElementById('wave-btn');
   const waveBtnLabel = document.getElementById('wave-btn-label');
   const waveBtnSub = document.getElementById('wave-btn-sub');
+  const waveIntelLabel = document.getElementById('wave-intel-label');
+  const waveIntelChips = document.getElementById('wave-intel-chips');
 
   // =========================================================================
   // Web Audio Synth SFX
@@ -299,6 +406,21 @@
     c[`${mapId}:${diffId}`] = true;
     try {
       localStorage.setItem(CLEARS_KEY, JSON.stringify(c));
+    } catch {}
+  }
+
+  function loadBestEndless() {
+    try {
+      const n = parseInt(localStorage.getItem(ENDLESS_KEY) || '0', 10);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveBestEndless(val) {
+    try {
+      localStorage.setItem(ENDLESS_KEY, String(val));
     } catch {}
   }
 
@@ -369,6 +491,32 @@
       playTone(880, 1420, 0.06, 'square', 0.028);
       playTone(1320, 560, 0.07, 'sawtooth', 0.024, 0.025);
     },
+    mortarLaunch() {
+      playTone(190, 75, 0.16, 'triangle', 0.08);
+      playTone(320, 120, 0.1, 'sine', 0.04);
+    },
+    mortarHit() {
+      playTone(135, 38, 0.22, 'sawtooth', 0.09);
+      playTone(260, 58, 0.18, 'triangle', 0.07, 0.02);
+    },
+    split() {
+      playTone(620, 980, 0.08, 'triangle', 0.055);
+    },
+    heal() {
+      playTone(580, 860, 0.12, 'sine', 0.045);
+    },
+    bossWarn() {
+      playTone(165, 110, 0.28, 'sawtooth', 0.09);
+      playTone(220, 146, 0.26, 'triangle', 0.07, 0.06);
+    },
+    bossAura() {
+      playTone(260, 520, 0.16, 'triangle', 0.06);
+    },
+    overdrive() {
+      [523, 659, 784, 1046, 1318].forEach((f, idx) => {
+        playTone(f, f * 1.04, 0.16, 'triangle', 0.075, idx * 0.055);
+      });
+    },
     kill() {
       playTone(360, 680, 0.06, 'sine', 0.04);
     },
@@ -412,15 +560,17 @@
     maxLives: 20,
     wave: 0,
     totalWaves: 12,
+    endless: false,
+    bestEndless: loadBestEndless(),
     score: 0,
     best: loadBest(),
-    speed: 1, // 1 or 2
+    speed: 1, // 1, 2, or 3
     autoWave: false,
     autoTimer: 0,
     waveActive: false,
     spawnQueue: [],
     spawnTimer: 0,
-    activeTool: null, // 'pulse' | 'frost' | 'rail' | 'tesla' | null
+    activeTool: null, // 'pulse' | 'frost' | 'rail' | 'tesla' | 'mortar' | null
     selectedTurretId: null,
     hoverCell: null, // { col, row } | null
     turrets: [],
@@ -434,6 +584,8 @@
     pathGrid: [],
     pathPoints: [],
     pathSegments: [],
+    powerNodes: [],
+    powerNodeMap: new Map(),
     totalPathLen: 0,
     nextId: 1,
     elapsed: 0,
@@ -441,6 +593,9 @@
     coreFlash: 0,
     kills: 0,
     toastTimer: 0,
+    overdriveTimer: 0,
+    overdriveBuf: '',
+    overdriveBufAt: 0,
   };
 
   // =========================================================================
@@ -462,17 +617,24 @@
     for (let i = 0; i < map.waypoints.length - 1; i++) {
       const [c1, r1] = map.waypoints[i];
       const [c2, r2] = map.waypoints[i + 1];
-      const dc = Math.sign(c2 - c1);
-      const dr = Math.sign(r2 - r1);
       let c = c1;
       let r = r1;
-      grid[r][c] = true;
-      while (c !== c2 || r !== r2) {
-        c += dc;
-        r += dr;
+      if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+        grid[r][c] = true;
+      }
+      // Guard against malformed non-axis-aligned waypoints (BUG-BASTION-3)
+      const maxSteps = COLS + ROWS + 4;
+      let steps = 0;
+      while ((c !== c2 || r !== r2) && steps < maxSteps) {
+        if (c !== c2) {
+          c += Math.sign(c2 - c);
+        } else if (r !== r2) {
+          r += Math.sign(r2 - r);
+        }
         if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
           grid[r][c] = true;
         }
+        steps++;
       }
 
       const p1 = pts[i];
@@ -494,11 +656,31 @@
       totalLen += len;
     }
 
+    const nodeList = [];
+    const nodeMap = new Map();
+    const rawNodes = Array.isArray(map.nodes) ? map.nodes : [];
+    for (let i = 0; i < rawNodes.length; i++) {
+      const n = rawNodes[i];
+      const def = POWER_NODE_DEFS[n.kind];
+      if (!def) continue;
+      if (n.col < 0 || n.col >= COLS || n.row < 0 || n.row >= ROWS) continue;
+      if (grid[n.row][n.col]) continue;
+      const entry = { col: n.col, row: n.row, kind: n.kind, def };
+      nodeList.push(entry);
+      nodeMap.set(`${n.col},${n.row}`, entry);
+    }
+
     state.pathGrid = grid;
     state.pathPoints = pts;
     state.pathSegments = segs;
+    state.powerNodes = nodeList;
+    state.powerNodeMap = nodeMap;
     state.totalPathLen = totalLen;
     state.totalWaves = map.waves;
+  }
+
+  function powerNodeAt(col, row) {
+    return state.powerNodeMap.get(`${col},${row}`) || null;
   }
 
   function pointAlongPath(dist) {
@@ -530,15 +712,40 @@
   }
 
   // =========================================================================
-  // Wave Generation
+  // Wave Generation & Intel
   // =========================================================================
-  function buildWaveQueue(waveNum, totalWaves) {
+  function buildWaveQueue(waveNum, totalWaves, endless = false) {
     const q = [];
     const pushGroup = (type, count, interval, gapAfter = 0.55) => {
       for (let i = 0; i < count; i++) {
         q.push({ type, delay: i === 0 ? gapAfter : interval });
       }
     };
+
+    if (endless && waveNum > totalWaves) {
+      const over = waveNum - totalWaves;
+      const isEndlessBoss = over % 3 === 0;
+      if (isEndlessBoss) {
+        const bosses = Math.min(4, 1 + Math.floor(over / 3));
+        pushGroup('heavy', 3 + Math.floor(over / 2), 0.72, 0.1);
+        pushGroup('medic', 2 + Math.floor(over / 4), 0.7, 0.5);
+        pushGroup('boss', bosses, 1.85, 0.8);
+        pushGroup('splitter', 3 + Math.floor(over / 3), 0.62, 0.65);
+        pushGroup('shielder', 4 + Math.floor(over / 2), 0.55, 0.6);
+      } else if (over % 3 === 1) {
+        pushGroup('splitter', 4 + Math.floor(over / 2), 0.58, 0.1);
+        pushGroup('swarm', 14 + over * 2, 0.18, 0.5);
+        pushGroup('medic', 2 + Math.floor(over / 3), 0.68, 0.55);
+        pushGroup('heavy', 3 + Math.floor(over / 2), 0.78, 0.55);
+      } else {
+        pushGroup('shielder', 5 + Math.floor(over / 2), 0.54, 0.1);
+        pushGroup('medic', 2 + Math.floor(over / 3), 0.65, 0.5);
+        pushGroup('splitter', 3 + Math.floor(over / 2), 0.6, 0.55);
+        pushGroup('scout', 10 + over, 0.26, 0.5);
+      }
+      if (q.length > 0) q[0].delay = 0.05;
+      return q;
+    }
 
     const isBossWave = waveNum % 4 === 0 || waveNum === totalWaves;
     const isFinalWave = waveNum === totalWaves;
@@ -554,6 +761,9 @@
     } else if (isBossWave && !isFinalWave) {
       const tier = Math.floor(waveNum / 4);
       pushGroup('trooper', 4 + tier * 2, 0.65, 0.1);
+      if (waveNum >= 8) {
+        pushGroup('medic', 1 + Math.floor(tier / 2), 0.75, 0.55);
+      }
       pushGroup('boss', tier >= 3 ? 2 : 1, 2.2, 0.85);
       if (waveNum >= 8) {
         pushGroup('shielder', 3 + tier, 0.62, 0.7);
@@ -562,24 +772,28 @@
       }
     } else if (isFinalWave) {
       pushGroup('heavy', 4, 0.85, 0.1);
-      pushGroup('shielder', 5, 0.6, 0.7);
+      pushGroup('medic', 2, 0.75, 0.55);
+      pushGroup('shielder', 5, 0.6, 0.6);
       pushGroup('boss', 1, 1.0, 0.9);
-      pushGroup('swarm', 18, 0.2, 0.75);
+      pushGroup('splitter', 3, 0.65, 0.7);
+      pushGroup('swarm', 16, 0.2, 0.65);
       pushGroup('boss', 1, 1.0, 1.1);
     } else {
-      // Mid/late tactical variety
+      // Mid/late tactical variety featuring Splitters (W5+) & Medics (W6+)
       const scale = waveNum;
       if (waveNum % 3 === 2) {
         pushGroup('heavy', 2 + Math.floor(scale / 3), 1.05, 0.1);
-        pushGroup('trooper', 5 + Math.floor(scale / 2), 0.55, 0.6);
+        pushGroup('splitter', 2 + Math.floor((scale - 4) / 3), 0.75, 0.55);
         pushGroup('swarm', 8 + scale, 0.22, 0.6);
       } else if (waveNum % 3 === 0) {
         pushGroup('shielder', 3 + Math.floor(scale / 2), 0.7, 0.1);
+        pushGroup('medic', 1 + Math.floor((scale - 5) / 4), 0.8, 0.55);
         pushGroup('scout', 7 + Math.floor(scale / 2), 0.36, 0.6);
         pushGroup('heavy', 2 + Math.floor(scale / 4), 0.95, 0.6);
       } else {
         pushGroup('swarm', 10 + scale, 0.24, 0.1);
-        pushGroup('heavy', 2 + Math.floor(scale / 3), 0.9, 0.55);
+        pushGroup('splitter', 2 + Math.floor((scale - 4) / 3), 0.7, 0.55);
+        pushGroup('medic', 1 + Math.floor((scale - 5) / 4), 0.78, 0.55);
         pushGroup('shielder', 2 + Math.floor(scale / 3), 0.68, 0.6);
       }
     }
@@ -588,28 +802,60 @@
     return q;
   }
 
-  function spawnEnemy(type, waveNum = Math.max(1, state.wave)) {
+  function summarizeWave(waveNum, totalWaves = state.totalWaves, endless = state.endless) {
+    if (!endless && waveNum > totalWaves) return null;
+    const q = buildWaveQueue(waveNum, totalWaves, endless);
+    const counts = new Map();
+    for (let i = 0; i < q.length; i++) {
+      const t = q[i].type;
+      counts.set(t, (counts.get(t) || 0) + 1);
+    }
+    const groups = [];
+    counts.forEach((count, type) => {
+      const def = ENEMY_DEFS[type] || ENEMY_DEFS.trooper;
+      groups.push({
+        type,
+        name: def.name,
+        count,
+        color: def.color,
+        isBoss: !!def.isBoss,
+      });
+    });
+    return {
+      waveNum,
+      isBoss: groups.some((g) => g.isBoss),
+      groups,
+    };
+  }
+
+  function spawnEnemy(type, waveNum = Math.max(1, state.wave), opts = {}) {
     const def = ENEMY_DEFS[type] || ENEMY_DEFS.trooper;
     const diff = DIFFICULTIES[state.diffId] || DIFFICULTIES.normal;
-    // Gentle exponential + linear wave scaling so late waves demand upgrades
-    const waveScale = 1 + (waveNum - 1) * 0.22 + Math.pow(Math.max(0, waveNum - 4), 1.35) * 0.05;
-    const maxHp = Math.round(def.hp * waveScale * diff.hpMult);
-    const maxShield = def.shield ? Math.round(def.shield * waveScale * diff.hpMult) : 0;
-    const pos = pointAlongPath(0);
+    // Gentle exponential + linear wave scaling; steeper scaling in Endless past totalWaves
+    const endlessExtra = waveNum > state.totalWaves ? 1 + (waveNum - state.totalWaves) * 0.14 : 1;
+    const waveScale = (1 + (waveNum - 1) * 0.22 + Math.pow(Math.max(0, waveNum - 4), 1.35) * 0.05) * endlessExtra;
+    const hpOverride = typeof opts.hpMultOverride === 'number' ? opts.hpMultOverride : 1;
+    const maxHp = Math.max(1, Math.round(def.hp * waveScale * diff.hpMult * hpOverride));
+    const maxShield = def.shield ? Math.round(def.shield * waveScale * diff.hpMult * hpOverride) : 0;
+    const startDist = typeof opts.startDist === 'number'
+      ? Math.max(0, Math.min(Math.max(0, state.totalPathLen - 12), opts.startDist))
+      : 0;
+    const pos = pointAlongPath(startDist);
 
     const enemy = {
       id: state.nextId++,
       type: def.id,
+      waveNum,
       x: pos.x,
       y: pos.y,
       angle: pos.angle,
-      dist: 0,
+      dist: startDist,
       hp: maxHp,
       maxHp,
       shield: maxShield,
       maxShield,
       lastHitTime: -10,
-      speed: def.speed * (1 + Math.min(0.28, (waveNum - 1) * 0.015)),
+      speed: def.speed * (1 + Math.min(0.32, (waveNum - 1) * 0.015)),
       bounty: def.bounty + Math.floor(waveNum / 4),
       score: Math.round(def.score * diff.scoreMult),
       livesCost: def.livesCost,
@@ -619,11 +865,35 @@
       armor: def.armor || 0,
       slowResist: def.slowResist || 0,
       isBoss: !!def.isBoss,
+      splitCount: def.splitCount || 0,
+      splitType: def.splitType || null,
+      healRadius: def.healRadius || 0,
+      healInterval: def.healInterval || 0,
+      healPct: def.healPct || 0,
+      healTimer: def.healInterval ? def.healInterval * 0.65 : 0,
+      auraRadius: def.auraRadius || 0,
+      auraInterval: def.auraInterval || 0,
+      auraTimer: def.auraInterval ? def.auraInterval * 0.55 : 0,
       slowFactor: 0,
       slowTimer: 0,
       hitFlash: 0,
     };
     state.enemies.push(enemy);
+
+    if (def.isBoss && !opts.suppressBossWarn) {
+      state.shake = Math.max(state.shake, 5);
+      state.rings.push({
+        kind: 'bossWarn',
+        x: pos.x,
+        y: pos.y,
+        maxR: 62,
+        color: '#ff4f7a',
+        life: 0.45,
+        maxLife: 0.45,
+      });
+      sfx.bossWarn();
+    }
+
     return enemy;
   }
 
@@ -673,10 +943,15 @@
   function getTurretStats(turret) {
     const def = TURRET_DEFS[turret.type];
     const idx = turret.level - 1;
+    const node = powerNodeAt(turret.col, turret.row);
+    const od = state.overdriveTimer > 0;
+    const dmgMult = (node ? node.def.damageMult : 1) * (od ? 1.25 : 1);
+    const rngMult = node ? node.def.rangeMult : 1;
+    const rateMult = (node ? node.def.fireRateMult : 1) * (od ? 1.75 : 1);
     return {
-      damage: def.damage[idx],
-      range: def.range[idx],
-      fireRate: def.fireRate[idx],
+      damage: Math.round(def.damage[idx] * dmgMult),
+      range: Math.round(def.range[idx] * rngMult),
+      fireRate: +(def.fireRate[idx] * rateMult).toFixed(2),
       splash: def.splash ? def.splash[idx] : 0,
       slow: def.slow ? def.slow[idx] : 0,
       slowDur: def.slowDur ? def.slowDur[idx] : 0,
@@ -684,6 +959,8 @@
       chains: def.chains ? def.chains[idx] : 0,
       chainRange: def.chainRange || 0,
       armorPierce: !!def.armorPierce,
+      powerNode: node ? node.kind : null,
+      powerNodeDef: node ? node.def : null,
       upgradeCost: turret.level < 3 ? def.upgradeCosts[turret.level - 1] : null,
       sellValue: Math.round(turret.invested * 0.75),
     };
@@ -718,13 +995,18 @@
       recoil: 0,
       targetMode: 'first',
       kills: 0,
+      damageDealt: 0,
     };
     state.turrets.push(turret);
     state.selectedTurretId = turret.id;
     state.activeTool = null;
     sfx.place();
-    addParticles(turret.x, turret.y, def.color, 12, 45, 130);
+    const node = powerNodeAt(col, row);
+    addParticles(turret.x, turret.y, node ? node.def.color : def.color, node ? 18 : 12, 45, 145);
     addFloat(turret.x, turret.y - 16, `-${def.cost}⚡`, def.color);
+    if (node) {
+      addFloat(turret.x, turret.y - 30, `OVERCLOCK ${node.def.icon}${node.def.short}!`, node.def.color);
+    }
     syncUI();
     return turret;
   }
@@ -803,7 +1085,7 @@
   // =========================================================================
   function canSendWave() {
     if (state.phase !== 'playing') return false;
-    if (state.wave >= state.totalWaves) return false;
+    if (!state.endless && state.wave >= state.totalWaves) return false;
     // Can send when no wave is active OR when current wave finished spawning (early call!)
     return !state.waveActive || state.spawnQueue.length === 0;
   }
@@ -815,21 +1097,25 @@
     state.waveActive = true;
     state.autoTimer = 0;
 
+    const intel = summarizeWave(state.wave, state.totalWaves, state.endless);
+    const waveLabel = state.endless ? `${state.wave} ∞` : `${state.wave} / ${state.totalWaves}`;
+
     if (earlyCall) {
       const bonus = 15 + Math.min(20, state.wave * 2);
       state.credits += bonus;
-      state.score += Math.round(bonus * 3 * DIFFICULTIES[state.diffId].scoreMult);
+      const odMult = state.overdriveTimer > 0 ? 2 : 1;
+      state.score += Math.round(bonus * 3 * DIFFICULTIES[state.diffId].scoreMult * odMult);
       updateBest();
       const startPt = state.pathPoints[0];
       addFloat(startPt.x + 28, startPt.y, `EARLY +${bonus}⚡`, '#ffd45e');
       showToast(`WAVE ${state.wave} EARLY CALL +⚡${bonus}`, 1.8);
-    } else if (state.wave % 4 === 0 || state.wave === state.totalWaves) {
-      showToast(`⚠ BOSS WAVE ${state.wave} / ${state.totalWaves}`, 2.3);
+    } else if (intel && intel.isBoss) {
+      showToast(`⚠ BOSS WAVE ${waveLabel}`, 2.3);
     } else {
-      showToast(`WAVE ${state.wave} / ${state.totalWaves}`, 1.6);
+      showToast(`WAVE ${waveLabel}`, 1.6);
     }
 
-    state.spawnQueue = buildWaveQueue(state.wave, state.totalWaves);
+    state.spawnQueue = buildWaveQueue(state.wave, state.totalWaves, state.endless);
     state.spawnTimer = 0;
     sfx.waveStart();
     syncUI();
@@ -841,11 +1127,17 @@
     const waveBonus = 25 + state.wave * 6;
     const interest = Math.min(60, Math.floor(state.credits * 0.1));
     const totalGain = waveBonus + interest;
+    const odMult = state.overdriveTimer > 0 ? 2 : 1;
     state.credits += totalGain;
-    state.score += Math.round((100 + state.wave * 35) * DIFFICULTIES[state.diffId].scoreMult);
+    state.score += Math.round((100 + state.wave * 35) * DIFFICULTIES[state.diffId].scoreMult * odMult);
     updateBest();
 
-    if (state.wave >= state.totalWaves) {
+    if (state.endless) {
+      if (state.wave > state.bestEndless) {
+        state.bestEndless = state.wave;
+        saveBestEndless(state.bestEndless);
+      }
+    } else if (state.wave >= state.totalWaves) {
       // Victory!
       const lifeBonus = Math.round(state.lives * 45 * DIFFICULTIES[state.diffId].scoreMult);
       state.score += lifeBonus;
@@ -867,6 +1159,32 @@
     syncUI();
   }
 
+  function startEndless() {
+    if (state.phase !== 'victory') return false;
+    state.endless = true;
+    state.phase = 'playing';
+    lastTs = 0;
+    hideOverlay();
+    showToast('∞ ENDLESS OVERDRIVE · HOLD THE LINE!', 2.4);
+    syncUI();
+    return true;
+  }
+
+  function triggerOverdrive() {
+    if (state.phase !== 'playing') return false;
+    state.overdriveTimer = OVERDRIVE_DURATION;
+    state.overdriveBuf = '';
+    state.shake = Math.max(state.shake, 4);
+    sfx.overdrive();
+    for (let i = 0; i < state.turrets.length; i++) {
+      const t = state.turrets[i];
+      addParticles(t.x, t.y, '#ffd45e', 10, 45, 145);
+    }
+    showToast('⚡ OVERDRIVE ENGAGED · 12s HYPER-FIRE + 2× SCORE!', 2.8);
+    syncUI();
+    return true;
+  }
+
   function updateBest() {
     if (state.score > state.best) {
       state.best = state.score;
@@ -886,22 +1204,47 @@
     enemy.lastHitTime = state.elapsed;
     enemy.hitFlash = 0.12;
 
+    let applied = 0;
     if (enemy.shield > 0) {
       const absorbed = Math.min(enemy.shield, dmg);
       enemy.shield -= absorbed;
       dmg -= absorbed;
+      applied += absorbed;
     }
     if (dmg > 0) {
+      const hpLoss = Math.min(enemy.hp, dmg);
       enemy.hp -= dmg;
+      applied += hpLoss;
+    }
+    if (sourceTurret && applied > 0) {
+      sourceTurret.damageDealt += applied;
     }
 
     if (enemy.hp <= 0) {
       enemy.hp = 0;
+      const scoreGain = state.overdriveTimer > 0 ? enemy.score * 2 : enemy.score;
       state.credits += enemy.bounty;
-      state.score += enemy.score;
+      state.score += scoreGain;
       state.kills += 1;
       if (sourceTurret) sourceTurret.kills += 1;
       updateBest();
+
+      // Splitter spawns fast Swarm drones at its death location
+      if (enemy.splitCount > 0 && enemy.splitType) {
+        const offsets = [-14, 0, 10];
+        for (let k = 0; k < enemy.splitCount; k++) {
+          const off = offsets[k % offsets.length];
+          spawnEnemy(enemy.splitType, enemy.waveNum || Math.max(1, state.wave), {
+            startDist: enemy.dist + off,
+            hpMultOverride: 0.75,
+            suppressBossWarn: true,
+          });
+        }
+        sfx.split();
+        addParticles(enemy.x, enemy.y, '#ff6ec7', 14, 55, 165);
+        addFloat(enemy.x, enemy.y - 18, `SPLIT ×${enemy.splitCount}!`, '#ff6ec7');
+        return true;
+      }
 
       if (enemy.isBoss) {
         sfx.bossKill();
@@ -1081,6 +1424,31 @@
         maxLife: 0.18,
       });
       sfx.tesla();
+    } else if (turret.type === 'mortar') {
+      const mx = turret.x + Math.cos(turret.angle) * 14;
+      const my = turret.y + Math.sin(turret.angle) * 14;
+      const flightDist = Math.hypot(target.x - mx, target.y - my);
+      const duration = Math.max(0.42, Math.min(0.92, flightDist / def.projSpeed));
+      state.projectiles.push({
+        kind: 'mortar',
+        sx: mx,
+        sy: my,
+        x: mx,
+        y: my,
+        z: 0,
+        tx: target.x,
+        ty: target.y,
+        targetId: target.id,
+        progress: 0,
+        duration,
+        arcHeight: 46 + Math.min(30, flightDist * 0.12),
+        damage: stats.damage,
+        splash: stats.splash,
+        color: def.color,
+        sourceTurret: turret,
+      });
+      addParticles(mx, my, '#ff7b3d', 6, 30, 90);
+      sfx.mortarLaunch();
     }
   }
 
@@ -1093,9 +1461,15 @@
     state.elapsed += dt;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
     if (state.coreFlash > 0) state.coreFlash = Math.max(0, state.coreFlash - dt * 2.8);
+    if (state.overdriveTimer > 0) {
+      state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
+      if (state.overdriveTimer === 0) {
+        syncUI();
+      }
+    }
 
     // 1. Auto-wave countdown when enabled
-    if (!state.waveActive && state.autoWave && state.wave > 0 && state.wave < state.totalWaves) {
+    if (!state.waveActive && state.autoWave && state.wave > 0 && (state.endless || state.wave < state.totalWaves)) {
       state.autoTimer -= dt;
       if (state.autoTimer <= 0) {
         sendWave();
@@ -1112,7 +1486,7 @@
       }
     }
 
-    // 3. Move enemies & handle core breach / shield regen
+    // 3. Move enemies & handle core breach / shield regen / enemy abilities
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       if (e.hp <= 0) {
@@ -1132,6 +1506,86 @@
       // Shielder regenerates shield if unharmed for 2.4s
       if (e.maxShield > 0 && e.shield < e.maxShield && state.elapsed - e.lastHitTime > 2.4) {
         e.shield = Math.min(e.maxShield, e.shield + e.maxShield * 0.22 * dt);
+      }
+
+      // Nanite Medic periodic healing pulse
+      if (e.healInterval > 0) {
+        e.healTimer -= dt;
+        if (e.healTimer <= 0) {
+          e.healTimer = e.healInterval;
+          const rSq = e.healRadius * e.healRadius;
+          let healedAny = false;
+          for (let j = 0; j < state.enemies.length; j++) {
+            const ally = state.enemies[j];
+            if (ally.hp <= 0 || ally.hp >= ally.maxHp) continue;
+            const dx = ally.x - e.x;
+            const dy = ally.y - e.y;
+            if (dx * dx + dy * dy <= rSq) {
+              const healAmt = Math.max(1, Math.round(ally.maxHp * e.healPct));
+              ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+              addParticles(ally.x, ally.y, '#4fffb0', 4, 25, 75);
+              healedAny = true;
+            }
+          }
+          if (healedAny) {
+            state.rings.push({
+              kind: 'heal',
+              x: e.x,
+              y: e.y,
+              maxR: e.healRadius,
+              color: '#4fffb0',
+              life: 0.38,
+              maxLife: 0.38,
+            });
+            addFloat(e.x, e.y - 16, '+HP', '#4fffb0');
+            sfx.heal();
+          }
+        }
+      }
+
+      // Dreadnought Boss Aegis Shield Aura
+      if (e.auraInterval > 0) {
+        e.auraTimer -= dt;
+        if (e.auraTimer <= 0) {
+          e.auraTimer = e.auraInterval;
+          const rSq = e.auraRadius * e.auraRadius;
+          let boostedAny = false;
+          for (let j = 0; j < state.enemies.length; j++) {
+            const ally = state.enemies[j];
+            if (ally.hp <= 0) continue;
+            const dx = ally.x - e.x;
+            const dy = ally.y - e.y;
+            if (dx * dx + dy * dy <= rSq) {
+              if (ally.id === e.id) {
+                if (ally.maxShield > 0 && ally.shield < ally.maxShield) {
+                  ally.shield = Math.min(ally.maxShield, ally.shield + Math.round(ally.maxShield * 0.15));
+                  boostedAny = true;
+                }
+              } else {
+                const cap = Math.max(ally.maxShield, Math.round(ally.maxHp * 0.28));
+                if (ally.shield < cap) {
+                  ally.maxShield = cap;
+                  ally.shield = Math.min(cap, ally.shield + Math.round(ally.maxHp * 0.22));
+                  addParticles(ally.x, ally.y, '#b074ff', 4, 25, 80);
+                  boostedAny = true;
+                }
+              }
+            }
+          }
+          if (boostedAny) {
+            state.rings.push({
+              kind: 'bossAura',
+              x: e.x,
+              y: e.y,
+              maxR: e.auraRadius,
+              color: '#ff4f7a',
+              life: 0.44,
+              maxLife: 0.44,
+            });
+            addFloat(e.x, e.y - 24, 'AEGIS PULSE', '#ff74b8');
+            sfx.bossAura();
+          }
+        }
       }
 
       const moveSpeed = e.speed * (1 - e.slowFactor);
@@ -1186,6 +1640,48 @@
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
       const p = state.projectiles[i];
       const liveTarget = state.enemies.find((e) => e.id === p.targetId && e.hp > 0);
+
+      if (p.kind === 'mortar') {
+        if (liveTarget && p.progress < 0.65) {
+          p.tx = liveTarget.x;
+          p.ty = liveTarget.y;
+        }
+        p.progress += dt / p.duration;
+        const clamped = Math.min(1, p.progress);
+        p.x = p.sx + (p.tx - p.sx) * clamped;
+        p.y = p.sy + (p.ty - p.sy) * clamped;
+        p.z = Math.sin(clamped * Math.PI) * p.arcHeight;
+
+        if (p.progress >= 1) {
+          state.rings.push({
+            kind: 'mortar',
+            x: p.tx,
+            y: p.ty,
+            maxR: p.splash,
+            color: p.color,
+            life: 0.36,
+            maxLife: 0.36,
+          });
+          const splashSq = p.splash * p.splash;
+          const snapshot = state.enemies.slice();
+          for (let j = 0; j < snapshot.length; j++) {
+            const e = snapshot[j];
+            if (e.hp <= 0) continue;
+            const ex = e.x - p.tx;
+            const ey = e.y - p.ty;
+            if (ex * ex + ey * ey <= splashSq) {
+              damageEnemy(e, p.damage, { sourceTurret: p.sourceTurret });
+            }
+          }
+          addParticles(p.tx, p.ty, '#ff7b3d', 16, 45, 165);
+          addParticles(p.tx, p.ty, '#ffd45e', 8, 30, 115);
+          state.shake = Math.max(state.shake, 3.2);
+          sfx.mortarHit();
+          state.projectiles.splice(i, 1);
+        }
+        continue;
+      }
+
       if (liveTarget) {
         p.tx = liveTarget.x;
         p.ty = liveTarget.y;
@@ -1199,6 +1695,7 @@
         // Impact
         if (p.kind === 'frost') {
           state.rings.push({
+            kind: 'frost',
             x: p.tx,
             y: p.ty,
             maxR: p.splash,
@@ -1207,8 +1704,9 @@
             maxLife: 0.28,
           });
           const splashSq = p.splash * p.splash;
-          for (let j = 0; j < state.enemies.length; j++) {
-            const e = state.enemies[j];
+          const snapshot = state.enemies.slice();
+          for (let j = 0; j < snapshot.length; j++) {
+            const e = snapshot[j];
             if (e.hp <= 0) continue;
             const ex = e.x - p.tx;
             const ey = e.y - p.ty;
@@ -1318,6 +1816,40 @@
       }
     }
 
+    // Tactical Map Power Nodes (Overclock Tiles)
+    for (let i = 0; i < state.powerNodes.length; i++) {
+      const node = state.powerNodes[i];
+      const def = node.def;
+      const x = node.col * CELL;
+      const y = node.row * CELL;
+      const cx = x + CELL / 2;
+      const cy = y + CELL / 2;
+      const pulse = 0.55 + Math.sin(state.elapsed * 3.4 + i * 1.4) * 0.25;
+      const occupied = !!turretAt(node.col, node.row);
+
+      ctx.save();
+      ctx.fillStyle = def.color;
+      ctx.globalAlpha = occupied ? 0.16 : 0.1 + pulse * 0.08;
+      ctx.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+
+      ctx.globalAlpha = occupied ? 0.72 : 0.45 + pulse * 0.35;
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = occupied ? 2 : 1.5;
+      ctx.strokeRect(x + 4, y + 4, CELL - 8, CELL - 8);
+
+      if (!occupied) {
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = def.color;
+        ctx.font = '800 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(def.icon, cx, cy - 6);
+        ctx.font = '800 8.5px system-ui, sans-serif';
+        ctx.fillText(def.short, cx, cy + 8);
+      }
+      ctx.restore();
+    }
+
     // Crisp grid lines
     ctx.strokeStyle = 'rgba(56, 246, 255, 0.07)';
     ctx.lineWidth = 1;
@@ -1423,16 +1955,19 @@
     if (state.phase === 'playing' && state.activeTool && state.hoverCell) {
       const { col, row } = state.hoverCell;
       const def = TURRET_DEFS[state.activeTool];
+      const node = powerNodeAt(col, row);
       const valid = canBuildAt(col, row) && state.credits >= def.cost;
       const cx = col * CELL + CELL / 2;
       const cy = row * CELL + CELL / 2;
+      const previewRange = Math.round(def.range[0] * (node ? node.def.rangeMult : 1));
+      const accent = valid ? (node ? node.def.color : def.color) : '#ff5b73';
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, def.range[0], 0, Math.PI * 2);
+      ctx.arc(cx, cy, previewRange, 0, Math.PI * 2);
       ctx.fillStyle = valid ? 'rgba(56, 246, 255, 0.08)' : 'rgba(255, 91, 115, 0.09)';
       ctx.fill();
-      ctx.strokeStyle = valid ? def.color : '#ff5b73';
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 1.4;
       ctx.setLineDash([5, 5]);
       ctx.stroke();
@@ -1440,9 +1975,16 @@
 
       ctx.fillStyle = valid ? 'rgba(56, 246, 255, 0.2)' : 'rgba(255, 91, 115, 0.26)';
       ctx.fillRect(col * CELL + 2, row * CELL + 2, CELL - 4, CELL - 4);
-      ctx.strokeStyle = valid ? def.color : '#ff5b73';
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 2;
       ctx.strokeRect(col * CELL + 2, row * CELL + 2, CELL - 4, CELL - 4);
+
+      if (valid && node) {
+        ctx.fillStyle = node.def.color;
+        ctx.font = '800 9.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(node.def.label, cx, Math.max(12, row * CELL - 5));
+      }
       ctx.restore();
     }
 
@@ -1451,18 +1993,35 @@
       drawTurret(state.turrets[i]);
     }
 
-    // AoE frost rings
+    // Expanding effect rings (frost, mortar blast, medic heal, boss aura, boss warn)
     for (let i = 0; i < state.rings.length; i++) {
       const rg = state.rings[i];
       const prog = 1 - rg.life / rg.maxLife;
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - prog);
       ctx.beginPath();
-      ctx.arc(rg.x, rg.y, rg.maxR * (0.25 + 0.75 * prog), 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(115, 210, 255, 0.16)';
-      ctx.fill();
-      ctx.strokeStyle = rg.color;
-      ctx.lineWidth = 2.5;
+      ctx.arc(rg.x, rg.y, rg.maxR * (0.22 + 0.78 * prog), 0, Math.PI * 2);
+      if (rg.kind === 'mortar') {
+        ctx.fillStyle = 'rgba(255, 123, 61, 0.24)';
+        ctx.fill();
+        ctx.strokeStyle = '#ffd45e';
+        ctx.lineWidth = 3;
+      } else if (rg.kind === 'heal') {
+        ctx.fillStyle = 'rgba(79, 255, 176, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = '#4fffb0';
+        ctx.lineWidth = 2.2;
+      } else if (rg.kind === 'bossAura' || rg.kind === 'bossWarn') {
+        ctx.fillStyle = 'rgba(255, 79, 122, 0.16)';
+        ctx.fill();
+        ctx.strokeStyle = '#ff4f7a';
+        ctx.lineWidth = 2.8;
+      } else {
+        ctx.fillStyle = 'rgba(115, 210, 255, 0.16)';
+        ctx.fill();
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 2.5;
+      }
       ctx.stroke();
       ctx.restore();
     }
@@ -1476,16 +2035,44 @@
     for (let i = 0; i < state.projectiles.length; i++) {
       const p = state.projectiles[i];
       ctx.save();
-      ctx.fillStyle = p.color;
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.kind === 'frost' ? 5.2 : 3.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.kind === 'mortar') {
+        // Target landing reticle & ground shadow
+        ctx.strokeStyle = 'rgba(255, 123, 61, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(p.tx, p.ty, 10 + (1 - Math.min(1, p.progress)) * 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 4, 6, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const shellY = p.y - (p.z || 0);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(p.x, shellY, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff5d6';
+        ctx.beginPath();
+        ctx.arc(p.x, shellY, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.kind === 'frost' ? 5.2 : 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1583,9 +2170,28 @@
   function drawTurret(t) {
     const def = TURRET_DEFS[t.type];
     const isSel = t.id === state.selectedTurretId;
+    const node = powerNodeAt(t.col, t.row);
 
     ctx.save();
     ctx.translate(t.x, t.y);
+
+    // Overdrive prismatic halo (easter egg)
+    if (state.overdriveTimer > 0) {
+      const hue = (state.elapsed * 260 + t.id * 45) % 360;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.strokeStyle = `hsl(${hue}, 100%, 66%)`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (node) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.strokeStyle = node.def.color;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     // Base pedestal
     ctx.fillStyle = '#12183a';
@@ -1658,6 +2264,29 @@
       ctx.beginPath();
       ctx.arc(0, 0, 4.5 + Math.sin(state.elapsed * 9) * 0.9, 0, Math.PI * 2);
       ctx.fill();
+    } else if (t.type === 'mortar') {
+      // Heavy Nova plasma mortar cannon
+      ctx.fillStyle = '#2a1612';
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = def.color;
+      ctx.fillRect(0 + kick, -5.5, 16, 11);
+      ctx.fillStyle = '#ffd45e';
+      ctx.fillRect(10 + kick, -3, 6, 6);
+      if (t.level >= 3) {
+        ctx.fillStyle = '#ff5b73';
+        ctx.fillRect(-3 + kick, -8.5, 10, 2.2);
+        ctx.fillRect(-3 + kick, 6.3, 10, 2.2);
+      }
+      ctx.fillStyle = '#fff0cc';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.restore();
@@ -1719,6 +2348,29 @@
       ctx.lineWidth = 1.5;
       drawPolygon(ctx, 0, 0, e.radius * 0.56, 6);
       ctx.stroke();
+    } else if (e.shape === 'split') {
+      // Twin-lobed Splitter crystal
+      ctx.beginPath();
+      ctx.arc(3, -4.5, e.radius * 0.62, 0, Math.PI * 2);
+      ctx.arc(3, 4.5, e.radius * 0.62, 0, Math.PI * 2);
+      ctx.arc(-4.5, 0, e.radius * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffd45e';
+      ctx.beginPath();
+      ctx.arc(1, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.shape === 'cross') {
+      // Emerald Nanite Medic with glowing '+' emblem
+      drawPolygon(ctx, 0, 0, e.radius, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#062119';
+      ctx.fillRect(-7, -2.6, 14, 5.2);
+      ctx.fillRect(-2.6, -7, 5.2, 14);
+      ctx.fillStyle = '#eafff5';
+      ctx.fillRect(-5.5, -1.6, 11, 3.2);
+      ctx.fillRect(-1.6, -5.5, 3.2, 11);
     } else if (e.shape === 'boss') {
       drawPolygon(ctx, 0, 0, e.radius, 8);
       ctx.fill();
@@ -1771,13 +2423,32 @@
     });
   }
 
+  function updateWaveIntel() {
+    if (!waveIntelLabel || !waveIntelChips) return;
+    const nextWave = state.wave + 1;
+    const intel = summarizeWave(nextWave, state.totalWaves, state.endless);
+    if (!intel) {
+      waveIntelLabel.textContent = state.waveActive ? `Final W${state.wave}` : 'All Clear';
+      waveIntelLabel.classList.remove('is-boss');
+      waveIntelChips.innerHTML = '<span class="intel-chip">Hold the line to secure the bastion!</span>';
+      return;
+    }
+
+    const prefix = state.endless ? `Next W${intel.waveNum} ∞` : `Next W${intel.waveNum}`;
+    waveIntelLabel.textContent = intel.isBoss ? `⚠ ${prefix}` : prefix;
+    waveIntelLabel.classList.toggle('is-boss', intel.isBoss);
+    waveIntelChips.innerHTML = intel.groups
+      .map((g) => `<span class="intel-chip${g.isBoss ? ' intel-chip--boss' : ''}"><span class="intel-dot" style="background:${g.color}"></span>${g.count}&times; ${g.name}</span>`)
+      .join('');
+  }
+
   function updateWaveButton() {
     const canSend = canSendWave();
     waveBtn.disabled = !canSend;
     const earlyCall = canSend && state.waveActive && state.enemies.length > 0;
     waveBtn.classList.toggle('is-early', earlyCall);
 
-    if (state.wave >= state.totalWaves) {
+    if (!state.endless && state.wave >= state.totalWaves) {
       waveBtnLabel.textContent = state.waveActive ? 'Final Wave' : 'Cleared!';
       waveBtnSub.textContent = `${state.wave}/${state.totalWaves}`;
     } else if (earlyCall) {
@@ -1786,13 +2457,21 @@
       waveBtnSub.textContent = `Early +⚡${bonus}`;
     } else if (state.waveActive) {
       waveBtnLabel.textContent = `Wave ${state.wave}`;
-      waveBtnSub.textContent = `Spawning…`;
+      waveBtnSub.textContent = 'Spawning…';
     } else {
-      waveBtnLabel.textContent = state.wave === 0 ? 'Start Wave 1' : `Wave ${state.wave + 1}`;
+      waveBtnLabel.textContent = state.wave === 0
+        ? 'Start Wave 1'
+        : `Wave ${state.wave + 1}${state.endless ? ' ∞' : ''}`;
       waveBtnSub.textContent = state.autoWave && state.autoTimer > 0
         ? `Auto ${Math.ceil(state.autoTimer)}s`
         : 'Space';
     }
+  }
+
+  function formatCompactDmg(val) {
+    const n = Math.round(val || 0);
+    if (n >= 10000) return `${(n / 1000).toFixed(1)}k`;
+    return String(n);
   }
 
   function updateInspector() {
@@ -1802,8 +2481,9 @@
       const stats = getTurretStats(sel);
       inspectorIdle.classList.add('is-hidden');
       inspectorSelected.classList.remove('is-hidden');
-      selTitle.textContent = `${def.name} Lv ${sel.level}${sel.level === 3 ? ' (MAX)' : ''}`;
-      selStats.textContent = `DMG ${stats.damage} · RNG ${stats.range} · Kills ${sel.kills}`;
+      const nodeBadge = stats.powerNodeDef ? ` · ${stats.powerNodeDef.icon}${stats.powerNodeDef.short}` : '';
+      selTitle.textContent = `${def.name} Lv ${sel.level}${sel.level === 3 ? ' (MAX)' : ''}${nodeBadge}`;
+      selStats.textContent = `DMG ${stats.damage} · RNG ${stats.range} · Kills ${sel.kills} · Dealt ${formatCompactDmg(sel.damageDealt)}`;
       targetBtn.textContent = TARGET_LABELS[sel.targetMode];
       if (stats.upgradeCost === null) {
         upgradeBtn.textContent = 'MAX';
@@ -1820,7 +2500,7 @@
         const def = TURRET_DEFS[state.activeTool];
         inspectorHint.textContent = `Placing ${def.name} (⚡${def.cost}) — ${def.desc}. Tap an open tile.`;
       } else {
-        inspectorHint.textContent = 'Pick a turret (1–4) to build, or tap a placed turret to upgrade.';
+        inspectorHint.textContent = 'Pick a turret (1–5) to build on tiles or Overclock Nodes, or tap a placed turret.';
       }
     }
   }
@@ -1846,35 +2526,43 @@
   function syncUI() {
     creditsEl.textContent = String(state.credits);
     livesEl.textContent = String(state.lives);
-    waveEl.textContent = `${state.wave} / ${state.totalWaves}`;
+    waveEl.textContent = state.endless ? `${state.wave} / ∞` : `${state.wave} / ${state.totalWaves}`;
     scoreEl.textContent = String(state.score);
     bestEl.textContent = String(state.best);
 
     speedBtn.textContent = `${state.speed}×`;
-    speedBtn.classList.toggle('is-active', state.speed > 1);
+    speedBtn.classList.toggle('is-active', state.speed === 2);
+    speedBtn.classList.toggle('is-turbo', state.speed === 3);
     autoBtn.classList.toggle('is-active', state.autoWave);
     autoBtn.setAttribute('aria-pressed', state.autoWave ? 'true' : 'false');
     pauseBtn.textContent = state.phase === 'paused' ? '▶' : '⏸';
     muteBtn.textContent = muted ? '🔇' : '🔊';
+    if (boardWrap) {
+      boardWrap.classList.toggle('is-overdrive', state.overdriveTimer > 0);
+    }
 
     updateAffordability();
     updateInspector();
     updateWaveButton();
+    updateWaveIntel();
     updateSelectorPills();
   }
 
   function showOverlay(mode, extra = 0) {
     overlayEl.classList.remove('is-hidden');
+    overlaySecondary.classList.remove('overlay-button--endless');
     if (mode === 'title') {
       overlayTitle.textContent = 'Pulse Bastion';
-      overlayText.innerHTML = 'Build and upgrade <strong>4 neon turrets</strong> to hold the grid against escalating enemy waves and dreadnought bosses. Earn <strong>10% bank interest</strong> every wave cleared.';
-      overlayMeta.innerHTML = 'Tap or click tiles to deploy &middot; Keys <strong>1–4</strong> pick turrets &middot; <strong>U</strong> upgrade &middot; <strong>S</strong> sell &middot; <strong>Space</strong> send wave.';
+      overlayText.innerHTML = 'Build and upgrade <strong>5 neon turrets</strong> on tactical <strong>Overclock Nodes</strong> to hold the grid against Splitters, Medics, and dreadnought bosses. Earn <strong>10% bank interest</strong> every wave cleared.';
+      const endlessNote = state.bestEndless > 0 ? ` &middot; Best Endless: <strong>W${state.bestEndless}</strong>` : '';
+      overlayMeta.innerHTML = `Tap or click tiles to deploy &middot; Keys <strong>1–5</strong> pick turrets &middot; <strong>U</strong> upgrade &middot; <strong>S</strong> sell &middot; <strong>Space</strong> send wave${endlessNote}.`;
       setupSelectors.classList.remove('is-hidden');
       overlayButton.textContent = 'Deploy Bastion';
       overlaySecondary.classList.add('is-hidden');
     } else if (mode === 'paused') {
       overlayTitle.textContent = 'Bastion Paused';
-      overlayText.innerHTML = `Circuit: <strong>${MAPS[state.mapId].name}</strong> (${DIFFICULTIES[state.diffId].name}) &middot; Wave <strong>${state.wave} / ${state.totalWaves}</strong>`;
+      const waveLabel = state.endless ? `${state.wave} / ∞` : `${state.wave} / ${state.totalWaves}`;
+      overlayText.innerHTML = `Circuit: <strong>${MAPS[state.mapId].name}</strong> (${DIFFICULTIES[state.diffId].name}) &middot; Wave <strong>${waveLabel}</strong>`;
       overlayMeta.innerHTML = 'Press <strong>P</strong> / <strong>Esc</strong> to resume, or <strong>R</strong> to restart this map.';
       setupSelectors.classList.add('is-hidden');
       overlayButton.textContent = 'Resume';
@@ -1883,14 +2571,19 @@
     } else if (mode === 'victory') {
       overlayTitle.textContent = 'Bastion Secured!';
       overlayText.innerHTML = `Cleared <strong>${MAPS[state.mapId].name}</strong> on <strong>${DIFFICULTIES[state.diffId].name}</strong>! Final score: <strong>${state.score}</strong> (incl. +${extra} core bonus).`;
-      overlayMeta.innerHTML = `Kills: <strong>${state.kills}</strong> &middot; Lives left: <strong>${state.lives}♥</strong> &middot; Best: <strong>${state.best}</strong>`;
+      const endlessBest = state.bestEndless > 0 ? ` &middot; Best Endless: <strong>W${state.bestEndless}</strong>` : '';
+      overlayMeta.innerHTML = `Kills: <strong>${state.kills}</strong> &middot; Lives left: <strong>${state.lives}♥</strong> &middot; Best: <strong>${state.best}</strong>${endlessBest}`;
       setupSelectors.classList.remove('is-hidden');
       overlayButton.textContent = 'Play Again';
-      overlaySecondary.classList.add('is-hidden');
+      overlaySecondary.textContent = 'Continue Endless ∞';
+      overlaySecondary.classList.add('overlay-button--endless');
+      overlaySecondary.classList.remove('is-hidden');
     } else if (mode === 'gameover') {
-      overlayTitle.textContent = 'Core Breached';
-      overlayText.innerHTML = `Overrun on Wave <strong>${state.wave} / ${state.totalWaves}</strong> (${MAPS[state.mapId].name} &middot; ${DIFFICULTIES[state.diffId].name}).`;
-      overlayMeta.innerHTML = `Score: <strong>${state.score}</strong> &middot; Kills: <strong>${state.kills}</strong> &middot; Best: <strong>${state.best}</strong>`;
+      overlayTitle.textContent = state.endless ? 'Endless Run Ended' : 'Core Breached';
+      const waveLabel = state.endless ? `${state.wave} ∞` : `${state.wave} / ${state.totalWaves}`;
+      overlayText.innerHTML = `Overrun on Wave <strong>${waveLabel}</strong> (${MAPS[state.mapId].name} &middot; ${DIFFICULTIES[state.diffId].name}).`;
+      const endlessBest = state.bestEndless > 0 ? ` &middot; Best Endless: <strong>W${state.bestEndless}</strong>` : '';
+      overlayMeta.innerHTML = `Score: <strong>${state.score}</strong> &middot; Kills: <strong>${state.kills}</strong> &middot; Best: <strong>${state.best}</strong>${endlessBest}`;
       setupSelectors.classList.remove('is-hidden');
       overlayButton.textContent = 'Retry Circuit';
       overlaySecondary.classList.add('is-hidden');
@@ -1905,21 +2598,14 @@
   // =========================================================================
   // Lifecycle Controls (Start / Pause / Speed / Mute)
   // =========================================================================
-  function startGame() {
-    const diff = DIFFICULTIES[state.diffId] || DIFFICULTIES.normal;
-    buildMapGeometry(state.mapId);
-    state.phase = 'playing';
-    state.credits = diff.startCredits;
-    state.lives = diff.startLives;
-    state.maxLives = diff.startLives;
+  function clearBoardEntities() {
     state.wave = 0;
-    state.score = 0;
-    state.kills = 0;
+    state.endless = false;
     state.waveActive = false;
     state.autoTimer = 0;
     state.spawnQueue = [];
     state.spawnTimer = 0;
-    state.activeTool = 'pulse';
+    state.activeTool = null;
     state.selectedTurretId = null;
     state.turrets = [];
     state.enemies = [];
@@ -1931,6 +2617,31 @@
     state.floats = [];
     state.shake = 0;
     state.coreFlash = 0;
+    state.overdriveTimer = 0;
+    state.overdriveBuf = '';
+    state.overdriveBufAt = 0;
+  }
+
+  function resetToTitle() {
+    // Fix BUG-BASTION-2: clear previous run's entities before returning to map select
+    clearBoardEntities();
+    buildMapGeometry(state.mapId);
+    state.phase = 'title';
+    showOverlay('title');
+    syncUI();
+  }
+
+  function startGame() {
+    const diff = DIFFICULTIES[state.diffId] || DIFFICULTIES.normal;
+    buildMapGeometry(state.mapId);
+    clearBoardEntities();
+    state.phase = 'playing';
+    state.credits = diff.startCredits;
+    state.lives = diff.startLives;
+    state.maxLives = diff.startLives;
+    state.score = 0;
+    state.kills = 0;
+    state.activeTool = 'pulse';
     lastTs = 0;
     hideOverlay();
     showToast(`${MAPS[state.mapId].name.toUpperCase()} · DEPLOY TURRETS`, 2.0);
@@ -1961,17 +2672,17 @@
   }
 
   function setSpeed(mult) {
-    state.speed = mult === 2 ? 2 : 1;
+    state.speed = mult === 3 ? 3 : mult === 2 ? 2 : 1;
     syncUI();
   }
 
   function toggleSpeed() {
-    setSpeed(state.speed === 1 ? 2 : 1);
+    setSpeed(state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1);
   }
 
   function toggleAutoWave() {
     state.autoWave = !state.autoWave;
-    if (state.autoWave && state.phase === 'playing' && !state.waveActive && state.wave > 0 && state.wave < state.totalWaves) {
+    if (state.autoWave && state.phase === 'playing' && !state.waveActive && state.wave > 0 && (state.endless || state.wave < state.totalWaves)) {
       state.autoTimer = 2.0;
     } else {
       state.autoTimer = 0;
@@ -2056,19 +2767,29 @@
   // =========================================================================
   // Button & Keyboard Wiring
   // =========================================================================
+  function bindButtonClick(el, fn) {
+    el.addEventListener('click', (ev) => {
+      fn(ev);
+      // Drop pointer focus so subsequent Space presses don't double-fire HUD buttons (BUG-BASTION-1)
+      if (ev && ev.detail > 0 && typeof el.blur === 'function') {
+        el.blur();
+      }
+    });
+  }
+
   mapPills.forEach((pill) => {
-    pill.addEventListener('click', () => selectMap(pill.dataset.map));
+    bindButtonClick(pill, () => selectMap(pill.dataset.map));
   });
 
   diffPills.forEach((pill) => {
-    pill.addEventListener('click', () => selectDifficulty(pill.dataset.diff));
+    bindButtonClick(pill, () => selectDifficulty(pill.dataset.diff));
   });
 
   turretCards.forEach((card) => {
-    card.addEventListener('click', () => selectBuildTool(card.dataset.turret));
+    bindButtonClick(card, () => selectBuildTool(card.dataset.turret));
   });
 
-  overlayButton.addEventListener('click', () => {
+  bindButtonClick(overlayButton, () => {
     if (state.phase === 'paused') {
       resumeGame();
     } else {
@@ -2076,27 +2797,59 @@
     }
   });
 
-  overlaySecondary.addEventListener('click', () => {
-    state.phase = 'title';
-    showOverlay('title');
-    syncUI();
+  bindButtonClick(overlaySecondary, () => {
+    if (state.phase === 'victory') {
+      startEndless();
+    } else {
+      resetToTitle();
+    }
   });
 
-  speedBtn.addEventListener('click', toggleSpeed);
-  autoBtn.addEventListener('click', toggleAutoWave);
-  pauseBtn.addEventListener('click', togglePause);
-  muteBtn.addEventListener('click', toggleMute);
+  bindButtonClick(speedBtn, toggleSpeed);
+  bindButtonClick(autoBtn, toggleAutoWave);
+  bindButtonClick(pauseBtn, togglePause);
+  bindButtonClick(muteBtn, toggleMute);
 
-  waveBtn.addEventListener('click', () => sendWave());
-  targetBtn.addEventListener('click', () => cycleTargetMode());
-  upgradeBtn.addEventListener('click', () => upgradeSelected());
-  sellBtn.addEventListener('click', () => sellSelected());
-  deselectBtn.addEventListener('click', () => clearSelection());
+  bindButtonClick(waveBtn, () => sendWave());
+  bindButtonClick(targetBtn, () => cycleTargetMode());
+  bindButtonClick(upgradeBtn, () => upgradeSelected());
+  bindButtonClick(sellBtn, () => sellSelected());
+  bindButtonClick(deselectBtn, () => clearSelection());
 
   function isTypingTarget(el) {
     if (!el) return false;
     const tag = el.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  }
+
+  function isInteractiveControl(el) {
+    if (!el) return false;
+    if (typeof el.closest === 'function') {
+      return !!el.closest('button, a');
+    }
+    return el.tagName === 'BUTTON' || el.tagName === 'A';
+  }
+
+  function feedOverdriveEasterEgg(low) {
+    const now = Date.now();
+    if (state.overdriveBuf && now - state.overdriveBufAt > OVERDRIVE_BUF_TIMEOUT_MS) {
+      state.overdriveBuf = '';
+    }
+    const candidate = state.overdriveBuf + low;
+    if (OVERDRIVE_WORD.startsWith(candidate)) {
+      state.overdriveBuf = candidate;
+      state.overdriveBufAt = now;
+      if (state.overdriveBuf === OVERDRIVE_WORD) {
+        triggerOverdrive();
+        return true;
+      }
+    } else if (low === OVERDRIVE_WORD[0]) {
+      state.overdriveBuf = low;
+      state.overdriveBufAt = now;
+    } else {
+      state.overdriveBuf = '';
+    }
+    return false;
   }
 
   window.addEventListener('keydown', (e) => {
@@ -2105,6 +2858,18 @@
 
     const key = e.key;
     const low = key.toLowerCase();
+
+    // Prevent Space from both triggering a focused HUD button and sending a wave (BUG-BASTION-1)
+    if (key === ' ' && isInteractiveControl(e.target)) {
+      return;
+    }
+
+    if (state.phase === 'playing' && key.length === 1 && /^[a-z]$/i.test(key)) {
+      if (feedOverdriveEasterEgg(low)) {
+        e.preventDefault();
+        return;
+      }
+    }
 
     if (low === 'm') {
       e.preventDefault();
@@ -2140,6 +2905,7 @@
     if (key === '2') { e.preventDefault(); selectBuildTool('frost'); return; }
     if (key === '3') { e.preventDefault(); selectBuildTool('rail'); return; }
     if (key === '4') { e.preventDefault(); selectBuildTool('tesla'); return; }
+    if (key === '5') { e.preventDefault(); selectBuildTool('mortar'); return; }
     if (low === 'u') { e.preventDefault(); upgradeSelected(); return; }
     if (low === 's') { e.preventDefault(); sellSelected(); return; }
     if (low === 't') { e.preventDefault(); cycleTargetMode(); return; }
@@ -2202,6 +2968,8 @@
       maxLives: state.maxLives,
       wave: state.wave,
       totalWaves: state.totalWaves,
+      endless: state.endless,
+      bestEndless: state.bestEndless,
       waveActive: state.waveActive,
       score: state.score,
       best: state.best,
@@ -2212,12 +2980,16 @@
       kills: state.kills,
       muted,
       spawnQueueLen: state.spawnQueue.length,
+      overdriveTimer: state.overdriveTimer,
+      powerNodeCount: state.powerNodes.length,
     }),
     maps: () => Object.keys(MAPS),
     difficulties: () => Object.keys(DIFFICULTIES),
     selectMap,
     selectDifficulty,
     startGame,
+    startEndless,
+    resetToTitle,
     placeTurret,
     selectTile: (col, row) => handleTileTap(col, row),
     selectBuildTool,
@@ -2227,9 +2999,11 @@
     sendWave,
     canSendWave,
     setSpeed,
+    toggleSpeed,
     toggleAutoWave,
     togglePause,
     toggleMute,
+    triggerOverdrive,
     step: (dt) => advance(dt),
     turrets: () => state.turrets.map((t) => ({ ...t, ...getTurretStats(t) })),
     enemies: () => state.enemies.map((e) => ({
@@ -2240,22 +3014,31 @@
       hp: e.hp,
       maxHp: e.maxHp,
       shield: e.shield,
+      maxShield: e.maxShield,
       dist: e.dist,
       slowFactor: e.slowFactor,
       slowTimer: e.slowTimer,
       isBoss: e.isBoss,
     })),
+    powerNodes: () => state.powerNodes.map((n) => ({ col: n.col, row: n.row, kind: n.kind, label: n.def.label })),
+    powerNodeAt: (col, row) => {
+      const n = powerNodeAt(col, row);
+      return n ? { col: n.col, row: n.row, kind: n.kind, label: n.def.label } : null;
+    },
+    nextWaveIntel: () => summarizeWave(state.wave + 1, state.totalWaves, state.endless),
     canBuildAt,
     pathGrid: () => state.pathGrid,
-    spawnTestEnemy: (type, waveNum) => spawnEnemy(type, waveNum),
+    spawnTestEnemy: (type, waveNum, opts) => spawnEnemy(type, waveNum, opts),
     clearEnemies: () => { state.enemies = []; state.spawnQueue = []; },
     setCredits: (n) => { state.credits = n; syncUI(); },
     setWave: (w) => { state.wave = w; syncUI(); },
     resetBest: () => {
       state.best = 0;
+      state.bestEndless = 0;
       try {
         localStorage.removeItem(BEST_KEY);
         localStorage.removeItem(CLEARS_KEY);
+        localStorage.removeItem(ENDLESS_KEY);
       } catch {}
       syncUI();
     },

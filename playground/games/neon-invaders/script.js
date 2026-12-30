@@ -689,6 +689,14 @@
   // Input
   // ------------------------------------------------------------------
   document.addEventListener('keydown', (ev) => {
+    // BUG-INV-3: preventDefault for Space/arrows must run BEFORE the OS key
+    // auto-repeat early-return below — otherwise holding fire/move scrolls the
+    // page on every repeat event (same class as BUG-FLAPPY-2 / BUG-GW-2 /
+    // BUG-VOID-2). The repeat guard stays in front of the gameplay switch so
+    // held keys still cannot re-trigger pause/start actions.
+    if (ev.code === 'Space' || ev.code === 'ArrowLeft' || ev.code === 'ArrowRight') {
+      ev.preventDefault();
+    }
     // BUG-INV-1: OS key auto-repeat must not re-trigger pause — holding P
     // would otherwise flicker playing↔paused ~30×/s.
     if (ev.repeat) return;

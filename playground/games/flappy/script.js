@@ -355,6 +355,10 @@
   // ---------- Input ----------
 
   document.addEventListener('keydown', function (e) {
+    // BUG-FLAPPY-2: preventDefault for Space/ArrowUp unconditionally and
+    // BEFORE the repeat guard, so OS auto-repeat while holding the flap key
+    // never scrolls the page. flap() itself stays repeat-guarded.
+    if (e.code === 'Space' || e.code === 'ArrowUp') e.preventDefault();
     if (e.repeat) return; // ignore OS key repeat (BUG-FLAPPY-1: hold-to-hover)
     if (e.code === 'KeyP' || e.code === 'Escape') {
       // FR10: pause toggle (gated on 'playing' inside pause()/resume()).
@@ -363,7 +367,6 @@
       return;
     }
     if (e.code === 'Space' || e.code === 'ArrowUp') {
-      e.preventDefault();
       flap();
     }
     handleLetter(e.code);

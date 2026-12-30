@@ -47,7 +47,7 @@
           <div class="overlay-panel">
             <h1 class="overlay-title" id="overlay-title">Pulse Bastion</h1>
             <p class="overlay-text" id="overlay-text">
-              Build and upgrade <strong>4 neon turrets</strong> to hold the grid against escalating enemy waves and dreadnought bosses.
+              Build and upgrade <strong>5 neon turrets</strong> on tactical <strong>Overclock Nodes</strong> to hold the grid against Splitters, Medics, and dreadnought bosses.
               Earn <strong>10% bank interest</strong> every wave cleared.
             </p>
 
@@ -90,7 +90,7 @@
             </div>
 
             <div class="overlay-meta" id="overlay-meta">
-              Tap or click tiles to deploy &middot; Keys <strong>1–4</strong> pick turrets &middot; <strong>U</strong> upgrade &middot; <strong>S</strong> sell &middot; <strong>Space</strong> send wave.
+              Tap or click tiles to deploy &middot; Keys <strong>1–5</strong> pick turrets &middot; <strong>U</strong> upgrade &middot; <strong>S</strong> sell &middot; <strong>Space</strong> send wave.
             </div>
 
             <div class="overlay-actions">
@@ -103,6 +103,12 @@
     </div>
 
     <section class="command-dock" aria-label="Turret build and upgrade controls">
+      <div class="wave-intel" id="wave-intel" aria-live="polite">
+        <span class="wave-intel-label" id="wave-intel-label">Next W1</span>
+        <div class="wave-intel-chips" id="wave-intel-chips"></div>
+      </div>
+
+      <div class="dock-main">
       <div class="turret-palette" id="turret-palette" role="group" aria-label="Build turrets">
         <button class="turret-card turret-card--pulse" type="button" data-turret="pulse" aria-pressed="false">
           <span class="turret-key">1</span>
@@ -143,11 +149,21 @@
           </span>
           <span class="turret-role">Chain</span>
         </button>
+
+        <button class="turret-card turret-card--mortar" type="button" data-turret="mortar" aria-pressed="false">
+          <span class="turret-key">5</span>
+          <span class="turret-swatch"></span>
+          <span class="turret-info">
+            <span class="turret-name">Nova</span>
+            <span class="turret-cost">⚡ 130</span>
+          </span>
+          <span class="turret-role">Artillery</span>
+        </button>
       </div>
 
       <div class="inspector-bar" id="inspector-bar">
         <div class="inspector-idle" id="inspector-idle">
-          <span class="inspector-hint" id="inspector-hint">Pick a turret (1–4) and tap an open grid tile to build.</span>
+          <span class="inspector-hint" id="inspector-hint">Pick a turret (1–5) and tap an open grid tile to build.</span>
         </div>
 
         <div class="inspector-selected is-hidden" id="inspector-selected">
@@ -168,10 +184,11 @@
           <span class="wave-btn-sub" id="wave-btn-sub">Space</span>
         </button>
       </div>
+      </div>
     </section>
 
     <p class="footer">
-      Build: 1–4 + Click/Tap &middot; Upgrade: U &middot; Sell: S &middot; Target: T &middot; Next Wave: Space &middot; Speed: F &middot; Pause: P/Esc &middot; Mute: M
+      Build: 1–5 + Click/Tap &middot; Upgrade: U &middot; Sell: S &middot; Target: T &middot; Next Wave: Space &middot; Speed: F (1–3&times;) &middot; Pause: P/Esc &middot; Mute: M
     </p>
   </main>
 
