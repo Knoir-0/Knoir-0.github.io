@@ -150,6 +150,7 @@
     if (!holdType) {
       holdType = piece.type;
       spawn();
+      canHold = false; // spawn() re-enables hold; one hold per piece
     } else {
       var swap = holdType;
       holdType = piece.type;
@@ -476,7 +477,10 @@
     ghostActive: function () { return ghostT > 0; },
     resetGhost: function () { ghostT = 0; ghostSeq = []; ghostDone = false; },
     eggSeq: function () { return ghostSeq.slice(); },
-    togglePause: togglePause
+    togglePause: togglePause,
+    hold: hold,
+    canHold: function () { return canHold; },
+    heldPiece: function () { return holdType; }
   };
 
   // ---------- Boot ----------

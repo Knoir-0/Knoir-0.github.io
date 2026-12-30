@@ -248,6 +248,9 @@
       storageSet(SAVE_KEY, String(state.best));
     }
     bestValue.textContent = String(state.best);
+    // Sync the HUD pill to the final score: the collision frame calls gameOver
+    // before stepOnce's HUD update, leaving the pill behind (BUG-FLAM-3).
+    scoreValue.textContent = String(state.score);
     const isRecord = state.score > runStartBest && state.score > 0;
     showOverlay(
       'Wipeout!',

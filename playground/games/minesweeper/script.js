@@ -73,7 +73,11 @@
   function startTimer() {
     if (timerId) return;
     timerId = setInterval(function () {
-      seconds = Math.min(seconds + 1, 999);
+      // BUG-MINE-3: only count time once mines are placed (i.e. after the
+      // first reveal). The zen easter egg can start this timer pre-reveal to
+      // drive its countdown; without this guard that idle time inflates the
+      // game clock and can be saved as a bogus best time.
+      if (placed) seconds = Math.min(seconds + 1, 999);
       timerEl.textContent = pad3(seconds);
       if (zenT > 0) {
         zenT -= 1;

@@ -1020,8 +1020,22 @@ function setSaveStatus(text) {
 /* --------------------------------------------------------------------------
    11. GAME LOOP — runs every 100ms
    -------------------------------------------------------------------------- */
+// BUG-CLICKER-2: background-tab setInterval throttling can stretch the 100ms
+// tick to ~once per minute, so award production for the REAL elapsed wall-clock
+// time between ticks instead of a fixed TICK_INTERVAL_MS slice. Catch-up is
+// clamped to TICK_MAX_CATCHUP_MS so a single tick can't award a huge unbounded
+// amount after an extreme stall (laptop sleep, debugger pause, …); longer absences
+// are still covered by the offline award in loadGame() on reload.
+let lastTickAt = Date.now();
+const TICK_MAX_CATCHUP_MS = 60000;
+
 function gameTick() {
-  const earned = getProduction() * (TICK_INTERVAL_MS / 1000);
+  const now = Date.now();
+  let elapsedMs = now - lastTickAt;
+  lastTickAt = now;
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) elapsedMs = TICK_INTERVAL_MS;
+  if (elapsedMs > TICK_MAX_CATCHUP_MS) elapsedMs = TICK_MAX_CATCHUP_MS;
+  const earned = getProduction() * (elapsedMs / 1000);
   if (earned > 0) {
     state.stardust += earned;
     state.lifetimeStardust += earned;
@@ -1080,6 +1094,7 @@ function init() {
   scheduleGoldenStar(randRange(GOLDEN_FIRST_DELAY_MS, GOLDEN_FIRST_DELAY_MS * 2));
 
   // Game loop.
+  lastTickAt = Date.now();
   setInterval(gameTick, TICK_INTERVAL_MS);
 
   // Autosave every 30 seconds.

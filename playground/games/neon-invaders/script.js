@@ -751,6 +751,11 @@
   });
 
   overlayButtonEl.addEventListener('click', () => {
+    // BUG-INV-4: a mouse click leaves the overlay button focused; a later
+    // Enter keypress then re-fires its native activation (click handler's
+    // else branch -> startGame()), silently wiping the live run. Blur after
+    // the click so Enter belongs to the game, not the button.
+    overlayButtonEl.blur();
     if (state === 'paused') togglePause();
     else startGame();
   });

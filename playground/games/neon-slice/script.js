@@ -297,6 +297,7 @@
         state.bombsHit++;
         explodeBomb(f);
         loseLife('bomb', f.x, f.y);
+        if (!state.running) return; // round ended on this bomb — don't score remaining fruits
         continue;
       }
 

@@ -574,6 +574,7 @@
 
   function clearInputs() {
     heldKeys.clear();
+    activeCanvasPointers.clear();
     state.flippers.left.pressed = false;
     state.flippers.right.pressed = false;
     state.plunger.holding = false;
@@ -1005,9 +1006,11 @@
         false
       );
       state.balls.push(saved);
+      state.skillShotTimer = 4.5;
       sfxKickback();
       showToast('BALL SAVED!', 1.8);
       addRing(211, 690, 10, 56, '#38f6ff');
+      updateHud();
       return;
     }
 
@@ -2180,6 +2183,8 @@
       multiballLocks: state.multiballLocks,
       multiballActive: state.multiballActive,
       ballSaverTimer: state.ballSaverTimer,
+      skillShotTimer: state.skillShotTimer,
+      skillShotLane: state.skillShotLane,
       kickbackLit: state.kickbackLit,
       tiltHeat: state.tiltHeat,
       tilted: state.tilted,
