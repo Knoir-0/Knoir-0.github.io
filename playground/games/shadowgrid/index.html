@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Shadowgrid — Playground Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-page">
+    <nav class="top-bar">
+      <a class="back-link" href="../../index.html">&larr; Back to hub</a>
+      <div class="hud-row">
+        <span class="hud-pill"><span class="hud-label">Score</span> <span class="hud-value" id="score-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Best</span> <span class="hud-value" id="best-value">0</span></span>
+        <span class="hud-pill"><span class="hud-label">Vault</span> <span class="hud-value" id="vault-value">1</span></span>
+        <span class="hud-pill"><span class="hud-label">Nodes</span> <span class="hud-value" id="nodes-value">0/2</span></span>
+        <span class="hud-pill hud-pill--lives"><span class="hud-label">Lives</span> <span class="hud-value" id="lives-value">3</span></span>
+        <span class="hud-pill hud-pill--dash" aria-label="Pounce Dash cooldown">
+          <span class="hud-label">Dash</span>
+          <span class="hud-value hud-status is-ready" id="dash-status">READY</span>
+        </span>
+        <span class="hud-pill hud-pill--chirp" aria-label="Decoy Chirp cooldown">
+          <span class="hud-label">Chirp</span>
+          <span class="hud-value hud-status is-ready" id="chirp-status">READY</span>
+        </span>
+        <button class="hud-btn" id="pause-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">⏸</button>
+        <button class="hud-btn" id="mute-btn" type="button" aria-label="Toggle sound" title="Mute (M)">🔊</button>
+      </div>
+    </nav>
+
+    <div class="board-stage">
+      <section class="board-wrap" id="board-wrap">
+        <canvas id="board" width="800" height="520" aria-label="Shadowgrid stealth arena"></canvas>
+        <div class="banner-toast" id="banner-toast" aria-live="polite"></div>
+
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <div class="fox-emblem" aria-hidden="true">🦊</div>
+            <h1 class="overlay-title" id="overlay-title">Shadowgrid</h1>
+            <p class="overlay-text" id="overlay-text">
+              Infiltrate neon vaults as <strong>Kitsune</strong>. Move with <strong>WASD</strong> or <strong>Arrow Keys</strong>.
+              Hold <strong>Shift</strong> to <strong>Sneak</strong> silently, press <strong>Space</strong> to <strong>Pounce Dash</strong>,
+              and press <strong>E</strong> to emit a <strong>Decoy Chirp</strong> that lures drones away.
+            </p>
+            <div class="overlay-meta" id="overlay-meta">
+              Hide in purple <strong>Shadow Alcoves</strong> to halve drone sight &middot; Hack every glowing <strong>Node</strong> to unlock the emerald <strong>Exit</strong> &middot; Avoid raycasted vision cones!
+            </div>
+            <div class="overlay-actions">
+              <button class="overlay-button overlay-button--secondary is-hidden" id="overlay-secondary-button" type="button">Restart Run</button>
+              <button class="overlay-button" id="overlay-button" type="button">Enter the Vault</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="controls-bar" role="group" aria-label="Touch controls">
+      <div class="dpad" role="group" aria-label="Directional pad">
+        <button class="ctrl-btn dpad-up" id="btn-up" type="button" aria-label="Move up">▲</button>
+        <button class="ctrl-btn dpad-left" id="btn-left" type="button" aria-label="Move left">◀</button>
+        <button class="ctrl-btn dpad-down" id="btn-down" type="button" aria-label="Move down">▼</button>
+        <button class="ctrl-btn dpad-right" id="btn-right" type="button" aria-label="Move right">▶</button>
+      </div>
+      <div class="action-pad" role="group" aria-label="Fox abilities">
+        <button class="ctrl-btn ctrl-btn--sneak" id="btn-sneak" type="button" aria-pressed="false" aria-label="Toggle sneak">SNEAK</button>
+        <button class="ctrl-btn ctrl-btn--chirp" id="btn-chirp" type="button" aria-label="Decoy chirp">CHIRP</button>
+        <button class="ctrl-btn ctrl-btn--dash" id="btn-dash" type="button" aria-label="Pounce dash">DASH</button>
+      </div>
+    </div>
+
+    <p class="footer">
+      Move: WASD / Arrows &middot; Sneak: hold Shift &middot; Dash: Space &middot; Decoy Chirp: E &middot; Pause: P / Esc &middot; Mute: M
+    </p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
