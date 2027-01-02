@@ -595,8 +595,17 @@
       state.aimAngle = Math.max(Math.PI * 0.12, state.aimAngle - aimStep);
     }
     if (e.key === ' ' || e.key === 'Enter') {
+      // BUG-PEG-1: if the overlay button is focused, let native activation
+      // handle the press (click handler runs the action).
+      if (e.target === overlayButton) return;
       e.preventDefault();
-      if (state.phase === 'aiming') fire();
+      if (state.phase === 'aiming') {
+        fire();
+      } else if (!overlay.classList.contains('hidden')) {
+        // BUG-PEG-1: keyboard path to start/restart/resume when the overlay
+        // is visible (e.g. title `idle` or `roundover` phases).
+        overlayButton.click();
+      }
     }
     // Easter egg: typing G-O-L-D (any time) toggles golden mode.
     if (/^[a-z]$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
