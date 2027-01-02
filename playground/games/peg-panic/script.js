@@ -546,6 +546,7 @@
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; // BUG-PEG-3: only left/primary button launches
     if (state.paused) return; // FR9: canvas taps inert while paused
     const { cx, cy } = canvasPoint(e);
     updateAim(cx, cy);
@@ -571,12 +572,14 @@
     // ArrowLeft must increase the angle and ArrowRight decrease it.
     // P/B keys toggle aiming precision (bonus pegs sway, so timing pays off).
     if (e.key === 'p' || e.key === 'P') {
+      if (e.metaKey || e.ctrlKey || e.altKey) return; // let Ctrl/Cmd+P print etc. pass through
       e.preventDefault();
       state.precision = !state.precision;
       beep(state.precision ? 660 : 440, 0.05, 'triangle', 0.04);
       return;
     }
     if (e.key === 'b' || e.key === 'B') {
+      if (e.metaKey || e.ctrlKey || e.altKey) return; // let Ctrl/Cmd+B etc. pass through
       e.preventDefault();
       state.blastGuide = !state.blastGuide;
       beep(state.blastGuide ? 660 : 440, 0.05, 'triangle', 0.04);

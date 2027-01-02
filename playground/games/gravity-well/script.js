@@ -95,6 +95,7 @@
     px: W / 2,
     py: H / 2 - 100
   };
+  var pointerHeld = false; // true while a pointer/touch is physically down (BUG-GW-3)
 
   var bests = {
     endless: loadBest('endless'),
@@ -582,6 +583,9 @@
       paused = false;
       pausedBy = null;
       lastTime = performance.now();
+      // Re-latch a pointer that is still physically held (BUG-GW-3): pause()
+      // cleared input.pointer, but no touchstart/mousedown will re-fire.
+      if (pointerHeld && state === 'playing') input.pointer = true;
     }
   }
 
@@ -591,6 +595,7 @@
       paused = false;
       pausedBy = null;
       lastTime = performance.now();
+      if (pointerHeld && state === 'playing') input.pointer = true; // BUG-GW-3
     } else {
       pause('key');
     }
@@ -609,6 +614,7 @@
   function onPointerDown(e) {
     if (state !== 'playing') return;
     ensureAudio();
+    pointerHeld = true; // physical press state survives pause input clears (BUG-GW-3)
     input.pointer = true;
     var p = canvasPos(e);
     input.px = p.x;
@@ -624,6 +630,7 @@
   }
 
   function onPointerUp() {
+    pointerHeld = false;
     input.pointer = false;
   }
 
@@ -646,13 +653,18 @@
     var dir = KEYMAP[e.code] || KEYMAP[e.key];
     // Prevent page scroll on arrow keys and Space even during OS key-repeat (BUG-ORBIT-2 / BUG-GW-2)
     if (dir || e.code === 'Space' || e.key === ' ') e.preventDefault();
-    if (e.repeat) return; // Ignore OS key repeat for pause/mute/restart (BUG-GW-1 / BUG-ORBIT-1)
 
     if (dir) {
-      if (state === 'playing') ensureAudio();
+      // Latch held movement BEFORE the repeat guard (BUG-GW-3): pause()/blur
+      // clear inputs, and OS key-repeat is the only signal that a direction
+      // key is still held after resume — discarding repeats lost thrust
+      // permanently until the key was released and re-pressed. Setting the
+      // flag is idempotent, so repeats are harmless.
       input[dir] = true;
+      if (state === 'playing') ensureAudio();
       return;
     }
+    if (e.repeat) return; // Ignore OS key repeat for pause/mute/restart (BUG-GW-1 / BUG-ORBIT-1)
 
     if (e.key === 'm' || e.key === 'M' || e.code === 'KeyM') {
       toggleMute();

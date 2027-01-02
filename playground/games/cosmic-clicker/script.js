@@ -1054,6 +1054,10 @@ function gameTick() {
    12. INITIALIZATION
    -------------------------------------------------------------------------- */
 function init() {
+  // BUG-CLICKER-3: show the default status BEFORE loadGame() so an offline
+  // "Welcome back! +X" message set by loadGame() is not overwritten in the
+  // same synchronous pass (text would never paint).
+  setSaveStatus('Ready');
   loadGame();
   renderShop();
   updateStats();
@@ -1105,8 +1109,6 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveGame();
   });
-
-  setSaveStatus('Ready');
 }
 
 // Start once the DOM is ready. Note: while deferred scripts execute,

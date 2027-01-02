@@ -601,6 +601,8 @@ function loadLevel(index) {
   checkpoint = null;
   game.particles = [];
   game.floaters = [];
+  game.combo = 0;
+  game.comboTimer = 0;
   game.cameraX = 0;
   game.timeLeft = LEVEL_TIME;
   levelTimeAccum = 0;

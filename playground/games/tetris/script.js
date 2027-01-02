@@ -460,7 +460,10 @@
     if (document.hidden && state === 'playing') togglePause();
   });
 
-  overlayButton.addEventListener('click', function () {
+    overlayButton.addEventListener('click', function () {
+    // BUG-TETRIS-3: drop focus after activation, otherwise a later Enter keypress
+    // re-fires native button activation (click) mid-game — e.g. startGame() wipes a live run.
+    overlayButton.blur();
     if (state === 'paused') togglePause();
     else startGame();
   });

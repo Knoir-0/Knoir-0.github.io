@@ -669,11 +669,16 @@
       }
     }
     for (const s of sparksList) s.t += dt;
-    if (S.comboT > 0) {
-      S.comboT -= dt;
-      if (S.comboT <= 0) { S.comboT = 0; S.combo = 0; }
+    // BUG-VOLT-2: combo/overdrive are gameplay timers — only tick them while playing
+    // so pausing can't burn overdrive time or expire a combo chain (cosmetic animation
+    // above keeps ticking so the world stays lively while paused).
+    if (S.phase === 'playing') {
+      if (S.comboT > 0) {
+        S.comboT -= dt;
+        if (S.comboT <= 0) { S.comboT = 0; S.combo = 0; }
+      }
+      if (S.overdriveT > 0) S.overdriveT = Math.max(0, S.overdriveT - dt);
     }
-    if (S.overdriveT > 0) S.overdriveT = Math.max(0, S.overdriveT - dt);
     for (let i = popups.length - 1; i >= 0; i--) {
       const q = popups[i];
       q.life -= dt;
